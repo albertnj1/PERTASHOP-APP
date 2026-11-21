@@ -212,7 +212,7 @@ class PertashopDailyRecapService
 
             if ($hasReport && $report->spendings->isNotEmpty()) {
                 foreach ($report->spendings as $sp) {
-                    $catName = strtolower($sp->spendingCategory?->nama ?? '');
+                    $catName = strtolower(($sp->spendingCategory && $sp->spendingCategory->nama) ? $sp->spendingCategory->nama : '');
                     $amt = floatval($sp->jumlah);
                     if (str_contains($catName, 'bongkar')) {
                         $ongkosBongkar += $amt;
@@ -254,7 +254,7 @@ class PertashopDailyRecapService
             if ($hasReport) {
                 if ($report->deposits->isNotEmpty()) {
                     foreach ($report->deposits as $dep) {
-                        $destName = strtolower($dep->category?->nama ?? '');
+                        $destName = strtolower(($dep->category && $dep->category->nama) ? $dep->category->nama : '');
                         $amt = floatval($dep->jumlah);
                         if (str_contains($destName, 'qris')) {
                             $setoranQrisBri += $amt;
@@ -315,10 +315,12 @@ class PertashopDailyRecapService
                 ->whereDate('tanggal', $currentDate->toDateString())
                 ->first();
 
-            $operatorName = $shiftSchedule?->operator?->user?->name 
-                ?? $report?->operator?->user?->name 
-                ?? '-';
-            $operatorId = $shiftSchedule?->operator_id ?? $report?->operator_id ?? null;
+            $operatorName = ($shiftSchedule && $shiftSchedule->operator && $shiftSchedule->operator->user)
+                ? $shiftSchedule->operator->user->name 
+                : (($report && $report->operator && $report->operator->user) ? $report->operator->user->name : '-');
+            $operatorId = ($shiftSchedule && $shiftSchedule->operator_id) 
+                ? $shiftSchedule->operator_id 
+                : (($report && $report->operator_id) ? $report->operator_id : null);
 
             $isInputEdited = $hasReport && in_array($report->id, $editedReportIds);
             $isCascadeAffected = !$isInputEdited && ($firstEditedDay !== null && $d > $firstEditedDay);
@@ -376,18 +378,18 @@ class PertashopDailyRecapService
                 // Metadata Baris
                 'meta' => [
                     'has_report'           => $hasReport,
-                    'report_id'            => $report?->id,
+                    'report_id'            => $report ? $report->id : null,
                     'is_today'             => $currentDate->isToday(),
                     'is_sunday'            => $currentDate->isSunday(),
                     'raw_date'             => $currentDate->toDateString(),
                     'operator_id'          => $operatorId,
                     'operator_name'        => $operatorName,
-                    'status_lifecycle'     => $report?->status_lifecycle ?? 'unreported',
+                    'status_lifecycle'     => $report ? ($report->status_lifecycle ?? 'unreported') : 'unreported',
                     'is_edited'            => $isInputEdited,
                     'is_input_edited'      => $isInputEdited,
                     'is_cascade_affected'  => $isCascadeAffected,
-                    'updated_at'           => $report?->updated_at?->toIso8601String(),
-                    'updated_at_formatted' => $report?->updated_at?->setTimezone('Asia/Jakarta')->format('d/m/Y H:i:s'),
+                    'updated_at'           => ($report && $report->updated_at) ? $report->updated_at->toIso8601String() : null,
+                    'updated_at_formatted' => ($report && $report->updated_at) ? $report->updated_at->setTimezone('Asia/Jakarta')->format('d/m/Y H:i:s') : null,
                 ],
             ];
 
@@ -556,7 +558,7 @@ class PertashopDailyRecapService
             $gajiOp = $avForOp * $params['komisi_operator_per_liter'];
             $operatorSalaries[] = [
                 'operator_id'   => $op->id,
-                'operator_name' => $op->user?->name ?? 'Operator ' . $op->id,
+                'operator_name' => ($op && $op->user) ? $op->user->name : ('Operator ' . $op->id),
                 'total_av'      => $avForOp,
                 'rate_komisi'   => $params['komisi_operator_per_liter'],
                 'gaji'          => $gajiOp,
@@ -806,7 +808,11 @@ class PertashopDailyRecapService
      */
     public static function getMultiShopTodayOverview(): Collection
     {
-        $shops = Shop::with('corporation')->where('is_active', true)->get();
+        $shopQuery = Shop::with('corporation');
+        if (\Illuminate\Support\Facades\Schema::hasColumn('shops', 'is_active')) {
+            $shopQuery->where('is_active', true);
+        }
+        $shops = $shopQuery->get();
         $today = Carbon::today('Asia/Jakarta')->toDateString();
 
         return $shops->map(function ($shop) use ($today) {
@@ -826,9 +832,9 @@ class PertashopDailyRecapService
                 'shop_id'             => $shop->id,
                 'shop_nama'           => $shop->nama,
                 'shop_kode'           => $shop->kode,
-                'corporation_nama'    => $shop->corporation?->nama ?? '-',
+                'corporation_nama'    => ($shop->corporation ? $shop->corporation->nama : '-'),
                 'has_today_report'    => !is_null($todayReport),
-                'status_lifecycle'    => $todayReport?->status_lifecycle ?? 'Belum Lapor',
+                'status_lifecycle'    => ($todayReport ? ($todayReport->status_lifecycle ?? 'Belum Lapor') : 'Belum Lapor'),
                 'today_liter_jual'    => $todayReport ? floatval($todayReport->volume_penjualan_aktual) : 0.0,
                 'today_rupiah_jual'   => $todayReport ? floatval($todayReport->rupiah_penjualan_aktual) : 0.0,
                 'latest_stok_liter'   => $latestReport ? floatval($latestReport->stok_akhir_aktual) : 0.0,

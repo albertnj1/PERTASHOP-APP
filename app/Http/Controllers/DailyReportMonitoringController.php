@@ -36,7 +36,11 @@ class DailyReportMonitoringController extends Controller
      */
     public function index(Request $request)
     {
-        $shops = Shop::where('is_active', true)->orderBy('nama')->get();
+        $shopQuery = Shop::query();
+        if (\Illuminate\Support\Facades\Schema::hasColumn('shops', 'is_active')) {
+            $shopQuery->where('is_active', true);
+        }
+        $shops = $shopQuery->orderBy('nama')->get();
 
         if ($shops->isEmpty()) {
             return view('monitoring.daily_reports', [
