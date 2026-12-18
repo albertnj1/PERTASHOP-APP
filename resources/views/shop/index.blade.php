@@ -599,9 +599,14 @@
                 </div>
 
                 <!-- Nama Cabang & Lokasi -->
-                <h3 class="font-weight-bold mb-1 text-truncate" style="font-size: 19px; letter-spacing: -0.01em;" title="{{ $shop->nama }}">
-                  {{ $shop->nama }}
-                </h3>
+                <div class="d-flex align-items-center justify-content-between mb-1" style="gap: 8px;">
+                  <h3 class="font-weight-bold mb-0 text-truncate" style="font-size: 19px; letter-spacing: -0.01em;" title="{{ $shop->nama }}">
+                    {{ $shop->nama }}
+                  </h3>
+                  <span class="badge {{ $shop->isShiftBased() ? 'badge-info' : 'badge-light border' }} px-2 py-1" style="border-radius: 6px; font-size: 10px; white-space: nowrap;">
+                    {{ $shop->isShiftBased() ? 'Sistem Shift' : 'Reguler' }}
+                  </span>
+                </div>
                 <p class="outlet-subtext mb-3 text-truncate" style="font-size: 11.5px; color: #64748b;" title="{{ $shop->alamat }}">
                   <i class="fas fa-map-marker-alt mr-1 text-danger"></i> {{ $shop->alamat }}
                 </p>

@@ -167,6 +167,20 @@
                             </div>
                         </div>
 
+                        <div class="form-group row">
+                            <label for="is_shift_based" class="col-sm-4 col-form-label">Sistem Kerja / Penggajian Shift</label>
+                            <div class="col-sm-8">
+                                <select name="is_shift_based" id="is_shift_based" class="form-control @error('is_shift_based') is-invalid @enderror">
+                                    <option value="0" @selected(old('is_shift_based', '0') == '0')>Reguler / Non-Shift (Harian Penuh)</option>
+                                    <option value="1" @selected(old('is_shift_based') == '1')>Sistem Shift (Shift 1: 06-14, Shift 2: 14-21, Long Shift: 06-18)</option>
+                                </select>
+                                <small class="form-text text-muted">Menentukan apakah cabang ini menggunakan jadwal shift &amp; pembagian gaji berbasis shift.</small>
+                                @error('is_shift_based')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        </div>
+
 
                     </div>
 

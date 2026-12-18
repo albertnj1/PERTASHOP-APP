@@ -197,11 +197,59 @@ class PayrollSystem extends Model
 
     public function getFormulaDescriptionAttribute(): string
     {
+        $jatahLibur = (int) ($this->jatah_libur ?? 4);
         return match ($this->tipe_skema) {
             'gaji_pokok_murni' => 'Gaji Pokok Rp ' . number_format($this->nominal_gaji_pokok ?? 0, 0, ',', '.'),
-            'hibrid'           => 'Gaji Pokok Rp ' . number_format($this->nominal_gaji_pokok ?? 0, 0, ',', '.') . ' + (Total Liter × Rp ' . number_format($this->rate_per_liter ?? 0, 0, ',', '.') . '/L)',
+            'hibrid'           => '(Pokok Rp ' . number_format($this->nominal_gaji_pokok ?? 0, 0, ',', '.') . ' ÷ HK [Libur ' . $jatahLibur . 'hr] × Hadir + Lembur >8j) + (Liter × Rp ' . number_format($this->rate_per_liter ?? 0, 0, ',', '.') . '/L)',
             default            => 'Total Liter × Rp ' . number_format($this->rate_per_liter ?? 0, 0, ',', '.') . '/L',
         };
+    }
+
+    /**
+     * Hitung pembagi Hari Kerja (HK) bulanan untuk skema Hibrid:
+     * HK = jumlah hari pada bulan terkait dikurangi jatah libur (default 4).
+     */
+    public function hitungHariKerjaEfektif(int $tahun, int $bulan): int
+    {
+        $daysInMonth = \Carbon\Carbon::createFromDate($tahun, $bulan, 1)->daysInMonth;
+        $jatahLibur  = max(0, (int) ($this->jatah_libur ?? 4));
+
+        return max(1, $daysInMonth - $jatahLibur);
+    }
+
+    /**
+     * Normalisasi flag turunan skema (ada_rate_per_liter, ada_gaji_pokok, dll) dari tipe_skema.
+     */
+    public static function normalizeSchemeFields(array $input): array
+    {
+        $schemeFlags = [
+            'komisi_murni'     => ['ada_rate_per_liter' => true,  'ada_gaji_pokok' => false],
+            'gaji_pokok_murni' => ['ada_rate_per_liter' => false, 'ada_gaji_pokok' => true],
+            'hibrid'           => ['ada_rate_per_liter' => true,  'ada_gaji_pokok' => true],
+        ];
+        $tipe  = $input['tipe_skema'] ?? 'komisi_murni';
+        $flags = $schemeFlags[$tipe] ?? $schemeFlags['komisi_murni'];
+
+        $input['tipe_skema']         = $tipe;
+        $input['ada_rate_per_liter'] = $flags['ada_rate_per_liter'];
+        $input['rate_per_liter']     = $flags['ada_rate_per_liter'] ? ($input['rate_per_liter'] ?? 0) : 0;
+        $input['ada_gaji_pokok']     = $flags['ada_gaji_pokok'];
+        $input['nominal_gaji_pokok'] = $flags['ada_gaji_pokok'] ? ($input['nominal_gaji_pokok'] ?? 0) : null;
+
+        return $input;
+    }
+
+    /**
+     * Nonaktifkan sistem penggajian lain di cabang yang sama bila sistem ini aktif.
+     */
+    public function deactivateSiblings(): void
+    {
+        if ($this->aktif) {
+            static::where('shop_id', $this->shop_id)
+                ->where('id', '!=', $this->id)
+                ->where('aktif', true)
+                ->update(['aktif' => false]);
+        }
     }
 }
 

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\PayrollDetail;
 use App\Models\PayrollPeriod;
+use App\Models\PayrollSystem;
 use App\Models\Shop;
 use App\Services\PayrollCalculationService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -24,6 +25,11 @@ class PayrollController extends Controller
 
         $selectedShopId = $request->input('shop_id', $shops->first()?->id);
         $selectedTahun  = $request->input('tahun', now()->year);
+        $selectedShop   = $shops->firstWhere('id', $selectedShopId);
+
+        $activePayrollSystem = $selectedShopId
+            ? PayrollSystem::where('shop_id', $selectedShopId)->where('aktif', true)->latest()->first()
+            : null;
 
         $periods = PayrollPeriod::with(['shop', 'payrollSystem', 'details.operator.user', 'generatedBy'])
             ->where('shop_id', $selectedShopId)
@@ -31,13 +37,11 @@ class PayrollController extends Controller
             ->orderByDesc('bulan')
             ->get();
 
-        $availableYears = range(now()->year, now()->year - 3);
-
-        // Map bulan => status, untuk cek di form Generate apakah bulan tsb sudah final
+        $availableYears  = range(now()->year, now()->year - 3);
         $periodStatusMap = $periods->pluck('status', 'bulan');
 
         return view('payroll.index', compact(
-            'shops', 'periods', 'selectedShopId', 'selectedTahun', 'availableYears', 'periodStatusMap'
+            'shops', 'selectedShop', 'activePayrollSystem', 'periods', 'selectedShopId', 'selectedTahun', 'availableYears', 'periodStatusMap'
         ));
     }
 
@@ -49,14 +53,64 @@ class PayrollController extends Controller
     {
         PayrollSystemController::ensurePayrollSchema();
         $validated = $request->validate([
-            'shop_id' => 'required|exists:shops,id',
-            'bulan'   => 'required|integer|between:1,12',
-            'tahun'   => 'required|integer|min:2020|max:2099',
+            'shop_id'            => 'required|exists:shops,id',
+            'bulan'              => 'required|integer|between:1,12',
+            'tahun'              => 'required|integer|min:2020|max:2099',
+            'tipe_skema'         => 'nullable|in:komisi_murni,gaji_pokok_murni,hibrid',
+            'rate_per_liter'     => 'nullable|numeric|min:0',
+            'nominal_gaji_pokok' => 'nullable|numeric|min:0',
+            'jatah_libur'        => 'nullable|integer|min:0|max:15',
+            'metode_split'       => 'nullable|in:per_hari_penuh,proporsional_jam_kerja,flat_bulanan_prorata_hari',
+            'pakai_shift'        => 'nullable|boolean',
         ]);
 
+        $shopId = (int) $validated['shop_id'];
+
         try {
+            if ($request->has('pakai_shift')) {
+                Shop::where('id', $shopId)->update(['is_shift_based' => $request->boolean('pakai_shift')]);
+            }
+
+            if (
+                $request->filled('tipe_skema') ||
+                $request->has('rate_per_liter') ||
+                $request->has('nominal_gaji_pokok') ||
+                $request->has('jatah_libur') ||
+                $request->filled('metode_split')
+            ) {
+                $shop   = Shop::findOrFail($shopId);
+                $system = PayrollSystem::where('shop_id', $shopId)->where('aktif', true)->latest()->first();
+
+                if (!$system) {
+                    $defaults = $shop->getDefaultPayrollNominals();
+                    $payload  = PayrollSystem::normalizeSchemeFields(array_merge($defaults, [
+                        'shop_id'               => $shopId,
+                        'nama_sistem'           => 'Sistem Penggajian ' . $shop->nama,
+                        'tipe_skema'            => $validated['tipe_skema'] ?? $defaults['tipe_skema'],
+                        'rate_per_liter'        => $validated['rate_per_liter'] ?? $defaults['rate_per_liter'],
+                        'nominal_gaji_pokok'    => $validated['nominal_gaji_pokok'] ?? $defaults['nominal_gaji_pokok'],
+                        'jatah_libur'           => $validated['jatah_libur'] ?? 4,
+                        'metode_split'          => $validated['metode_split'] ?? ($shop->isShiftBased() ? 'proporsional_jam_kerja' : 'per_hari_penuh'),
+                        'perlakuan_losses_gain' => 'losses_only',
+                        'aktif'                 => true,
+                    ]));
+                    $system = PayrollSystem::create($payload);
+                } else {
+                    $payload = PayrollSystem::normalizeSchemeFields([
+                        'tipe_skema'         => $validated['tipe_skema'] ?? $system->tipe_skema,
+                        'rate_per_liter'     => $request->has('rate_per_liter') ? ($validated['rate_per_liter'] ?? 0) : $system->rate_per_liter,
+                        'nominal_gaji_pokok' => $request->has('nominal_gaji_pokok') ? ($validated['nominal_gaji_pokok'] ?? 0) : $system->nominal_gaji_pokok,
+                        'jatah_libur'        => $request->has('jatah_libur') ? ($validated['jatah_libur'] ?? 4) : ($system->jatah_libur ?? 4),
+                        'metode_split'       => $validated['metode_split'] ?? $system->metode_split,
+                        'aktif'              => true,
+                    ]);
+                    $system->update($payload);
+                }
+                $system->deactivateSiblings();
+            }
+
             $period = $this->calculationService->generate(
-                (int) $validated['shop_id'],
+                $shopId,
                 (int) $validated['bulan'],
                 (int) $validated['tahun'],
                 Auth::id()

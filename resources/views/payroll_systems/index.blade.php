@@ -372,6 +372,8 @@
               <i class="fas fa-info-circle mr-1"></i> Sudah ada draft untuk bulan ini. Menghitung ulang akan memperbarui data draft.
             </div>
 
+            @include('payroll._generate_params', ['selectedShop' => $shops->firstWhere('id', $selectedShopId)])
+
             {{-- Card Komponen Tambahan (Modern Accordion Box) --}}
             <div class="p-3 mb-3" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px;">
               <div class="d-flex align-items-center justify-content-between mb-2">

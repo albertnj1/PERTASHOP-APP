@@ -286,9 +286,12 @@ class PayrollSchemeCalculationTest extends TestCase
 
         $detail = $period->details->first();
         $this->assertNotNull($detail);
-        $this->assertEquals(1500000, (float) $detail->gaji_pokok, 'Gaji Pokok harus Rp 1.500.000');
+        // Juni 2026 = 30 hari, jatah_libur = 4 -> HK = 26. Hadir 1 hari = 1.500.000 / 26 = 57.692,3077
+        $expectedPokok = 1500000 / 26;
+        $this->assertEqualsWithDelta($expectedPokok, (float) $detail->gaji_pokok, 0.01, 'Gaji Pokok 1 hari hadir harus Rp 1.500.000 / 26');
         $this->assertEquals(400000, (float) $detail->gaji_variable, '2000 liter * Rp 200 = Rp 400.000');
-        $this->assertEquals(1900000, (float) $detail->take_home_pay, 'THP = Rp 1.500.000 + Rp 400.000 = Rp 1.900.000');
+        $this->assertEquals(0, (float) $detail->lembur);
+        $this->assertEqualsWithDelta($expectedPokok + 400000, (float) $detail->take_home_pay, 0.01);
     }
 
     /**
@@ -474,6 +477,201 @@ class PayrollSchemeCalculationTest extends TestCase
 
         // THP = (2.600.000 + 20.000) - 200.000 = Rp 2.420.000
         $this->assertEquals(2420000, (float) $detail->take_home_pay);
+    }
+
+    /**
+     * Uji contoh persis Hibrid:
+     * Pokok 750.000 di bulan 30 hari (Juni 2026), jatah libur 4 -> HK = 26.
+     * Rate Harian = 750.000 / 26 = 28.846,1538; Rate Jam = Rate Harian / 8 = 3.605,7692.
+     * Hari 1: Long Shift 12 jam -> Pokok 1 hari + Lembur 4 jam + Bonus (Gain diabaikan).
+     * Hari 2: Shift 2 (7 jam) -> Pokok 1 hari penuh + Lembur 0 + Bonus (Losses dikurangi).
+     */
+    public function test_hibrid_example_750k_long_shift_overtime_and_losses_only(): void
+    {
+        $shop = $this->createShop('Pertashop Hibrid Sumingkir Baru', 'PT-HBR');
+        $shop->update(['is_shift_based' => true]);
+
+        $opUser = User::create([
+            'name'     => 'Operator Hibrid',
+            'email'    => 'op.hibrid.longshift@pertashop.com',
+            'role'     => 'operator',
+            'password' => Hash::make('password123'),
+        ]);
+        $operator = Operator::create(['shop_id' => $shop->id, 'user_id' => $opUser->id]);
+
+        PayrollSystem::create([
+            'shop_id'               => $shop->id,
+            'nama_sistem'           => 'Hibrid Sumingkir 750k',
+            'tipe_skema'            => 'hibrid',
+            'nominal_gaji_pokok'    => 750000,
+            'jatah_libur'           => 4,
+            'rate_per_liter'        => 200,
+            'perlakuan_losses_gain' => 'losses_only',
+            'metode_split'          => 'per_hari_penuh',
+            'aktif'                 => true,
+        ]);
+
+        $price = \App\Models\Price::create([
+            'shop_id'      => $shop->id,
+            'harga_beli'   => 12000,
+            'harga_jual'   => 14000,
+            'effective_at' => '2026-01-01 00:00:00',
+        ]);
+
+        // Hari 1: Gain +20 (harus diabaikan -> 1000 L), Long Shift 12 jam (4 jam lembur)
+        DailyReport::create([
+            'shop_id'                   => $shop->id,
+            'operator_id'               => $operator->id,
+            'price_id'                  => $price->id,
+            'volume_penjualan_aktual'   => 1000,
+            'volume_penjualan_teoritis' => 1000,
+            'rupiah_penjualan'          => 14000000,
+            'disetorkan'                => 14000000,
+            'losses_gain'               => 20,
+            'selisih_setoran'           => 0,
+            'totalisator_awal'          => 1000,
+            'totalisator_akhir'         => 2000,
+            'stik_awal'                 => 2000,
+            'stok_awal'                 => 2000,
+            'stik_akhir'                => 1020,
+            'created_at'                => '2026-06-10 10:00:00',
+        ]);
+        \App\Models\ShiftSchedule::create([
+            'shop_id'     => $shop->id,
+            'operator_id' => $operator->id,
+            'tanggal'     => '2026-06-10',
+            'shift_ke'    => 3,
+            'jam_mulai'   => '06:00:00',
+            'jam_selesai' => '18:00:00',
+            'status'      => 'hadir',
+        ]);
+
+        // Hari 2: Losses -10 (harus dikurangi -> 990 L), Shift 2 (7 jam -> tetap 1x Rate Harian, 0 lembur)
+        DailyReport::create([
+            'shop_id'                   => $shop->id,
+            'operator_id'               => $operator->id,
+            'price_id'                  => $price->id,
+            'volume_penjualan_aktual'   => 1000,
+            'volume_penjualan_teoritis' => 1000,
+            'rupiah_penjualan'          => 14000000,
+            'disetorkan'                => 14000000,
+            'losses_gain'               => -10,
+            'selisih_setoran'           => 0,
+            'totalisator_awal'          => 2000,
+            'totalisator_akhir'         => 3000,
+            'stik_awal'                 => 2000,
+            'stok_awal'                 => 2000,
+            'stik_akhir'                => 990,
+            'created_at'                => '2026-06-11 20:00:00',
+        ]);
+        \App\Models\ShiftSchedule::create([
+            'shop_id'     => $shop->id,
+            'operator_id' => $operator->id,
+            'tanggal'     => '2026-06-11',
+            'shift_ke'    => 2,
+            'jam_mulai'   => '14:00:00',
+            'jam_selesai' => '21:00:00',
+            'status'      => 'hadir',
+        ]);
+
+        $period = app(PayrollCalculationService::class)->generate($shop->id, 6, 2026, $this->user->id);
+        $detail = $period->details->first();
+
+        $rateHarian = 750000 / 26; // 28.846,153846...
+        $rateJam    = $rateHarian / 8; // 3.605,769230...
+        $expectedPokok  = $rateHarian * 2;
+        $expectedLembur = $rateJam * 4;
+        $expectedBonus  = (1000 + 990) * 200; // 398.000
+
+        $this->assertEquals(2, (int) $detail->total_hari_kerja);
+        $this->assertEquals(1990.0, (float) $detail->liter_bagian);
+        $this->assertEqualsWithDelta($expectedPokok, (float) $detail->gaji_pokok, 0.01);
+        $this->assertEqualsWithDelta($expectedLembur, (float) $detail->lembur, 0.01);
+        $this->assertEquals($expectedBonus, (float) $detail->gaji_variable);
+        $this->assertEquals(0.0, (float) $detail->potongan_alpha);
+        $this->assertEqualsWithDelta($expectedPokok + $expectedLembur + $expectedBonus, (float) $detail->take_home_pay, 0.01);
+    }
+
+    /**
+     * Uji Hibrid Option 2A & dinamika HK per jumlah hari bulan:
+     * Februari 2026 (28 hari - 4 libur = 24 HK), tidak ada double potongan saat alpha.
+     */
+    public function test_hibrid_february_hk_24_and_option_2a_no_double_alpha_deduction(): void
+    {
+        $shop = $this->createShop('Pertashop Hibrid Feb', 'PT-HFEB');
+        $shop->update(['is_shift_based' => true]);
+
+        $opUser = User::create([
+            'name'     => 'Operator Hibrid Feb',
+            'email'    => 'op.hibrid.feb@pertashop.com',
+            'role'     => 'operator',
+            'password' => Hash::make('password123'),
+        ]);
+        $operator = Operator::create(['shop_id' => $shop->id, 'user_id' => $opUser->id]);
+
+        PayrollSystem::create([
+            'shop_id'                 => $shop->id,
+            'nama_sistem'             => 'Hibrid Feb',
+            'tipe_skema'              => 'hibrid',
+            'nominal_gaji_pokok'      => 1200000,
+            'jatah_libur'             => 4,
+            'rate_per_liter'          => 200,
+            'potongan_per_hari_alpha' => 50000,
+            'metode_potongan_alpha'   => 'nominal_tetap',
+            'perlakuan_losses_gain'   => 'abaikan_losses_gain',
+            'metode_split'            => 'per_hari_penuh',
+            'aktif'                   => true,
+        ]);
+
+        $price = \App\Models\Price::create([
+            'shop_id'      => $shop->id,
+            'harga_beli'   => 12000,
+            'harga_jual'   => 14000,
+            'effective_at' => '2026-01-01 00:00:00',
+        ]);
+
+        // 1 hari kerja hadir di Feb 2026 (Shift 1 = 8 jam -> 0 lembur)
+        DailyReport::create([
+            'shop_id'                   => $shop->id,
+            'operator_id'               => $operator->id,
+            'price_id'                  => $price->id,
+            'volume_penjualan_aktual'   => 500,
+            'volume_penjualan_teoritis' => 500,
+            'rupiah_penjualan'          => 7000000,
+            'disetorkan'                => 7000000,
+            'losses_gain'               => 0,
+            'selisih_setoran'           => 0,
+            'totalisator_awal'          => 100,
+            'totalisator_akhir'         => 600,
+            'stik_awal'                 => 10,
+            'stik_akhir'                => 10,
+            'created_at'                => '2026-02-05 10:00:00',
+        ]);
+        \App\Models\ShiftSchedule::create([
+            'shop_id'     => $shop->id,
+            'operator_id' => $operator->id,
+            'tanggal'     => '2026-02-05',
+            'shift_ke'    => 1,
+            'status'      => 'hadir',
+        ]);
+        // 1 hari alpha di Feb 2026: hanya tidak dibayar untuk hari tsb (potongan_alpha = 0 sesuai Opsi 2A)
+        \App\Models\ShiftSchedule::create([
+            'shop_id'     => $shop->id,
+            'operator_id' => $operator->id,
+            'tanggal'     => '2026-02-06',
+            'shift_ke'    => 1,
+            'status'      => 'alpha',
+        ]);
+
+        $period = app(PayrollCalculationService::class)->generate($shop->id, 2, 2026, $this->user->id);
+        $detail = $period->details->first();
+
+        // Feb 2026 = 28 hari -> HK = 28 - 4 = 24. Rate Harian = 1.200.000 / 24 = 50.000
+        $this->assertEquals(1, (int) $detail->total_hari_kerja);
+        $this->assertEquals(50000.0, (float) $detail->gaji_pokok);
+        $this->assertEquals(100000.0, (float) $detail->gaji_variable);
+        $this->assertEquals(0.0, (float) $detail->potongan_alpha);
+        $this->assertEquals(150000.0, (float) $detail->take_home_pay);
     }
 }
 

@@ -503,10 +503,12 @@ Route::get('/migrasi-server', function () {
         $log[] = "Catatan price_confirmations: " . $e->getMessage();
     }
 
-    // 5d. Pastikan skema tabel penggajian (payroll_systems, payroll_details, payroll_periods, payroll_payments) lengkap
+    // 5d. Pastikan skema tabel penggajian (payroll_systems, payroll_details, payroll_periods, payroll_payments) & shift/shops lengkap
     try {
+        \App\Http\Controllers\ShopController::ensureShopSchema();
+        \App\Http\Controllers\ShiftScheduleController::ensureShiftScheduleSchema();
         \App\Http\Controllers\PayrollSystemController::ensurePayrollSchema();
-        $log[] = "Skema tabel penggajian (tipe_skema, uang_transport, metode_potongan_alpha, dll.) berhasil dipastikan.";
+        $log[] = "Skema tabel pertashop, shift, dan penggajian (is_shift_based, tipe_skema, status shift, uang_transport, metode_potongan_alpha, dll.) berhasil dipastikan.";
     } catch (\Throwable $e) {
         $log[] = "Catatan skema penggajian: " . $e->getMessage();
     }

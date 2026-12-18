@@ -176,7 +176,7 @@
                         </div>
                       </div>
                       <p style="font-size: 12px; color: #475569; margin-bottom: 8px;">
-                        Rumus: <strong>Gaji Pokok + (Total Liter × Tarif/Liter)</strong>.
+                        Rumus: <strong>(Pokok ÷ HK × Hadir) + Lembur (&gt;8j) + (Liter × Tarif/Liter)</strong>.
                       </p>
                       <span class="scheme-badge-pill" style="background: #dcfce7; color: #166534;">
                         Cabang: Sumingkir
@@ -199,9 +199,9 @@
                     <div class="input-group">
                       <div class="input-group-prepend"><span class="input-group-text font-weight-bold">Rp</span></div>
                       <input type="number" name="rate_per_liter" id="input_rate_per_liter" class="form-control font-weight-bold" 
-                             value="{{ old('rate_per_liter', 200) }}" min="0" step="1">
+                             value="{{ old('rate_per_liter', 200) }}" min="0" step="any">
                     </div>
-                    <small class="form-text text-muted">Contoh: 200 = Rp 200 per liter penjualan.</small>
+                    <small class="form-text text-muted">Bebas diubah sesuai kebijakan cabang (misal: 150, 200, 250).</small>
                   </div>
 
                   {{-- Field Gaji Pokok --}}
@@ -214,6 +214,16 @@
                     </div>
                     <small class="form-text text-muted">Nominal gaji pokok per bulan.</small>
                   </div>
+                </div>
+
+                {{-- Jatah Libur Hibrid --}}
+                <div class="form-group" id="wrap-jatah-libur">
+                  <label class="font-weight-bold" style="font-size: 12.5px;">Hak Libur Bulanan (Hibrid)</label>
+                  <input type="number" name="jatah_libur" id="input_jatah_libur" class="form-control font-weight-bold"
+                         value="{{ old('jatah_libur', 4) }}" min="0" max="15" step="1">
+                  <small class="form-text text-muted">
+                    Pembagi HK Hibrid = (Hari pada bulan - Jatah Libur). Rate Harian = Pokok ÷ HK; Lembur = (Rate Harian ÷ 8) × jam lebih dari 8 jam/hari.
+                  </small>
                 </div>
 
                 <div class="form-row">
@@ -285,6 +295,14 @@
                     </option>
                   </select>
                 </div>
+                <div class="form-group col-md-6">
+                  <label class="font-weight-bold" style="font-size: 12.5px;">Sistem Kerja Cabang (Shift / Reguler) <span class="text-danger">*</span></label>
+                  <select name="pakai_shift" id="pakai_shift_select" class="form-control">
+                    <option value="0" {{ old('pakai_shift', '0') == '0' ? 'selected' : '' }}>Reguler / Non-Shift (Harian Penuh)</option>
+                    <option value="1" {{ old('pakai_shift') == '1' ? 'selected' : '' }}>Sistem Shift (Shift 1: 06-14, Shift 2: 14-21, Long Shift: 06-18)</option>
+                  </select>
+                  <small class="form-text text-muted">Mengatur apakah cabang ini memakai jadwal shift 8j/7j/12j atau reguler.</small>
+                </div>
               </div>
 
               <div class="form-group" id="standar-hari-wrap" style="{{ (old('metode_split') === 'flat_bulanan_prorata_hari' || old('metode_potongan_alpha') === 'prorata_gaji_pokok') ? '' : 'display:none;' }}">
@@ -337,18 +355,22 @@ function selectScheme(scheme) {
   if (activeCard) activeCard.classList.add('active');
 
   // Show / Hide Input Fields
-  const wrapRate = document.getElementById('wrap-rate-liter');
-  const wrapGaji = document.getElementById('wrap-gaji-pokok');
+  const wrapRate  = document.getElementById('wrap-rate-liter');
+  const wrapGaji  = document.getElementById('wrap-gaji-pokok');
+  const wrapLibur = document.getElementById('wrap-jatah-libur');
 
   if (scheme === 'komisi_murni') {
     wrapRate.style.display = '';
     wrapGaji.style.display = 'none';
+    if (wrapLibur) wrapLibur.style.display = 'none';
   } else if (scheme === 'gaji_pokok_murni') {
     wrapRate.style.display = 'none';
     wrapGaji.style.display = '';
+    if (wrapLibur) wrapLibur.style.display = 'none';
   } else if (scheme === 'hibrid') {
     wrapRate.style.display = '';
     wrapGaji.style.display = '';
+    if (wrapLibur) wrapLibur.style.display = '';
   }
 }
 
@@ -378,6 +400,17 @@ function handleShopChange(shopId) {
         }
         if (data.nominal_gaji_pokok !== undefined && data.nominal_gaji_pokok > 0) {
           document.getElementById('input_nominal_gaji_pokok').value = data.nominal_gaji_pokok;
+        }
+        if (data.is_shift_based !== undefined) {
+          const shiftSel = document.getElementById('pakai_shift_select');
+          if (shiftSel) shiftSel.value = data.is_shift_based ? '1' : '0';
+        }
+        if (data.metode_split) {
+          const splitSel = document.getElementById('metode_split_select');
+          if (splitSel) {
+            splitSel.value = data.metode_split;
+            toggleStandarHariKerja();
+          }
         }
       }
     })

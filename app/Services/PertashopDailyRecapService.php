@@ -655,11 +655,13 @@ class PertashopDailyRecapService
 
         $koefisienTangki = floatval($shop->skala) > 0 ? floatval($shop->skala) : 21.49;
 
-        // Komisi Operator per Liter dari Payroll System atau Default
+        // Komisi Operator per Liter dari Payroll System aktif terbaru (0 jika skema gaji_pokok_murni)
         $komisiOpr = 200.0;
-        $ps = $shop->payrollSystems()->where('aktif', true)->first();
-        if ($ps && $ps->ada_rate_per_liter) {
-            $komisiOpr = floatval($ps->rate_per_liter);
+        $ps = $shop->payrollSystems()->where('aktif', true)->latest()->first();
+        if ($ps) {
+            $komisiOpr = ($ps->ada_rate_per_liter || in_array($ps->tipe_skema, ['komisi_murni', 'hibrid'], true))
+                ? floatval($ps->rate_per_liter)
+                : 0.0;
         }
 
         return [

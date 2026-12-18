@@ -14,6 +14,10 @@ class Shop extends Model
 
     protected $guarded = ['id'];
 
+    protected $casts = [
+        'is_shift_based' => 'boolean',
+    ];
+
     protected static function booted()
     {
         static::saved(function ($shop) {
@@ -121,84 +125,70 @@ class Shop extends Model
 
     /**
      * Tentukan apakah cabang ini menggunakan sistem shift rotasi kerja.
-     * Hanya berlaku untuk Gumelar dan Sumingkir.
-     * Cabang lainnya (Kemutug Lor, Kalitapen, Kalibenda, Pageralang) menggunakan jam kerja reguler/non-shift.
+     * Jika kolom is_shift_based pada tabel shops sudah diatur, gunakan nilai DB tersebut;
+     * jika masih null (data lama), fallback ke deteksi nama cabang (Gumelar & Sumingkir).
      */
     public function isShiftBased(): bool
     {
+        if ($this->is_shift_based !== null) {
+            return (bool) $this->is_shift_based;
+        }
+
         $nama = strtolower($this->nama ?? '');
         return str_contains($nama, 'gumelar') || str_contains($nama, 'sumingkir');
     }
 
     /**
      * Dapatkan konfigurasi jam kerja dan shift operasional cabang:
-     * - Sumingkir: 2 Shift (Shift 1: 06.00-13.30, Shift 2: 13.30-21.00)
-     * - Gumelar: 2 Shift (Shift 1: 07.00-15.00, Shift 2: 14.30-22.30)
+     * - Cabang Bershift (Sumingkir & Gumelar):
+     *   - Shift 1: 06.00 - 14.00 (8 Jam)
+     *   - Shift 2: 14.00 - 21.00 (7 Jam)
+     *   - Long Shift (3): 06.00 - 18.00 (12 Jam)
      * - Non-Shift (Kemutug Lor, Kalitapen, dll): 1 Jam kerja operasional harian reguler
      */
     public function getShiftConfig(): array
     {
-        $nama = strtolower($this->nama ?? '');
-
-        if (str_contains($nama, 'sumingkir')) {
+        if ($this->isShiftBased()) {
             return [
                 'type'         => 'shift',
                 'is_shift'     => true,
-                'total_shifts' => 2,
+                'total_shifts' => 3,
                 'shifts'       => [
                     1 => [
                         'shift_ke'    => 1,
                         'nama'        => 'Shift 1',
-                        'label'       => 'Shift 1 (06:00 - 13:30 WIB)',
+                        'label'       => 'Shift 1 (06:00 - 14:00 WIB)',
                         'jam_mulai'   => '06:00:00',
-                        'jam_selesai' => '13:30:00',
-                        'jam_label'   => '06:00 - 13:30 WIB (7.5 Jam)',
+                        'jam_selesai' => '14:00:00',
+                        'jam_label'   => '06:00 - 14:00 WIB (8 Jam)',
                         'badge'       => 'Shift 1',
-                        'durasi_jam'  => 7.5,
+                        'badge_short' => '1',
+                        'durasi_jam'  => 8.0,
                         'css_class'   => 'shift-1',
                     ],
                     2 => [
                         'shift_ke'    => 2,
                         'nama'        => 'Shift 2',
-                        'label'       => 'Shift 2 (13:30 - 21:00 WIB)',
-                        'jam_mulai'   => '13:30:00',
+                        'label'       => 'Shift 2 (14:00 - 21:00 WIB)',
+                        'jam_mulai'   => '14:00:00',
                         'jam_selesai' => '21:00:00',
-                        'jam_label'   => '13:30 - 21:00 WIB (7.5 Jam)',
+                        'jam_label'   => '14:00 - 21:00 WIB (7 Jam)',
                         'badge'       => 'Shift 2',
-                        'durasi_jam'  => 7.5,
+                        'badge_short' => '2',
+                        'durasi_jam'  => 7.0,
                         'css_class'   => 'shift-2',
                     ],
-                ],
-            ];
-        }
-
-        if (str_contains($nama, 'gumelar')) {
-            return [
-                'type'         => 'shift',
-                'is_shift'     => true,
-                'total_shifts' => 2,
-                'shifts'       => [
-                    1 => [
-                        'shift_ke'    => 1,
-                        'nama'        => 'Shift 1 (Pagi)',
-                        'label'       => 'Shift 1 - Pagi (07:00 - 15:00 WIB)',
-                        'jam_mulai'   => '07:00:00',
-                        'jam_selesai' => '15:00:00',
-                        'jam_label'   => '07:00 - 15:00 WIB (8 Jam)',
-                        'badge'       => 'Pagi',
-                        'durasi_jam'  => 8.0,
-                        'css_class'   => 'shift-1',
-                    ],
-                    2 => [
-                        'shift_ke'    => 2,
-                        'nama'        => 'Shift 2 (Siang)',
-                        'label'       => 'Shift 2 - Siang (14:30 - 22:30 WIB)',
-                        'jam_mulai'   => '14:30:00',
-                        'jam_selesai' => '22:30:00',
-                        'jam_label'   => '14:30 - 22:30 WIB (8 Jam)',
-                        'badge'       => 'Siang',
-                        'durasi_jam'  => 8.0,
-                        'css_class'   => 'shift-2',
+                    3 => [
+                        'shift_ke'    => 3,
+                        'nama'        => 'Long Shift',
+                        'label'       => 'Long Shift (06:00 - 18:00 WIB)',
+                        'jam_mulai'   => '06:00:00',
+                        'jam_selesai' => '18:00:00',
+                        'jam_label'   => '06:00 - 18:00 WIB (12 Jam)',
+                        'badge'       => 'Long Shift',
+                        'badge_short' => 'LS',
+                        'durasi_jam'  => 12.0,
+                        'css_class'   => 'shift-3',
                     ],
                 ],
             ];
@@ -218,6 +208,7 @@ class Shop extends Model
                     'jam_selesai' => '21:00:00',
                     'jam_label'   => 'Operasional Harian Penuh',
                     'badge'       => 'Reguler',
+                    'badge_short' => '1',
                     'durasi_jam'  => 14.0,
                     'css_class'   => 'shift-1',
                 ],

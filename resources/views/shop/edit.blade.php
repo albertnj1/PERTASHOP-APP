@@ -171,6 +171,21 @@
                             </div>
                         </div>
 
+                        <div class="form-group row">
+                            <label for="is_shift_based" class="col-sm-4 col-form-label">Sistem Kerja / Penggajian Shift</label>
+                            <div class="col-sm-8">
+                                @php $currentShiftMode = old('is_shift_based', $shop->isShiftBased() ? '1' : '0'); @endphp
+                                <select name="is_shift_based" id="is_shift_based" class="form-control @error('is_shift_based') is-invalid @enderror">
+                                    <option value="0" @selected((string)$currentShiftMode === '0')>Reguler / Non-Shift (Harian Penuh)</option>
+                                    <option value="1" @selected((string)$currentShiftMode === '1')>Sistem Shift (Shift 1: 06-14, Shift 2: 14-21, Long Shift: 06-18)</option>
+                                </select>
+                                <small class="form-text text-muted">Dapat diubah kapan saja secara fleksibel antara sistem reguler atau sistem shift.</small>
+                                @error('is_shift_based')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        </div>
+
                         {{-- <div class="form-group row">
                             <label for="investors" class="col-sm-4 col-form-label">Investor</label>
                             <div class="col-sm-8">

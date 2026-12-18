@@ -98,7 +98,9 @@ class PayrollAggregationService
 
             $totalVolShop = $reports->sum(fn($r) => (float) ($r->volume_penjualan ?? $r->volume_terjual ?? 0));
             $tipeSkema = $system->tipe_skema ?? $shop->getDefaultPayrollScheme();
-            $ratePerLiter = ($system->ada_rate_per_liter ?? true) ? (float) ($system->rate_per_liter ?: $payrollRate) : 0.0;
+            $ratePerLiter = ($system->ada_rate_per_liter ?? true)
+                ? ($system->rate_per_liter !== null ? (float) $system->rate_per_liter : $payrollRate)
+                : 0.0;
 
             foreach ($operators as $op) {
                 // Alokasikan volume proporsional per operator

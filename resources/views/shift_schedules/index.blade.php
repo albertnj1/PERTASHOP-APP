@@ -362,9 +362,10 @@
                     @if ($isShift)
                       @foreach ($daySchedules as $s)
                         @php
-                          $shiftClass = 'shift-' . min(2, max(1, $s->shift_ke));
                           $shiftInfo = $shiftConfig['shifts'][$s->shift_ke] ?? null;
+                          $shiftClass = $shiftInfo['css_class'] ?? ('shift-' . min(3, max(1, $s->shift_ke)));
                           $shiftLabel = $shiftInfo['nama'] ?? "Shift {$s->shift_ke}";
+                          $badgeShort = $shiftInfo['badge_short'] ?? $s->shift_ke;
                           $badgeTitle = "{$shiftLabel} (" . ($shiftInfo['jam_label'] ?? '') . ") — Status: " . ucfirst($s->status) . ($s->keterangan ? " ({$s->keterangan})" : '');
                         @endphp
                         <span class="shift-pill {{ $shiftClass }}" 
@@ -374,7 +375,7 @@
                               @else
                                 style="cursor: default;"
                               @endif>
-                          {{ $s->shift_ke }}
+                          {{ $badgeShort }}
                           @if($s->status !== 'dijadwalkan')
                             <span class="status-dot {{ $s->status }}" title="Status: {{ ucfirst($s->status) }}"></span>
                           @endif
@@ -428,7 +429,7 @@
             <span class="font-weight-bold text-muted text-uppercase" style="font-size: 10.5px;">Shift:</span>
             @foreach ($shiftConfig['shifts'] ?? [] as $shiftNum => $sc)
               <span class="status-badge-legend" style="background: var(--shift-{{ $shiftNum }}-bg); color: var(--shift-{{ $shiftNum }}-text); border: 1px solid var(--shift-{{ $shiftNum }}-border);">
-                {{ $shiftNum }} = {{ $sc['nama'] }} ({{ $sc['jam_label'] }})
+                {{ $sc['badge_short'] ?? $shiftNum }} = {{ $sc['nama'] }} ({{ $sc['jam_label'] }})
               </span>
             @endforeach
           @else
@@ -694,15 +695,22 @@
             
             <div class="d-flex flex-column" style="gap: 10px;">
               @foreach ($shiftConfig['shifts'] ?? [] as $shiftNum => $sc)
+                @php
+                  $shiftColor = $shiftNum == 1 ? '#15803d' : ($shiftNum == 3 ? '#6d28d9' : '#1e40af');
+                  $badgeStyle = $shiftNum == 3
+                      ? 'background: #ede9fe; color: #6d28d9; border-radius: 6px;'
+                      : 'border-radius: 6px;';
+                  $badgeClass = $shiftNum == 1 ? 'badge-success' : ($shiftNum == 3 ? '' : 'badge-primary');
+                @endphp
                 <label class="btn-shift-option mb-0">
                   <div class="d-flex align-items-center" style="gap: 10px;">
                     <input type="radio" name="shift_ke" value="{{ $shiftNum }}" {{ $loop->first ? 'checked' : '' }}>
                     <div>
-                      <div style="font-weight: 700; color: {{ $shiftNum == 1 ? '#15803d' : '#1e40af' }}; font-size: 13px;">{{ $sc['nama'] }}</div>
+                      <div style="font-weight: 700; color: {{ $shiftColor }}; font-size: 13px;">{{ $sc['nama'] }}</div>
                       <small class="text-muted">{{ $sc['jam_label'] }}</small>
                     </div>
                   </div>
-                  <span class="badge badge-{{ $shiftNum == 1 ? 'success' : 'primary' }} px-2 py-1" style="border-radius: 6px;">{{ $sc['badge'] }}</span>
+                  <span class="badge {{ $badgeClass }} px-2 py-1" style="{{ $badgeStyle }}">{{ $sc['badge'] }}</span>
                 </label>
               @endforeach
             </div>
@@ -901,6 +909,9 @@
               @endif
               @if(isset($shiftConfig['shifts'][2]))
                 <option value="full_siang">🌙 Full {{ $shiftConfig['shifts'][2]['nama'] }} (Setiap Hari)</option>
+              @endif
+              @if(isset($shiftConfig['shifts'][3]))
+                <option value="full_long">⏱️ Full {{ $shiftConfig['shifts'][3]['nama'] }} (Setiap Hari)</option>
               @endif
               <option value="fixed">⚙️ Tetapkan 1 Nomor Shift Tertentu</option>
             </select>

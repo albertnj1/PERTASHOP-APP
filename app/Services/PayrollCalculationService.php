@@ -29,7 +29,8 @@ class PayrollCalculationService
     public function generate(int $shopId, int $bulan, int $tahun, int $generatedBy): PayrollPeriod
     {
         // 1. Ambil sistem penggajian aktif untuk toko ini (atau buat default sesuai cabang jika belum ada)
-        $payrollSystem = PayrollSystem::where('shop_id', $shopId)
+        $payrollSystem = PayrollSystem::with('shop')
+            ->where('shop_id', $shopId)
             ->where('aktif', true)
             ->latest()
             ->first();
@@ -42,6 +43,8 @@ class PayrollCalculationService
                 'nama_sistem' => 'Sistem ' . $shop->nama,
                 'aktif'       => true,
             ]));
+        } else {
+            $shop = $payrollSystem->shop ?? Shop::findOrFail($shopId);
         }
 
         // 2. Cek apakah periode sudah ada
@@ -80,20 +83,23 @@ class PayrollCalculationService
             throw new \Exception("Belum ada operator yang terdaftar untuk cabang ini di periode {$bulan}/{$tahun}.");
         }
 
-        // 5. Ambil shift schedules bulan ini untuk tahu siapa bertugas kapan (kecuali yang berstatus libur)
+        // 5. Ambil shift schedules bulan ini yang berstatus kerja (hadir / dijadwalkan)
+        //    Status libur, alpha, izin, sakit tidak dihitung sebagai hari masuk kerja.
         $shiftSchedules = ShiftSchedule::where('shop_id', $shopId)
             ->whereYear('tanggal', $tahun)
             ->whereMonth('tanggal', $bulan)
             ->whereIn('operator_id', $operatorIds)
-            ->where('status', '!=', 'libur')
+            ->whereIn('status', ['hadir', 'dijadwalkan'])
             ->get()
             ->groupBy(fn($s) => $s->tanggal->format('Y-m-d'));
 
         // 6. Kalkulasi per hari
-        // Format: [operator_id => ['liter' => 0, 'hari' => 0]]
+        // Format: [operator_id => ['liter' => 0.0, 'hari' => 0, 'jam_lembur' => 0.0]]
         $operatorTotals = [];
+        $recordedWorkDates = [];
         foreach ($operatorIds as $opId) {
-            $operatorTotals[$opId] = ['liter' => 0.0, 'hari' => 0];
+            $operatorTotals[$opId] = ['liter' => 0.0, 'hari' => 0, 'jam_lembur' => 0.0];
+            $recordedWorkDates[$opId] = [];
         }
 
         $dailySplitsData = [];
@@ -116,15 +122,15 @@ class PayrollCalculationService
                 // Tidak ada jadwal shift hari ini → gunakan operator dari daily_report
                 $opIdHariIni = $report->operator_id;
                 if (isset($operatorTotals[$opIdHariIni])) {
-                    $this->tambahSplitHariPenuh($dailySplitsData, $operatorTotals, $opIdHariIni, $tanggalStr, $volumeAktual, $volDihitung);
+                    $this->tambahSplitHariPenuh($dailySplitsData, $operatorTotals, $recordedWorkDates, $opIdHariIni, $tanggalStr, $volumeAktual, $volDihitung);
                 }
                 continue;
             }
 
             if ($payrollSystem->metode_split === 'per_hari_penuh') {
-                $this->splitPerHariPenuh($dailySplitsData, $operatorTotals, $shiftHariIni, $tanggalStr, $volumeAktual, $volDihitung);
+                $this->splitPerHariPenuh($dailySplitsData, $operatorTotals, $recordedWorkDates, $shiftHariIni, $tanggalStr, $volumeAktual, $volDihitung, $shop);
             } else {
-                $this->splitProporsionalJam($dailySplitsData, $operatorTotals, $shiftHariIni, $tanggalStr, $volumeAktual, $volDihitung);
+                $this->splitProporsionalJam($dailySplitsData, $operatorTotals, $recordedWorkDates, $shiftHariIni, $tanggalStr, $volumeAktual, $volDihitung, $shop);
             }
         }
 
@@ -237,6 +243,9 @@ class PayrollCalculationService
                 }
             }
 
+            // Pembagi hari kerja efektif (HK) bulanan untuk skema Hibrid: jumlah hari bulan - jatah_libur (default 4)
+            $hkBulanIni = $payrollSystem->hitungHariKerjaEfektif($tahun, $bulan);
+
             // Buat payroll_detail per operator
             foreach ($operatorTotals as $opId => $totals) {
                 $literBagian = round($totals['liter'], 3);
@@ -257,10 +266,21 @@ class PayrollCalculationService
                     $gajiVariable = 0.0;
                 }
 
-                // 2. Gaji Pokok
-                // Berlaku untuk: 'gaji_pokok_murni' dan 'hibrid'
+                // 2. Gaji Pokok & Lembur Otomatis (> 8 jam kerja harian khusus Hibrid)
                 // Desimal murni — tidak ada round() di sini.
-                if (in_array($tipeSkema, ['gaji_pokok_murni', 'hibrid']) && ($payrollSystem->ada_gaji_pokok ?? true)) {
+                $lemburOtomatis = 0.0;
+                if ($tipeSkema === 'hibrid' && ($payrollSystem->ada_gaji_pokok ?? true)) {
+                    // Hibrid:
+                    //   Rate_Harian = Nominal_Gaji_Pokok / HK (Hari Bulan - Jatah Libur)
+                    //   Gaji_Pokok  = Rate_Harian × Total_Hari_Hadir
+                    //   Rate_Jam    = Rate_Harian / 8
+                    //   Lembur      = Total_Jam_Lembur (>8j/hari) × Rate_Jam
+                    $nominalGajiPokok = floatval($payrollSystem->nominal_gaji_pokok ?? 0);
+                    $rateHarian       = $hkBulanIni > 0 ? ($nominalGajiPokok / $hkBulanIni) : 0.0;
+                    $gajiPokok        = $rateHarian * $totals['hari'];
+                    $rateJam          = $rateHarian / 8.0;
+                    $lemburOtomatis   = floatval($totals['jam_lembur'] ?? 0.0) * $rateJam;
+                } elseif ($tipeSkema === 'gaji_pokok_murni' && ($payrollSystem->ada_gaji_pokok ?? true)) {
                     $nominalGajiPokok = floatval($payrollSystem->nominal_gaji_pokok ?? 0);
                     if ($payrollSystem->metode_split === 'flat_bulanan_prorata_hari') {
                         $standarHariKerja = $payrollSystem->standar_hari_kerja ?: 26;
@@ -270,7 +290,7 @@ class PayrollCalculationService
                         $gajiPokok        = $nominalGajiPokok;
                     }
                 } else {
-                    // Skema 'komisi_murni': Tanpa gaji pokok
+                    // Skema 'komisi_murni': Tanpa gaji pokok & tanpa lembur otomatis
                     $gajiPokok = 0.0;
                 }
 
@@ -281,22 +301,28 @@ class PayrollCalculationService
                 $uangTransport = $totals['hari'] * $rateTransport;
 
                 // === Potongan Alpha (Dinamis atau Nominal Tetap) ===
+                // Khusus Hibrid: tidak ada potongan alpha ganda karena hari hadir sudah
+                // otomatis menghitung Gaji_Pokok = Hari_Hadir × Rate_Harian.
                 $recap = $attendanceRecaps->get($opId);
                 $jumlahAlpha = $recap ? intval($recap->total_alpha) : 0;
 
-                $metodePotonganAlpha = $payrollSystem->metode_potongan_alpha ?? 'nominal_tetap';
-                if ($metodePotonganAlpha === 'prorata_gaji_pokok') {
-                    // Potongan Alpha Dinamis:
-                    // Rate_Harian = (Gaji_Pokok + Gaji_Variable) / Standar_Hari_Kerja
-                    // Potongan_Alpha = Jumlah_Hari_Alpha × Rate_Harian
-                    // Catatan: uang_transport TIDAK ikut ke basis prorata (komponen terpisah)
-                    $standarHariKerja  = $payrollSystem->standar_hari_kerja ?: 26;
-                    $basisGaji         = $gajiPokok + $gajiVariable; // Tanpa transport
-                    $rateHarianDinamis = $standarHariKerja > 0 ? ($basisGaji / $standarHariKerja) : 0.0;
-                    $potonganAlpha     = $jumlahAlpha * $rateHarianDinamis;
+                if ($tipeSkema === 'hibrid') {
+                    $potonganAlpha = 0.0;
                 } else {
-                    // Potongan Alpha Nominal Tetap (default, backward-compatible)
-                    $potonganAlpha = $jumlahAlpha * floatval($payrollSystem->potongan_per_hari_alpha);
+                    $metodePotonganAlpha = $payrollSystem->metode_potongan_alpha ?? 'nominal_tetap';
+                    if ($metodePotonganAlpha === 'prorata_gaji_pokok') {
+                        // Potongan Alpha Dinamis:
+                        // Rate_Harian = (Gaji_Pokok + Gaji_Variable) / Standar_Hari_Kerja
+                        // Potongan_Alpha = Jumlah_Hari_Alpha × Rate_Harian
+                        // Catatan: uang_transport TIDAK ikut ke basis prorata (komponen terpisah)
+                        $standarHariKerja  = $payrollSystem->standar_hari_kerja ?: 26;
+                        $basisGaji         = $gajiPokok + $gajiVariable; // Tanpa transport
+                        $rateHarianDinamis = $standarHariKerja > 0 ? ($basisGaji / $standarHariKerja) : 0.0;
+                        $potonganAlpha     = $jumlahAlpha * $rateHarianDinamis;
+                    } else {
+                        // Potongan Alpha Nominal Tetap (default, backward-compatible)
+                        $potonganAlpha = $jumlahAlpha * floatval($payrollSystem->potongan_per_hari_alpha);
+                    }
                 }
 
                 // Auto-pull kurang setoran (nilai asli dari daily_reports, desimal murni)
@@ -308,9 +334,9 @@ class PayrollCalculationService
                 // Auto-pull potongan hutang / kasbon yang sudah APPROVED / ACTIVE (desimal murni)
                 $potonganHutang  = floatval($loanTotals[$opId] ?? 0.0);
 
-                // THP = (Gaji_Pokok + Gaji_Variable + Uang_Transport) - Total_Potongan
+                // THP = (Gaji_Pokok + Gaji_Variable + Uang_Transport + Lembur) - Total_Potongan
                 // Desimal murni — tidak ada round() di sini. Pembulatan hanya di tampilan.
-                $gajiKotor     = $gajiPokok + $gajiVariable + $uangTransport;
+                $gajiKotor     = $gajiPokok + $gajiVariable + $uangTransport + $lemburOtomatis;
                 $totalPotongan = $potonganAlpha + $kurangSetoran + $tabunganSetoran + $potonganHutang;
                 $thp           = $gajiKotor - $totalPotongan;
                 $sisaKurangBayar = $thp < 0 ? abs($thp) : 0.0;
@@ -322,7 +348,7 @@ class PayrollCalculationService
                     'liter_bagian'          => $literBagian,
                     'gaji_variable'         => $gajiVariable,
                     'gaji_pokok'            => $gajiPokok,
-                    'lembur'                => 0,
+                    'lembur'                => $lemburOtomatis,
                     'lembur_hari_raya'      => 0,
                     'bonus'                 => 0,
                     'thr'                   => 0,
@@ -401,10 +427,12 @@ class PayrollCalculationService
     private function splitPerHariPenuh(
         array &$dailySplitsData,
         array &$operatorTotals,
+        array &$recordedWorkDates,
         Collection $shifts,
         string $tanggal,
         float $volumeAktual,
-        float $volDihitung
+        float $volDihitung,
+        Shop $shop
     ): void {
         // Kelompokkan per operator (1 operator bisa punya >1 shift slot di 1 hari)
         $operatorShifts = $shifts->groupBy('operator_id');
@@ -418,6 +446,7 @@ class PayrollCalculationService
             if (!isset($operatorTotals[$opId])) continue;
 
             $literBagian = $volDihitung * $proporsiPerOperator;
+            $shiftHours  = $this->resolveOperatorShiftHours($opShifts, $tanggal, $shop);
 
             $dailySplitsData[] = [
                 'operator_id'             => $opId,
@@ -425,13 +454,13 @@ class PayrollCalculationService
                 'volume_penjualan_aktual' => $volumeAktual * $proporsiPerOperator,
                 'volume_dihitung'         => $volDihitung * $proporsiPerOperator,
                 'liter_bagian'            => $literBagian,
-                'proporsi'               => $proporsiPerOperator,
-                'sumber'                 => 'otomatis',
-                'keterangan'             => 'Shift ke-' . $opShifts->pluck('shift_ke')->join(','),
+                'proporsi'                => $proporsiPerOperator,
+                'sumber'                  => 'otomatis',
+                'keterangan'              => 'Shift ke-' . $opShifts->pluck('shift_ke')->join(','),
             ];
 
             $operatorTotals[$opId]['liter'] += $literBagian;
-            $operatorTotals[$opId]['hari']++;  // 1 hari kerja per operator per hari
+            $this->recordOperatorAttendanceDay($operatorTotals, $recordedWorkDates, (int) $opId, $tanggal, $shiftHours['jam']);
         }
     }
 
@@ -450,10 +479,12 @@ class PayrollCalculationService
     private function splitProporsionalJam(
         array &$dailySplitsData,
         array &$operatorTotals,
+        array &$recordedWorkDates,
         Collection $shifts,
         string $tanggal,
         float $volumeAktual,
-        float $volDihitung
+        float $volDihitung,
+        Shop $shop
     ): void {
         // Kelompokkan per operator (1 operator bisa punya >1 shift slot di 1 hari)
         $operatorShifts = $shifts->groupBy('operator_id');
@@ -468,22 +499,13 @@ class PayrollCalculationService
             if (!isset($operatorTotals[$opId])) continue;
             $jumlahOpAktif++;
 
-            $jamOp = 0.0;
-            foreach ($opShifts as $shift) {
-                if ($shift->jam_mulai && $shift->jam_selesai) {
-                    $mulai   = Carbon::parse($tanggal . ' ' . $shift->jam_mulai);
-                    $selesai = Carbon::parse($tanggal . ' ' . $shift->jam_selesai);
-                    if ($selesai->lt($mulai)) $selesai->addDay(); // lintas tengah malam
-                    $jamOp  += $mulai->diffInMinutes($selesai) / 60;
-                    $adaJam  = true;
-                } else {
-                    // Tidak ada jam → akan pakai fallback 8 jam per slot
-                    $jamOp += 8.0;
-                }
+            $shiftHours = $this->resolveOperatorShiftHours($opShifts, $tanggal, $shop);
+            if ($shiftHours['ada_jam']) {
+                $adaJam = true;
             }
 
-            $jamKerjaPerOp[$opId] = $jamOp;
-            $totalJamKerja       += $jamOp;
+            $jamKerjaPerOp[$opId] = $shiftHours['jam'];
+            $totalJamKerja       += $shiftHours['jam'];
         }
 
         if ($totalJamKerja <= 0 || $jumlahOpAktif === 0) return;
@@ -499,15 +521,15 @@ class PayrollCalculationService
                 'volume_penjualan_aktual' => $volumeAktual * $proporsi,
                 'volume_dihitung'         => $volDihitung * $proporsi,
                 'liter_bagian'            => $literBagian,
-                'proporsi'               => round($proporsi, 4),
-                'sumber'                 => 'otomatis',
-                'keterangan'             => $isFallback
+                'proporsi'                => round($proporsi, 4),
+                'sumber'                  => 'otomatis',
+                'keterangan'              => $isFallback
                     ? round($jam, 1) . ' jam (fallback — isi jam_mulai/jam_selesai untuk presisi)'
                     : round($jam, 1) . ' jam kerja',
             ];
 
             $operatorTotals[$opId]['liter'] += $literBagian;
-            $operatorTotals[$opId]['hari']++;  // 1 hari kerja per operator per hari
+            $this->recordOperatorAttendanceDay($operatorTotals, $recordedWorkDates, (int) $opId, $tanggal, $jam);
         }
     }
 
@@ -517,23 +539,73 @@ class PayrollCalculationService
     private function tambahSplitHariPenuh(
         array &$dailySplitsData,
         array &$operatorTotals,
+        array &$recordedWorkDates,
         int $opId,
         string $tanggal,
         float $volumeAktual,
         float $volDihitung
     ): void {
         $dailySplitsData[] = [
-            'operator_id'            => $opId,
-            'tanggal'                => $tanggal,
+            'operator_id'             => $opId,
+            'tanggal'                 => $tanggal,
             'volume_penjualan_aktual' => $volumeAktual,
-            'volume_dihitung'        => $volDihitung,
-            'liter_bagian'           => $volDihitung,
-            'proporsi'               => 1.0,
-            'sumber'                 => 'otomatis',
-            'keterangan'             => 'Operator dari laporan harian (tanpa jadwal shift)',
+            'volume_dihitung'         => $volDihitung,
+            'liter_bagian'            => $volDihitung,
+            'proporsi'                => 1.0,
+            'sumber'                  => 'otomatis',
+            'keterangan'              => 'Operator dari laporan harian (tanpa jadwal shift)',
         ];
 
         $operatorTotals[$opId]['liter'] += $volDihitung;
+        $this->recordOperatorAttendanceDay($operatorTotals, $recordedWorkDates, $opId, $tanggal, 8.0);
+    }
+
+    /**
+     * Hitung total jam kerja operator dalam satu hari dari daftar shift-nya.
+     * Jika jam_mulai / jam_selesai kosong, gunakan konfigurasi durasi shift cabang.
+     *
+     * @return array{jam: float, ada_jam: bool}
+     */
+    private function resolveOperatorShiftHours(Collection $opShifts, string $tanggal, Shop $shop): array
+    {
+        $shiftConfig = $shop->getShiftConfig()['shifts'] ?? [];
+        $totalJam    = 0.0;
+        $adaJam      = false;
+
+        foreach ($opShifts as $shift) {
+            if ($shift->jam_mulai && $shift->jam_selesai) {
+                $mulai   = Carbon::parse($tanggal . ' ' . $shift->jam_mulai);
+                $selesai = Carbon::parse($tanggal . ' ' . $shift->jam_selesai);
+                if ($selesai->lt($mulai)) {
+                    $selesai->addDay(); // lintas tengah malam
+                }
+                $totalJam += $mulai->diffInMinutes($selesai) / 60;
+                $adaJam    = true;
+            } else {
+                $shiftKe   = (int) ($shift->shift_ke ?? 1);
+                $totalJam += floatval($shiftConfig[$shiftKe]['durasi_jam'] ?? 8.0);
+            }
+        }
+
+        return ['jam' => $totalJam, 'ada_jam' => $adaJam];
+    }
+
+    /**
+     * Catat kehadiran 1 hari kerja dan akumulasi jam lembur (> 8 jam) tepat 1 kali per tanggal.
+     */
+    private function recordOperatorAttendanceDay(
+        array &$operatorTotals,
+        array &$recordedWorkDates,
+        int $opId,
+        string $tanggal,
+        float $jamKerjaHari
+    ): void {
+        if (isset($recordedWorkDates[$opId][$tanggal])) {
+            return;
+        }
+
+        $recordedWorkDates[$opId][$tanggal] = true;
         $operatorTotals[$opId]['hari']++;
+        $operatorTotals[$opId]['jam_lembur'] += max(0.0, $jamKerjaHari - 8.0);
     }
 }

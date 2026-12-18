@@ -78,25 +78,30 @@ class ShiftScheduleBranchRulesTest extends TestCase
         $this->assertTrue($gumelar->isShiftBased());
         $this->assertTrue($sumingkir->isShiftBased());
 
-        // Shift config checks for Sumingkir (2 shifts, 06:00-13:30 & 13:30-21:00)
+        // Shift config checks for Sumingkir (3 shifts: 06:00-14:00, 14:00-21:00, Long Shift 06:00-18:00)
         $sumingkirConfig = $sumingkir->getShiftConfig();
-        $this->assertEquals(2, $sumingkirConfig['total_shifts']);
+        $this->assertEquals(3, $sumingkirConfig['total_shifts']);
         $this->assertEquals('06:00:00', $sumingkirConfig['shifts'][1]['jam_mulai']);
-        $this->assertEquals('13:30:00', $sumingkirConfig['shifts'][1]['jam_selesai']);
-        $this->assertEquals(7.5, $sumingkirConfig['shifts'][1]['durasi_jam']);
-        $this->assertEquals('13:30:00', $sumingkirConfig['shifts'][2]['jam_mulai']);
+        $this->assertEquals('14:00:00', $sumingkirConfig['shifts'][1]['jam_selesai']);
+        $this->assertEquals(8.0, $sumingkirConfig['shifts'][1]['durasi_jam']);
+        $this->assertEquals('14:00:00', $sumingkirConfig['shifts'][2]['jam_mulai']);
         $this->assertEquals('21:00:00', $sumingkirConfig['shifts'][2]['jam_selesai']);
-        $this->assertEquals(7.5, $sumingkirConfig['shifts'][2]['durasi_jam']);
-        $this->assertArrayNotHasKey(3, $sumingkirConfig['shifts']);
+        $this->assertEquals(7.0, $sumingkirConfig['shifts'][2]['durasi_jam']);
+        $this->assertEquals('06:00:00', $sumingkirConfig['shifts'][3]['jam_mulai']);
+        $this->assertEquals('18:00:00', $sumingkirConfig['shifts'][3]['jam_selesai']);
+        $this->assertEquals(12.0, $sumingkirConfig['shifts'][3]['durasi_jam']);
+        $this->assertArrayNotHasKey(4, $sumingkirConfig['shifts']);
 
-        // Shift config checks for Gumelar (2 shifts, 07:00-15:00 & 14:30-22:30)
+        // Shift config checks for Gumelar (same 3 shifts: 06:00-14:00, 14:00-21:00, Long Shift 06:00-18:00)
         $gumelarConfig = $gumelar->getShiftConfig();
-        $this->assertEquals(2, $gumelarConfig['total_shifts']);
-        $this->assertEquals('07:00:00', $gumelarConfig['shifts'][1]['jam_mulai']);
-        $this->assertEquals('15:00:00', $gumelarConfig['shifts'][1]['jam_selesai']);
-        $this->assertEquals('14:30:00', $gumelarConfig['shifts'][2]['jam_mulai']);
-        $this->assertEquals('22:30:00', $gumelarConfig['shifts'][2]['jam_selesai']);
-        $this->assertArrayNotHasKey(3, $gumelarConfig['shifts']);
+        $this->assertEquals(3, $gumelarConfig['total_shifts']);
+        $this->assertEquals('06:00:00', $gumelarConfig['shifts'][1]['jam_mulai']);
+        $this->assertEquals('14:00:00', $gumelarConfig['shifts'][1]['jam_selesai']);
+        $this->assertEquals('14:00:00', $gumelarConfig['shifts'][2]['jam_mulai']);
+        $this->assertEquals('21:00:00', $gumelarConfig['shifts'][2]['jam_selesai']);
+        $this->assertEquals('06:00:00', $gumelarConfig['shifts'][3]['jam_mulai']);
+        $this->assertEquals('18:00:00', $gumelarConfig['shifts'][3]['jam_selesai']);
+        $this->assertArrayNotHasKey(4, $gumelarConfig['shifts']);
     }
 
     public function test_non_shift_branch_stores_daily_presence_and_rejects_bulk_shift_generator(): void
@@ -146,7 +151,7 @@ class ShiftScheduleBranchRulesTest extends TestCase
         $shop = $this->getOrCreateShop('Sumingkir');
         $operator = $this->createOperatorForShop($shop, 'SMGK');
 
-        // 1. Store Shift 1 di Sumingkir (harus jam 06:00 - 13:30)
+        // 1. Store Shift 1 di Sumingkir (harus jam 06:00 - 14:00)
         $resp1 = $this->actingAs($admin)->post(route('shift-schedules.store'), [
             'shop_id'     => $shop->id,
             'operator_id' => $operator->id,
@@ -159,9 +164,9 @@ class ShiftScheduleBranchRulesTest extends TestCase
         $s1 = ShiftSchedule::where('operator_id', $operator->id)->where('tanggal', '2026-10-01')->first();
         $this->assertNotNull($s1);
         $this->assertEquals('06:00:00', $s1->jam_mulai);
-        $this->assertEquals('13:30:00', $s1->jam_selesai);
+        $this->assertEquals('14:00:00', $s1->jam_selesai);
 
-        // 2. Store Shift 2 di Sumingkir (harus jam 13:30 - 21:00)
+        // 2. Store Shift 2 di Sumingkir (harus jam 14:00 - 21:00)
         $resp2 = $this->actingAs($admin)->post(route('shift-schedules.store'), [
             'shop_id'     => $shop->id,
             'operator_id' => $operator->id,
@@ -173,10 +178,10 @@ class ShiftScheduleBranchRulesTest extends TestCase
 
         $s2 = ShiftSchedule::where('operator_id', $operator->id)->where('tanggal', '2026-10-02')->first();
         $this->assertNotNull($s2);
-        $this->assertEquals('13:30:00', $s2->jam_mulai);
+        $this->assertEquals('14:00:00', $s2->jam_mulai);
         $this->assertEquals('21:00:00', $s2->jam_selesai);
 
-        // 3. Store Shift 3 di Sumingkir (HARUS DITOLAK karena Sumingkir hanya 2 shift)
+        // 3. Store Long Shift (shift_ke = 3) di Sumingkir (harus jam 06:00 - 18:00)
         $resp3 = $this->actingAs($admin)->post(route('shift-schedules.store'), [
             'shop_id'     => $shop->id,
             'operator_id' => $operator->id,
@@ -184,7 +189,22 @@ class ShiftScheduleBranchRulesTest extends TestCase
             'shift_ke'    => 3,
             'status'      => 'dijadwalkan',
         ]);
-        $resp3->assertSessionHasErrors('shift_ke');
+        $resp3->assertSessionHas('success');
+
+        $s3 = ShiftSchedule::where('operator_id', $operator->id)->where('tanggal', '2026-10-03')->first();
+        $this->assertNotNull($s3);
+        $this->assertEquals('06:00:00', $s3->jam_mulai);
+        $this->assertEquals('18:00:00', $s3->jam_selesai);
+
+        // 4. Store Shift 4 di Sumingkir (HARUS DITOLAK)
+        $resp4 = $this->actingAs($admin)->post(route('shift-schedules.store'), [
+            'shop_id'     => $shop->id,
+            'operator_id' => $operator->id,
+            'tanggal'     => '2026-10-04',
+            'shift_ke'    => 4,
+            'status'      => 'dijadwalkan',
+        ]);
+        $resp4->assertSessionHasErrors('shift_ke');
 
         // 4. Bulk generator di Sumingkir berhasil
         $bulkResp = $this->actingAs($admin)->post(route('shift-schedules.bulk'), [
@@ -214,8 +234,10 @@ class ShiftScheduleBranchRulesTest extends TestCase
         $resSumingkir = $this->actingAs($admin)->get(route('shift-schedules.index', ['shop_id' => $sumingkir->id]));
         $resSumingkir->assertStatus(200);
         $resSumingkir->assertSee('Generate Pola Shift Otomatis');
-        $resSumingkir->assertSee('06:00 - 13:30');
-        $resSumingkir->assertSee('13:30 - 21:00');
+        $resSumingkir->assertSee('06:00 - 14:00');
+        $resSumingkir->assertSee('14:00 - 21:00');
+        $resSumingkir->assertSee('06:00 - 18:00');
+        $resSumingkir->assertSee('Long Shift');
         $resSumingkir->assertDontSee('3 = Malam');
     }
 }

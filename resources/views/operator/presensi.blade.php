@@ -122,7 +122,7 @@
         <p class="mb-0" style="font-size: 14px; opacity: 0.95;">
           Presensi Anda telah tercatat hadir untuk outlet <strong>{{ $todaySchedule->shop?->nama ?? 'Pertashop' }}</strong>.
           @if ($todaySchedule->shift_ke)
-            (Shift {{ $todaySchedule->shift_ke }})
+            ({{ $todaySchedule->shift_ke == 3 ? 'Long Shift' : 'Shift ' . $todaySchedule->shift_ke }})
           @endif
         </p>
         @if ($todaySchedule->keterangan)
@@ -137,7 +137,7 @@
         <p class="mb-0" style="font-size: 14px; opacity: 0.95;">
           Anda dijadwalkan bertugas di <strong>{{ $todaySchedule->shop?->nama ?? 'Pertashop' }}</strong>
           @if ($todaySchedule->shift_ke)
-            (Shift {{ $todaySchedule->shift_ke }})
+            ({{ $todaySchedule->shift_ke == 3 ? 'Long Shift' : 'Shift ' . $todaySchedule->shift_ke }})
           @endif.
           Silakan lakukan operasional harian dan input laporan harian di akhir shift.
         </p>
@@ -299,7 +299,7 @@
                 <td style="font-size: 12.5px; color: #475569;">
                   @if ($sched->shift_ke)
                     <span class="badge badge-primary px-2 py-1" style="border-radius: 6px; font-size: 11px;">
-                      Shift {{ $sched->shift_ke }}
+                      {{ $sched->shift_ke == 3 ? 'Long Shift' : 'Shift ' . $sched->shift_ke }}
                     </span>
                   @else
                     <span class="text-muted">Reguler</span>

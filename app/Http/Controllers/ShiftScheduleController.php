@@ -106,7 +106,7 @@ class ShiftScheduleController extends Controller
                 'status'      => 'nullable|in:dijadwalkan,hadir,alpha,izin,sakit,libur',
                 'keterangan'  => 'nullable|string|max:255',
             ], [
-                'shift_ke.in' => 'Pilihan shift tidak valid untuk cabang ini (Hanya tersedia Shift 1 dan Shift 2).',
+                'shift_ke.in' => 'Pilihan shift tidak valid untuk cabang ini (Hanya tersedia Shift 1, Shift 2, dan Long Shift).',
             ]);
 
             $shiftKe    = (int) $validated['shift_ke'];
@@ -211,7 +211,7 @@ class ShiftScheduleController extends Controller
             'operator_id'  => 'required|exists:operators,id',
             'bulan'        => 'required|date_format:Y-m',
             'shift_ke'     => ['nullable', 'integer', \Illuminate\Validation\Rule::in($allowedShifts)],
-            'pola'         => 'nullable|string|in:fixed,2p_2s_1l,full_pagi,full_siang',
+            'pola'         => 'nullable|string|in:fixed,2p_2s_1l,full_pagi,full_siang,full_long',
             'hari_libur'   => 'nullable|array',
             'hari_libur.*' => 'date',
         ], [
@@ -253,6 +253,8 @@ class ShiftScheduleController extends Controller
                 $shiftToAssign = 1;
             } elseif ($pola === 'full_siang') {
                 $shiftToAssign = 2;
+            } elseif ($pola === 'full_long') {
+                $shiftToAssign = 3;
             }
 
             $exists = ShiftSchedule::where('operator_id', $validated['operator_id'])

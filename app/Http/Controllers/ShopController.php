@@ -7,6 +7,8 @@ use App\Models\Corporation;
 use App\Models\Investor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Yajra\DataTables\Facades\DataTables;
 
 class ShopController extends Controller
@@ -16,6 +18,7 @@ class ShopController extends Controller
      */
     public function index(Request $request)
     {
+        self::ensureShopSchema();
         if (Auth::user()->role == 'investor') {
             $shops = Auth::user()->investor 
                 ? Auth::user()->investor->shops()->with(['investors.user', 'operators.user', 'corporation'])->get() 
@@ -63,6 +66,7 @@ class ShopController extends Controller
      */
     public function create()
     {
+        self::ensureShopSchema();
         $this->abortIfInvestor();
         $corporations = Corporation::all();
         return view('shop.create', compact('corporations'));
@@ -73,22 +77,9 @@ class ShopController extends Controller
      */
     public function store(Request $request)
     {
+        self::ensureShopSchema();
         $this->abortIfInvestor();
-        $validated = $request->validate([
-            'nama' => 'required',
-            'kode' => 'required',
-            'alamat' => 'required',
-            'stik_awal' => 'required',
-            'totalisator_awal' => 'required',
-            'corporation_id' => 'required',
-            'modal_awal' => 'required',
-            'kapasitas' => 'required',
-            'skala' => 'required',
-            'tanggal_mulai_operasional' => 'nullable|date',
-        ]);
-
-        $validated['total_investasi'] = $validated['modal_awal'];
-        $shop = Shop::create($validated);
+        $shop = Shop::create($this->validateShopInput($request));
         $shop->syncInvestorNominalsFromModal();
 
         return redirect()->route('shops.index')->with('success', 'Data berhasil ditambahkan');
@@ -107,6 +98,7 @@ class ShopController extends Controller
      */
     public function edit(Shop $shop)
     {
+        self::ensureShopSchema();
         $this->abortIfInvestor();
         $corporations = Corporation::all();
         return view('shop.edit', compact('shop', 'corporations'));
@@ -117,7 +109,16 @@ class ShopController extends Controller
      */
     public function update(Request $request, Shop $shop)
     {
+        self::ensureShopSchema();
         $this->abortIfInvestor();
+        $shop->update($this->validateShopInput($request));
+        $shop->syncInvestorNominalsFromModal();
+
+        return redirect()->route('shops.index')->with('success', 'Data berhasil diubah');
+    }
+
+    private function validateShopInput(Request $request): array
+    {
         $validated = $request->validate([
             'nama' => 'required',
             'kode' => 'required',
@@ -129,13 +130,15 @@ class ShopController extends Controller
             'kapasitas' => 'required',
             'skala' => 'required',
             'tanggal_mulai_operasional' => 'nullable|date',
+            'is_shift_based' => 'nullable|boolean',
         ]);
 
+        if ($request->has('is_shift_based')) {
+            $validated['is_shift_based'] = $request->boolean('is_shift_based');
+        }
         $validated['total_investasi'] = $validated['modal_awal'];
-        $shop->update($validated);
-        $shop->syncInvestorNominalsFromModal();
 
-        return redirect()->route('shops.index')->with('success', 'Data berhasil diubah');
+        return $validated;
     }
 
     public function getModalDetails(Shop $shop)
@@ -269,5 +272,27 @@ class ShopController extends Controller
         }
 
         return redirect()->back()->with('success', 'Status Pertashop berhasil diubah');
+    }
+
+    /**
+     * Self-healing kolom is_shift_based pada tabel shops untuk cPanel tanpa SSH.
+     */
+    public static function ensureShopSchema(): void
+    {
+        static $checked = false;
+        if ($checked) {
+            return;
+        }
+        $checked = true;
+
+        try {
+            if (Schema::hasTable('shops') && !Schema::hasColumn('shops', 'is_shift_based')) {
+                Schema::table('shops', function ($table) {
+                    $table->boolean('is_shift_based')->nullable()->after('skala');
+                });
+            }
+        } catch (\Throwable $e) {
+            Log::error('Gagal ensureShopSchema: ' . $e->getMessage());
+        }
     }
 }

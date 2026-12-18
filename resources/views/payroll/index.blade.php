@@ -94,7 +94,7 @@
 
           <div class="form-group mb-3">
             <label style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase;">Pertashop / Outlet</label>
-            <select name="shop_id" id="gen-shop" class="form-control form-control-sm font-weight-bold" style="border-radius: 10px;" required onchange="this.form.submit()">
+            <select name="shop_id" id="gen-shop" class="form-control form-control-sm font-weight-bold" style="border-radius: 10px;" required onchange="window.location.href='?shop_id=' + this.value + '&tahun={{ $selectedTahun }}'">
               @foreach($shops as $shop)
                 <option value="{{ $shop->id }}" {{ $selectedShopId == $shop->id ? 'selected' : '' }}>{{ $shop->nama }}</option>
               @endforeach
@@ -136,6 +136,8 @@
           <div id="draft-alert" class="alert alert-warning py-2 small d-none" style="border-radius: 10px; font-weight: 600;">
             <i class="fas fa-info-circle mr-1"></i> Sudah ada draft untuk bulan ini. Menghitung ulang akan menimpa data draft lama.
           </div>
+
+          @include('payroll._generate_params')
 
           {{-- Komponen Tambahan / Potongan Dinamis --}}
           <div class="p-3 mb-3" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px;">

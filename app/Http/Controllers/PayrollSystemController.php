@@ -229,7 +229,13 @@ class PayrollSystemController extends Controller
     public function store(Request $request)
     {
         self::ensurePayrollSchema();
-        PayrollSystem::create($this->validateAndNormalizePayrollInput($request));
+        $data = $this->validateAndNormalizePayrollInput($request);
+        $system = PayrollSystem::create($data);
+        $system->deactivateSiblings();
+
+        if ($request->has('pakai_shift')) {
+            Shop::where('id', $system->shop_id)->update(['is_shift_based' => $request->boolean('pakai_shift')]);
+        }
 
         return redirect()->route('payroll-systems.index')
             ->with('success', 'Pengaturan gaji berhasil ditambahkan.');
@@ -250,7 +256,13 @@ class PayrollSystemController extends Controller
     public function update(Request $request, PayrollSystem $payrollSystem)
     {
         self::ensurePayrollSchema();
-        $payrollSystem->update($this->validateAndNormalizePayrollInput($request));
+        $data = $this->validateAndNormalizePayrollInput($request);
+        $payrollSystem->update($data);
+        $payrollSystem->deactivateSiblings();
+
+        if ($request->has('pakai_shift')) {
+            Shop::where('id', $payrollSystem->shop_id)->update(['is_shift_based' => $request->boolean('pakai_shift')]);
+        }
 
         return redirect()->route('payroll-systems.index')
             ->with('success', 'Pengaturan gaji berhasil diperbarui.');
@@ -282,7 +294,28 @@ class PayrollSystemController extends Controller
      */
     public function defaultsByShop(Shop $shop)
     {
-        return response()->json($shop->getDefaultPayrollNominals());
+        self::ensurePayrollSchema();
+        $active = PayrollSystem::where('shop_id', $shop->id)->where('aktif', true)->latest()->first();
+
+        if ($active) {
+            return response()->json([
+                'tipe_skema'              => $active->tipe_skema,
+                'ada_gaji_pokok'          => (bool) $active->ada_gaji_pokok,
+                'nominal_gaji_pokok'      => (float) ($active->nominal_gaji_pokok ?? 0),
+                'ada_rate_per_liter'      => (bool) $active->ada_rate_per_liter,
+                'rate_per_liter'          => (float) ($active->rate_per_liter ?? 0),
+                'metode_split'            => $active->metode_split,
+                'rate_transport_per_hari' => (float) ($active->rate_transport_per_hari ?? 0),
+                'potongan_per_hari_alpha' => (float) ($active->potongan_per_hari_alpha ?? 0),
+                'metode_potongan_alpha'   => $active->metode_potongan_alpha ?? 'nominal_tetap',
+                'standar_hari_kerja'      => (int) ($active->standar_hari_kerja ?? 26),
+                'is_shift_based'          => $shop->isShiftBased(),
+            ]);
+        }
+
+        return response()->json(array_merge($shop->getDefaultPayrollNominals(), [
+            'is_shift_based' => $shop->isShiftBased(),
+        ]));
     }
 
 
@@ -303,26 +336,17 @@ class PayrollSystemController extends Controller
             'perlakuan_losses_gain'   => 'required|in:losses_only,losses_dan_gain,abaikan_losses_gain',
             'metode_split'            => 'required|in:per_hari_penuh,proporsional_jam_kerja,flat_bulanan_prorata_hari',
             'standar_hari_kerja'      => 'nullable|integer|min:1|max:31',
+            'jatah_libur'             => 'nullable|integer|min:0|max:15',
             'aktif'                   => 'boolean',
         ]);
-
-        $schemeFlags = [
-            'komisi_murni'     => ['ada_rate_per_liter' => true,  'ada_gaji_pokok' => false],
-            'gaji_pokok_murni' => ['ada_rate_per_liter' => false, 'ada_gaji_pokok' => true],
-            'hibrid'           => ['ada_rate_per_liter' => true,  'ada_gaji_pokok' => true],
-        ];
-        $flags = $schemeFlags[$validated['tipe_skema']];
 
         $validated['aktif']                   = $request->boolean('aktif', true);
         $validated['potongan_per_hari_alpha'] = $validated['potongan_per_hari_alpha'] ?? 0;
         $validated['rate_transport_per_hari'] = $validated['rate_transport_per_hari'] ?? 0;
         $validated['standar_hari_kerja']      = $validated['standar_hari_kerja'] ?? 26;
-        $validated['ada_rate_per_liter']      = $flags['ada_rate_per_liter'];
-        $validated['rate_per_liter']          = $flags['ada_rate_per_liter'] ? ($validated['rate_per_liter'] ?? 0) : 0;
-        $validated['ada_gaji_pokok']          = $flags['ada_gaji_pokok'];
-        $validated['nominal_gaji_pokok']      = $flags['ada_gaji_pokok'] ? ($validated['nominal_gaji_pokok'] ?? 0) : null;
+        $validated['jatah_libur']             = $validated['jatah_libur'] ?? 4;
 
-        return $validated;
+        return PayrollSystem::normalizeSchemeFields($validated);
     }
 
     /**
@@ -386,11 +410,12 @@ class PayrollSystemController extends Controller
         $checked = true;
 
         try {
+            ShopController::ensureShopSchema();
             $driver = DB::getDriverName();
 
             if (Schema::hasTable('payroll_systems')) {
                 $existingCols   = array_flip(Schema::getColumnListing('payroll_systems'));
-                $neededCols     = ['ada_rate_per_liter', 'tipe_skema', 'standar_hari_kerja', 'rate_transport_per_hari', 'metode_potongan_alpha'];
+                $neededCols     = ['ada_rate_per_liter', 'tipe_skema', 'standar_hari_kerja', 'jatah_libur', 'rate_transport_per_hari', 'metode_potongan_alpha'];
                 $addedTipeSkema = !isset($existingCols['tipe_skema']);
 
                 if (count(array_diff($neededCols, array_keys($existingCols))) > 0) {
@@ -403,6 +428,9 @@ class PayrollSystemController extends Controller
                         }
                         if (!isset($existingCols['standar_hari_kerja'])) {
                             $table->unsignedInteger('standar_hari_kerja')->default(26)->after('metode_split');
+                        }
+                        if (!isset($existingCols['jatah_libur'])) {
+                            $table->unsignedTinyInteger('jatah_libur')->default(4)->after('standar_hari_kerja');
                         }
                         if (!isset($existingCols['rate_transport_per_hari'])) {
                             $table->decimal('rate_transport_per_hari', 10, 2)->default(0)->after('standar_hari_kerja');
