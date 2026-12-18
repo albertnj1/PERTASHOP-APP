@@ -137,7 +137,12 @@
             }
         }
 
-        /* KUNCI KRITIS: Semua kolom grid Bootstrap & container HARUS min-width: 0 agar child table/pre tidak meledakkan kolom */
+        /* KUNCI KRITIS: Semua baris grid Bootstrap normal HARUS flexbox dan min-width: 0 agar child table/pre tidak meledakkan kolom */
+        .row:not([class*="cols-"]) {
+            display: flex !important;
+            flex-wrap: wrap !important;
+        }
+
         .row,
         .row > [class*="col-"],
         .col,

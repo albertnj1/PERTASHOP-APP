@@ -94,7 +94,13 @@ h1.page-title{ font-size:21px; margin:0 0 20px; font-weight: 700; color: var(--i
 .metric-sub{ font-size:11px; color:var(--muted); margin-top:5px; }
 
 /* ===== ROW / PANELS ===== */
-.row{ display:grid; gap:16px; margin-bottom:16px; }
+.row.cols-2-1,
+.row.cols-1-1,
+.row.cols-1-1-1 {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 16px;
+}
 .row.cols-2-1{ grid-template-columns: 2fr 1fr; }
 .row.cols-1-1{ grid-template-columns: 1fr 1fr; }
 .row.cols-1-1-1{ grid-template-columns: 1fr 1fr 1fr; }

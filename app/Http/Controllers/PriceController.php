@@ -164,6 +164,23 @@ class PriceController extends Controller
                 ->addColumn('shop', function ($row) {
                     return $row->shop ? $row->shop->nama : null;
                 })
+                ->addColumn('confirmation_status', function ($row) {
+                    if (!$row->confirmations || $row->confirmations->isEmpty()) {
+                        return '<span class="badge badge-secondary" style="font-size:11px;">Otomatis</span>';
+                    }
+
+                    $badges = [];
+                    foreach ($row->confirmations as $conf) {
+                        $opName = ($conf->operator && $conf->operator->user) ? $conf->operator->user->name : 'Operator';
+                        if ($conf->status_operator === 'terkonfirmasi') {
+                            $timeStr = $conf->dikonfirmasi_pada ? $conf->dikonfirmasi_pada->format('d/m/Y H:i') : '';
+                            $badges[] = '<span class="badge badge-success" style="font-size:11px;" title="' . htmlspecialchars($opName . ' (' . $timeStr . ')') . '"><i class="fas fa-check-circle mr-1"></i>Terkonfirmasi</span>';
+                        } else {
+                            $badges[] = '<span class="badge badge-warning" style="font-size:11px;" title="' . htmlspecialchars($opName) . '"><i class="fas fa-clock mr-1"></i>Menunggu</span>';
+                        }
+                    }
+                    return implode(' ', $badges);
+                })
                 ->addColumn('action', function ($row) {
                     $role = Auth::user()->role;
                     if ($role == 'investor') {
@@ -174,7 +191,7 @@ class PriceController extends Controller
                     $button .= ' <button class="btn btn-sm btn-danger btn-delete" title="Hapus" data-id="' . $row->id . '"><i class="fa fa-trash"></i></button>';
                     return $button;
                 })
-                ->rawColumns(['action'])
+                ->rawColumns(['action', 'confirmation_status'])
                 ->make(true);
         }
 
