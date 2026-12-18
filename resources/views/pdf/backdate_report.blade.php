@@ -54,12 +54,15 @@
         if (!isset($investors) && !empty($hal2['investor_distributions'])) {
             $investors = [];
             foreach ($hal2['investor_distributions'] as $inv) {
+                $rawAcc = trim((string) ($inv['no_rekening'] ?? ''));
+                $accDigits = str_replace([' ', '-', '.'], '', $rawAcc);
+                $cleanAcc = ($rawAcc === '' || $rawAcc === '-' || preg_match('/^0+$/', $accDigits)) ? '-' : $rawAcc;
                 $investors[] = [
                     'name' => $inv['nama'] ?? 'Investor',
                     'percentage' => $inv['persen'] ?? 0,
                     'amount' => $inv['nominal'] ?? 0,
                     'bank' => $inv['nama_bank'] ?? 'Mandiri',
-                    'account_number' => $inv['no_rekening'] ?? '-',
+                    'account_number' => $cleanAcc,
                 ];
             }
         }
@@ -122,143 +125,219 @@
     <meta charset="UTF-8">
     <title>Laporan Resmi - {{ $outlet_name ?? ($data['outlet_name'] ?? 'Pertashop') }}</title>
     <style>
-        /* Konfigurasi Ukuran Kertas & Margin */
         @page {
-            margin: 14mm 16mm;
-            size: A4 portrait; /* Ganti ke landscape jika data kolom sangat banyak */
+            margin: 13mm 14mm;
+            size: A4 portrait;
         }
 
         * {
             box-sizing: border-box;
-            font-family: 'DejaVu Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            font-family: 'DejaVu Sans', Helvetica, Arial, sans-serif;
         }
 
         body {
-            font-size: 8.5pt;
-            color: #1e293b;
-            line-height: 1.4;
+            font-size: 8.2pt;
+            color: #0f172a;
+            line-height: 1.38;
             margin: 0;
             padding: 0;
+            font-variant-numeric: tabular-nums;
         }
 
-        /* Utility & Spacing */
-        .page-break {
-            page-break-after: always;
-        }
-        .avoid-break {
-            page-break-inside: avoid;
-        }
-        .mb-2 { margin-bottom: 8px; }
-        .mb-3 { margin-bottom: 14px; }
-        .mb-4 { margin-bottom: 20px; }
+        .page-break { page-break-after: always; }
+        .avoid-break { page-break-inside: avoid; }
+        .nowrap { white-space: nowrap; }
         .text-center { text-align: center; }
         .text-right { text-align: right; }
         .text-left { text-align: left; }
         .font-bold { font-weight: bold; }
-        .text-muted { color: #64748b; }
-        .text-primary { color: #0f4c81; }
+        .ink-muted { color: #475569; }
+        .ink-emerald { color: #047857; }
+        .ink-red { color: #b91c1c; }
 
-        /* Header / Kop Dokumen */
-        .header-container {
-            border-bottom: 2px solid #0f4c81;
-            padding-bottom: 8px;
-            margin-bottom: 14px;
+        /* Kop Dokumen Ledger Resmi */
+        .doc-kop {
+            border-bottom: 2px solid #14261b;
+            padding-bottom: 7px;
+            margin-bottom: 11px;
+        }
+        .doc-kop table {
+            width: 100%;
+            margin: 0;
+            border-collapse: collapse;
+        }
+        .doc-kop td {
+            border: none;
+            padding: 0;
+            background: transparent !important;
+            vertical-align: bottom;
         }
         .company-title {
-            font-size: 13pt;
+            font-size: 12.5pt;
             font-weight: bold;
-            color: #0f4c81;
+            color: #14261b;
             margin: 0;
-            text-transform: uppercase;
+            letter-spacing: 0.2px;
         }
-        .report-subtitle {
-            font-size: 10pt;
+        .report-title {
+            font-size: 9.5pt;
             font-weight: bold;
-            color: #334155;
-            margin: 3px 0 0 0;
+            color: #0f172a;
+            margin: 2px 0 0 0;
         }
-        .outlet-info {
+        .outlet-meta {
             font-size: 8pt;
-            color: #64748b;
+            color: #334155;
             margin-top: 2px;
         }
-
-        /* Grid Cards Summary (2 Kolom) */
-        .grid-2 {
-            width: 100%;
-            margin-bottom: 12px;
-        }
-        .card {
-            border: 1px solid #e2e8f0;
-            border-radius: 4px;
-            padding: 8px 10px;
-            background-color: #ffffff;
-        }
-        .card-title {
-            font-size: 8pt;
+        .section-code {
+            font-size: 7.5pt;
             font-weight: bold;
-            text-transform: uppercase;
-            color: #475569;
-            border-bottom: 1px solid #f1f5f9;
-            padding-bottom: 4px;
-            margin-bottom: 6px;
-        }
-        .card-highlight {
-            background-color: #f0fdf4;
-            border-color: #bbf7d0;
+            color: #14261b;
+            border: 1px solid #cbd5e1;
+            padding: 3px 8px;
+            display: inline-block;
+            background: #f8fafc;
         }
 
-        /* Tabel Standar Korporat */
-        table {
+        /* Strip KPI Ringkas Horizontal */
+        .kpi-strip {
             width: 100%;
             border-collapse: collapse;
-            font-size: 8pt;
+            margin-bottom: 12px;
+            border: 1px solid #cbd5e1;
+        }
+        .kpi-strip td {
+            border: 1px solid #e2e8f0;
+            padding: 6px 9px;
+            background: #ffffff;
+            vertical-align: top;
+        }
+        .kpi-strip td.kpi-focal {
+            background: #14261b;
+            color: #ffffff;
+            border-color: #14261b;
+        }
+        .kpi-label {
+            font-size: 7pt;
+            color: #475569;
+            margin-bottom: 2px;
+            text-transform: uppercase;
+        }
+        .kpi-focal .kpi-label {
+            color: #d1fae5;
+        }
+        .kpi-val {
+            font-size: 10pt;
+            font-weight: bold;
+            color: #0f172a;
+            white-space: nowrap;
+        }
+        .kpi-focal .kpi-val {
+            color: #ffffff;
+        }
+        .kpi-sub {
+            font-size: 7pt;
+            color: #475569;
+            margin-top: 1px;
+        }
+
+        /* Judul Seksi Ledger Tanpa Garis Dekoratif */
+        .ledger-heading {
+            font-size: 8.5pt;
+            font-weight: bold;
+            color: #14261b;
+            border-bottom: 1.5px solid #cbd5e1;
+            padding-bottom: 3px;
+            margin: 11px 0 6px 0;
+            text-transform: uppercase;
+        }
+
+        /* Tabel Akuntansi Presisi */
+        table.ledger {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 7.8pt;
             margin-bottom: 10px;
         }
-        th {
-            background-color: #1e293b;
+        table.ledger thead {
+            display: table-header-group;
+        }
+        table.ledger tr {
+            page-break-inside: avoid;
+        }
+        table.ledger th {
+            background-color: #14261b;
             color: #ffffff;
             font-weight: bold;
-            padding: 5px 7px;
-            text-align: left;
-            border: 1px solid #1e293b;
-            font-size: 7.5pt;
+            padding: 5px 6px;
+            border: 1px solid #14261b;
+            font-size: 7.1pt;
             text-transform: uppercase;
         }
-        td {
-            padding: 4.5px 7px;
-            border: 1px solid #e2e8f0;
+        table.ledger td {
+            padding: 4.5px 6px;
+            border: 1px solid #cbd5e1;
             vertical-align: middle;
+            color: #0f172a;
         }
-        tr:nth-child(even) td {
+        table.ledger tbody tr:nth-child(even) td {
             background-color: #f8fafc;
         }
-        .table-subtotal td {
-            background-color: #f1f5f9;
-            font-weight: bold;
+        table.ledger tr.year-group {
+            page-break-after: avoid;
         }
-        .table-total td {
-            background-color: #e2e8f0;
+        table.ledger tr.year-group td {
+            background-color: #e2e8f0 !important;
+            color: #14261b;
             font-weight: bold;
-            font-size: 8.5pt;
+            font-size: 7.5pt;
+            padding: 3.5px 6px;
+        }
+        table.ledger tr.row-total td {
+            background-color: #f1f5f9 !important;
+            font-weight: bold;
+            border-top: 1.5px solid #14261b;
+            border-bottom: 1.5px solid #14261b;
+            font-size: 8pt;
+        }
+        table.ledger tr.row-emphasis td {
+            background-color: #ecfdf5 !important;
+            color: #065f46;
+            font-weight: bold;
+            border-top: 1.5px solid #047857;
+            border-bottom: 1.5px solid #047857;
         }
 
-        /* Section Title */
-        .section-header {
-            font-size: 9pt;
-            font-weight: bold;
-            color: #0f4c81;
-            border-left: 3px solid #0f4c81;
-            padding-left: 6px;
-            margin: 12px 0 6px 0;
-            text-transform: uppercase;
+        /* Layout Dua Kolom Tanpa Nested Boxes */
+        table.split-2 {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 10px;
+        }
+        table.split-2 > tbody > tr > td {
+            border: none;
+            padding: 0;
+            vertical-align: top;
+            background: transparent !important;
         }
 
-        /* Area Tanda Tangan */
+        /* Checklist Box Bersih */
+        .check-box {
+            display: inline-block;
+            width: 9px;
+            height: 9px;
+            border: 1px solid #334155;
+            vertical-align: middle;
+            margin-right: 4px;
+        }
+
+        /* Area Tanda Tangan Resmi */
         .signature-table {
             width: 100%;
-            margin-top: 15px;
-            border: none;
+            margin-top: 16px;
+            border-collapse: collapse;
+            page-break-inside: avoid;
         }
         .signature-table td {
             border: none;
@@ -266,273 +345,290 @@
             text-align: center;
             vertical-align: top;
             padding: 0 10px;
+            font-size: 8pt;
+            color: #334155;
         }
         .sign-space {
-            height: 55px; /* Ruang untuk tanda tangan & cap */
+            height: 44px;
         }
         .sign-line {
             border-bottom: 1px solid #334155;
             font-weight: bold;
+            color: #0f172a;
             padding-bottom: 2px;
             display: inline-block;
-            min-width: 150px;
+            min-width: 145px;
         }
 
-        /* Footer Info */
+        /* Footer Tajam WCAG AA */
         .doc-footer {
-            font-size: 7pt;
-            color: #94a3b8;
-            border-top: 1px solid #e2e8f0;
+            font-size: 7.2pt;
+            color: #475569;
+            border-top: 1px solid #cbd5e1;
             padding-top: 4px;
-            margin-top: 15px;
+            margin-top: 12px;
         }
     </style>
 </head>
 <body>
 
-
-    {{-- HALAMAN 1: OPERASIONAL STOK, PENJUALAN & LABA KOTOR               --}}
- 
-    <div class="header-container">
-        <table style="margin: 0; border: none;">
+    {{-- BAGIAN 1: LAPORAN OPERASIONAL STOK, PENJUALAN & LABA KOTOR --}}
+    <div class="doc-kop">
+        <table>
             <tr>
-                <td style="border: none; padding: 0;" class="text-left">
+                <td class="text-left">
                     <h1 class="company-title">PT. SERAYU AGUNG MANDIRI</h1>
-                    <div class="report-subtitle">LAPORAN OPERASIONAL STOK & PENJUALAN</div>
-                    <div class="outlet-info">{{ $outlet_name ?? 'Pertashop' }} (Kode: {{ $outlet_code ?? '-' }}) • Periode: {{ $period ?? 'Bulan Berjalan' }}</div>
+                    <div class="report-title">Laporan Operasional Stok, Penjualan &amp; Laba Kotor</div>
+                    <div class="outlet-meta">{{ $outlet_name ?? 'Pertashop' }} (Kode: {{ $outlet_code ?? '-' }}) | Periode: {{ $period ?? 'Bulan Berjalan' }}</div>
                 </td>
-                <td style="border: none; padding: 0; width: 140px;" class="text-right">
-                    <div style="display: inline-block; background: #0f4c81; color: #fff; padding: 4px 8px; border-radius: 3px; font-weight: bold; font-size: 8pt;">
-                        HALAMAN 1
-                    </div>
+                <td class="text-right">
+                    <span class="section-code">BAGIAN I / III</span>
                 </td>
             </tr>
         </table>
     </div>
 
-    <!-- Parameter & Performa Penjualan -->
-    <table class="grid-2">
+    @php
+        $batchRows = (isset($batches) && count($batches) > 0) ? $batches : [[
+            'hpp' => $hpp ?? 11376.29,
+            'jual' => $harga_jual ?? 12200,
+            'stok_awal' => $stok_awal ?? 0,
+            'do_masuk' => $do_masuk ?? 0,
+            'liter_terjual' => $total_liter ?? 0,
+            'stok_akhir' => $stok_akhir ?? 0,
+            'laba_kotor' => $laba_kotor ?? 0,
+        ]];
+        $sumDoMasuk = 0;
+        $sumLiterTerjual = 0;
+        $sumOmsetRp = 0;
+        $sumLabaKotor = 0;
+        foreach ($batchRows as $bRow) {
+            $sumDoMasuk += floatval($bRow['do_masuk'] ?? 0);
+            $sumLiterTerjual += floatval($bRow['liter_terjual'] ?? 0);
+            $sumOmsetRp += floatval($bRow['liter_terjual'] ?? 0) * floatval($bRow['jual'] ?? 0);
+            $sumLabaKotor += floatval($bRow['laba_kotor'] ?? 0);
+        }
+    @endphp
+
+    <table class="kpi-strip avoid-break">
         <tr>
-            <td style="border: none; padding: 0 5px 0 0; width: 50%; vertical-align: top;">
-                <div class="card">
-                    <div class="card-title">Parameter Harga BBM (Pertamax)</div>
-                    <table style="margin: 0;">
-                        <tr>
-                            <td style="border: none; padding: 2px 0;">Harga Beli (HPP) Terakhir</td>
-                            <td style="border: none; padding: 2px 0;" class="text-right font-bold">Rp {{ number_format($hpp ?? 0, 2, ',', '.') }}</td>
-                        </tr>
-                        <tr>
-                            <td style="border: none; padding: 2px 0;">Harga Jual Eceran</td>
-                            <td style="border: none; padding: 2px 0;" class="text-right font-bold">Rp {{ number_format($harga_jual ?? 0, 2, ',', '.') }}</td>
-                        </tr>
-                        <tr>
-                            <td style="border: none; padding: 2px 0; color: #166534;">Margin per Liter</td>
-                            <td style="border: none; padding: 2px 0; color: #166534;" class="text-right font-bold">Rp {{ number_format(($harga_jual ?? 0) - ($hpp ?? 0), 2, ',', '.') }}</td>
-                        </tr>
-                    </table>
-                </div>
+            <td style="width: 24%;">
+                <div class="kpi-label">Total Volume Terjual</div>
+                <div class="kpi-val">{{ number_format($total_liter ?? 0, 2, ',', '.') }} L</div>
+                <div class="kpi-sub">Rata-rata {{ number_format($omset_harian ?? 0, 2, ',', '.') }} L/hari</div>
             </td>
-            <td style="border: none; padding: 0 0 0 5px; width: 50%; vertical-align: top;">
-                <div class="card card-highlight">
-                    <div class="card-title" style="color: #166534;">Volume & Performa Penjualan</div>
-                    <table style="margin: 0;">
-                        <tr>
-                            <td style="border: none; padding: 2px 0;">Total Volume Terjual</td>
-                            <td style="border: none; padding: 2px 0;" class="text-right font-bold">{{ number_format($total_liter ?? 0, 2, ',', '.') }} ℓ</td>
-                        </tr>
-                        <tr>
-                            <td style="border: none; padding: 2px 0;">Rata-rata Omset Harian</td>
-                            <td style="border: none; padding: 2px 0;" class="text-right font-bold">{{ number_format($omset_harian ?? 0, 2, ',', '.') }} ℓ/hari</td>
-                        </tr>
-                        <tr>
-                            <td style="border: none; padding: 2px 0;">Grand Total Laba Kotor</td>
-                            <td style="border: none; padding: 2px 0; color: #166534;" class="text-right font-bold">Rp {{ number_format($laba_kotor ?? 0, 0, ',', '.') }}</td>
-                        </tr>
-                    </table>
-                </div>
+            <td style="width: 24%;">
+                <div class="kpi-label">Total Pembelian (DO)</div>
+                <div class="kpi-val">{{ number_format($sumDoMasuk, 0, ',', '.') }} L</div>
+                <div class="kpi-sub">{{ count($batchRows) }} batch operasional</div>
+            </td>
+            <td style="width: 26%;">
+                <div class="kpi-label">Harga &amp; Margin Terakhir</div>
+                <div class="kpi-val nowrap">Rp {{ number_format($harga_jual ?? 0, 0, ',', '.') }} / L</div>
+                <div class="kpi-sub">HPP Rp {{ number_format($hpp ?? 0, 2, ',', '.') }} (Margin Rp {{ number_format(($harga_jual ?? 0) - ($hpp ?? 0), 2, ',', '.') }})</div>
+            </td>
+            <td class="kpi-focal" style="width: 26%;">
+                <div class="kpi-label">Grand Total Laba Kotor</div>
+                <div class="kpi-val nowrap">Rp {{ number_format($laba_kotor ?? 0, 0, ',', '.') }}</div>
+                <div class="kpi-sub" style="color: #d1fae5;">Setelah koreksi losses/gain</div>
             </td>
         </tr>
     </table>
 
-    <!-- Rincian Batch Pembelian & Penjualan -->
-    <div class="section-header">Rincian Perhitungan Batch Penjualan</div>
-    <table>
+    <div class="ledger-heading">Rincian Perhitungan Laba Kotor per Batch Harga</div>
+    <table class="ledger">
         <thead>
             <tr>
-                <th style="width: 25%;">Komponen Alur</th>
-                <th style="width: 25%;">Keterangan / Meteran</th>
-                <th style="width: 25%; text-align: right;">Volume (Liter)</th>
-                <th style="width: 25%; text-align: right;">Valuasi / Nominal (Rp)</th>
+                <th style="width: 7%;" class="text-center">Batch</th>
+                <th style="width: 15%;" class="text-right">HPP / Jual (Rp)</th>
+                <th style="width: 12%;" class="text-right">Stok Awal (L)</th>
+                <th style="width: 12%;" class="text-right">DO Masuk (L)</th>
+                <th style="width: 13%;" class="text-right">Terjual (L)</th>
+                <th style="width: 12%;" class="text-right">Sisa Akhir (L)</th>
+                <th style="width: 15%;" class="text-right">Omset Bruto (Rp)</th>
+                <th style="width: 14%;" class="text-right">Laba Kotor (Rp)</th>
             </tr>
         </thead>
         <tbody>
-            @if(isset($batches) && count($batches) > 0)
-                @foreach($batches as $index => $b)
-                    <tr class="table-subtotal">
-                        <td colspan="4">BATCH PEMBELIAN #{{ $index + 1 }} (HPP: Rp {{ number_format($b['hpp'] ?? 0, 2, ',', '.') }} | Jual: Rp {{ number_format($b['jual'] ?? 0, 2, ',', '.') }})</td>
-                    </tr>
-                    <tr>
-                        <td>a. Stok Awal Tangki</td>
-                        <td>Fisik Awal Periode</td>
-                        <td class="text-right">{{ number_format($b['stok_awal'] ?? 0, 2, ',', '.') }} ℓ</td>
-                        <td class="text-right">Rp {{ number_format(($b['stok_awal'] ?? 0) * ($b['hpp'] ?? 0), 0, ',', '.') }}</td>
-                    </tr>
-                    <tr>
-                        <td>b. BBM Datang (DO)</td>
-                        <td>Penerimaan Tangki Pertamina</td>
-                        <td class="text-right">{{ number_format($b['do_masuk'] ?? 0, 2, ',', '.') }} ℓ</td>
-                        <td class="text-right">Rp {{ number_format(($b['do_masuk'] ?? 0) * ($b['hpp'] ?? 0), 0, ',', '.') }}</td>
-                    </tr>
-                    <tr>
-                        <td>c. Penjualan Bersih</td>
-                        <td>Totalisator - Test Pump</td>
-                        <td class="text-right font-bold">{{ number_format($b['liter_terjual'] ?? 0, 2, ',', '.') }} ℓ</td>
-                        <td class="text-right font-bold">Rp {{ number_format(($b['liter_terjual'] ?? 0) * ($b['jual'] ?? 0), 0, ',', '.') }}</td>
-                    </tr>
-                    <tr>
-                        <td>d. Sisa Stok Akhir</td>
-                        <td>Fisik Akhir / Sisa Tangki</td>
-                        <td class="text-right">{{ number_format($b['stok_akhir'] ?? 0, 2, ',', '.') }} ℓ</td>
-                        <td class="text-right">Rp {{ number_format(($b['stok_akhir'] ?? 0) * ($b['hpp'] ?? 0), 0, ',', '.') }}</td>
-                    </tr>
-                    <tr style="background: #f0fdf4;">
-                        <td colspan="3" class="font-bold text-right" style="color: #166534;">Subtotal Laba Kotor Batch #{{ $index + 1 }}</td>
-                        <td class="text-right font-bold" style="color: #166534;">Rp {{ number_format($b['laba_kotor'] ?? 0, 0, ',', '.') }}</td>
-                    </tr>
-                @endforeach
-            @else
+            @foreach($batchRows as $bIdx => $batch)
+                @php
+                    $bHpp = floatval($batch['hpp'] ?? 0);
+                    $bJual = floatval($batch['jual'] ?? 0);
+                    $bTerjual = floatval($batch['liter_terjual'] ?? 0);
+                    $bOmset = $bTerjual * $bJual;
+                    $bLaba = floatval($batch['laba_kotor'] ?? 0);
+                @endphp
                 <tr>
-                    <td>Stok Awal + DO Masuk</td>
-                    <td>Penerimaan BBM</td>
-                    <td class="text-right">{{ number_format($total_liter ?? 0, 2, ',', '.') }} ℓ</td>
-                    <td class="text-right">Rp {{ number_format(($total_liter ?? 0) * ($hpp ?? 0), 0, ',', '.') }}</td>
+                    <td class="text-center font-bold">#{{ $bIdx + 1 }}</td>
+                    <td class="text-right nowrap">
+                        <div>HPP: {{ number_format($bHpp, 0, ',', '.') }}</div>
+                        <div class="ink-muted" style="font-size: 7pt;">Jual: {{ number_format($bJual, 0, ',', '.') }}</div>
+                    </td>
+                    <td class="text-right nowrap">{{ number_format($batch['stok_awal'] ?? 0, 2, ',', '.') }}</td>
+                    <td class="text-right nowrap">{{ number_format($batch['do_masuk'] ?? 0, 2, ',', '.') }}</td>
+                    <td class="text-right font-bold nowrap">{{ number_format($bTerjual, 2, ',', '.') }}</td>
+                    <td class="text-right nowrap">{{ number_format($batch['stok_akhir'] ?? 0, 2, ',', '.') }}</td>
+                    <td class="text-right nowrap">Rp {{ number_format($bOmset, 0, ',', '.') }}</td>
+                    <td class="text-right font-bold ink-emerald nowrap">Rp {{ number_format($bLaba, 0, ',', '.') }}</td>
                 </tr>
-                <tr>
-                    <td>Penjualan Bersih</td>
-                    <td>Totalisator Dispenser</td>
-                    <td class="text-right font-bold">{{ number_format($total_liter ?? 0, 2, ',', '.') }} ℓ</td>
-                    <td class="text-right font-bold">Rp {{ number_format(($total_liter ?? 0) * ($harga_jual ?? 0), 0, ',', '.') }}</td>
-                </tr>
-            @endif
-            <tr class="table-total">
-                <td colspan="3" class="text-right">GRAND TOTAL LABA KOTOR OPERASIONAL</td>
-                <td class="text-right text-primary">Rp {{ number_format($laba_kotor ?? 0, 0, ',', '.') }}</td>
+            @endforeach
+            <tr class="row-total">
+                <td colspan="3" class="text-right">TOTAL PERIODE {{ strtoupper($period ?? '') }}</td>
+                <td class="text-right nowrap">{{ number_format($sumDoMasuk, 2, ',', '.') }}</td>
+                <td class="text-right nowrap">{{ number_format($sumLiterTerjual, 2, ',', '.') }}</td>
+                <td class="text-right nowrap">{{ number_format(end($batchRows)['stok_akhir'] ?? 0, 2, ',', '.') }}</td>
+                <td class="text-right nowrap">Rp {{ number_format($sumOmsetRp, 0, ',', '.') }}</td>
+                <td class="text-right ink-emerald nowrap">Rp {{ number_format($laba_kotor ?? $sumLabaKotor, 0, ',', '.') }}</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="ledger-heading">Valuasi Persediaan Akhir Tangki &amp; Ringkasan Margin</div>
+    <table class="ledger avoid-break">
+        <thead>
+            <tr>
+                <th style="width: 34%;">Batch Terakhir</th>
+                <th style="width: 22%;" class="text-right">Sisa Fisik Tangki (L)</th>
+                <th style="width: 22%;" class="text-right">HPP Valuasi (Rp/L)</th>
+                <th style="width: 22%;" class="text-right">Nilai Persediaan Akhir (Rp)</th>
+            </tr>
+        </thead>
+        <tbody>
+            @php
+                $lastBatch = end($batchRows);
+                $lastFisik = floatval($lastBatch['stok_akhir'] ?? 0);
+                $lastHpp = floatval($lastBatch['hpp'] ?? ($hpp ?? 0));
+            @endphp
+            <tr>
+                <td>Sisa stok penutup periode {{ $period ?? '' }}</td>
+                <td class="text-right nowrap">{{ number_format($lastFisik, 2, ',', '.') }} L</td>
+                <td class="text-right nowrap">Rp {{ number_format($lastHpp, 2, ',', '.') }}</td>
+                <td class="text-right font-bold nowrap">Rp {{ number_format($lastFisik * $lastHpp, 0, ',', '.') }}</td>
             </tr>
         </tbody>
     </table>
 
     <div class="doc-footer">
-        Dokumen ini dibuat otomatis oleh Sistem Informasi Pertashop • Dicetak pada {{ date('d/m/Y H:i') }} WIB
+        PT. Serayu Agung Mandiri | {{ $outlet_name ?? 'Pertashop' }} ({{ $outlet_code ?? '-' }}) | Dicetak {{ date('d/m/Y H:i') }} WIB
     </div>
 
     <div class="page-break"></div>
- 
-    {{-- HALAMAN 2: BEBAN OPERASIONAL, LABA BERSIH & PROFIT SHARING        --}}
- 
-    <div class="header-container">
-        <table style="margin: 0; border: none;">
+
+    {{-- BAGIAN 2: BEBAN OPERASIONAL, LABA BERSIH & PROFIT SHARING --}}
+    <div class="doc-kop">
+        <table>
             <tr>
-                <td style="border: none; padding: 0;" class="text-left">
+                <td class="text-left">
                     <h1 class="company-title">PT. SERAYU AGUNG MANDIRI</h1>
-                    <div class="report-subtitle">LAPORAN BEBAN OPERASIONAL & PROFIT SHARING</div>
-                    <div class="outlet-info">{{ $outlet_name ?? 'Pertashop' }} • Periode: {{ $period ?? 'Bulan Berjalan' }}</div>
+                    <div class="report-title">Laporan Beban Operasional &amp; Distribusi Profit Sharing</div>
+                    <div class="outlet-meta">{{ $outlet_name ?? 'Pertashop' }} (Kode: {{ $outlet_code ?? '-' }}) | Periode: {{ $period ?? 'Bulan Berjalan' }}</div>
                 </td>
-                <td style="border: none; padding: 0; width: 140px;" class="text-right">
-                    <div style="display: inline-block; background: #0f4c81; color: #fff; padding: 4px 8px; border-radius: 3px; font-weight: bold; font-size: 8pt;">
-                        HALAMAN 2
-                    </div>
+                <td class="text-right">
+                    <span class="section-code">BAGIAN II / III</span>
                 </td>
             </tr>
         </table>
     </div>
 
-    <!-- Ringkasan Laba Bersih Top Card -->
-    <table class="grid-2">
+    <table class="kpi-strip avoid-break">
         <tr>
-            <td style="border: none; padding: 0 5px 0 0; width: 33.3%;">
-                <div class="card">
-                    <div class="card-title">A. Total Laba Kotor</div>
-                    <div class="font-bold" style="font-size: 10pt; color: #0f4c81;">Rp {{ number_format($laba_kotor ?? 0, 0, ',', '.') }}</div>
-                </div>
+            <td style="width: 33%;">
+                <div class="kpi-label">A. Total Laba Kotor</div>
+                <div class="kpi-val nowrap">Rp {{ number_format($laba_kotor ?? 0, 0, ',', '.') }}</div>
             </td>
-            <td style="border: none; padding: 0 5px; width: 33.3%;">
-                <div class="card">
-                    <div class="card-title">B. Total Beban Biaya</div>
-                    <div class="font-bold" style="font-size: 10pt; color: #b91c1c;">Rp {{ number_format($total_beban ?? 0, 0, ',', '.') }}</div>
-                </div>
+            <td style="width: 33%;">
+                <div class="kpi-label">B. Total Beban Operasional</div>
+                <div class="kpi-val ink-red nowrap">Rp {{ number_format($total_beban ?? 0, 0, ',', '.') }}</div>
             </td>
-            <td style="border: none; padding: 0 0 0 5px; width: 33.3%;">
-                <div class="card card-highlight">
-                    <div class="card-title" style="color: #166534;">C. Laba Bersih (A - B)</div>
-                    <div class="font-bold" style="font-size: 10pt; color: #166534;">Rp {{ number_format($laba_bersih ?? 0, 0, ',', '.') }}</div>
-                </div>
+            <td class="kpi-focal" style="width: 34%;">
+                <div class="kpi-label">C. Laba Bersih Usaha (A - B)</div>
+                <div class="kpi-val nowrap">Rp {{ number_format($laba_bersih ?? 0, 0, ',', '.') }}</div>
             </td>
         </tr>
     </table>
 
-    <!-- Tabel 11 Pos Beban Operasional -->
-    <div class="section-header">Rincian Pos Beban Operasional Bulanan</div>
-    <table>
-        <thead>
-            <tr>
-                <th style="width: 8%; text-align: center;">No</th>
-                <th style="width: 62%;">Pos Pengeluaran Operasional</th>
-                <th style="width: 30%; text-align: right;">Nominal Biaya (Rp)</th>
-            </tr>
-        </thead>
-        <tbody>
-            @php
-                $expenses_list = $expenses ?? [
-                    ['name' => 'Gaji Operator', 'amount' => $beban_gaji ?? 0],
-                    ['name' => 'Gaji Admin', 'amount' => $beban_admin ?? 0],
-                    ['name' => 'Ongkos Bongkar / Biaya Curah', 'amount' => $beban_curah ?? 0],
-                    ['name' => 'Biaya Transfer Bank & Adm', 'amount' => $beban_transfer ?? 0],
-                    ['name' => 'Tagihan Listrik / PLN', 'amount' => $beban_listrik ?? 0],
-                    ['name' => 'Air Bersih / PDAM', 'amount' => $beban_air ?? 0],
-                    ['name' => 'Cashback Pengecer BBM', 'amount' => $beban_cashback ?? 0],
-                    ['name' => 'Biaya Internet & CCTV', 'amount' => $beban_internet ?? 0],
-                    ['name' => 'Fotocopy, ATK & Perlengkapan', 'amount' => $beban_atk ?? 0],
-                    ['name' => 'Biaya Operasional Lain-lain', 'amount' => $beban_lain ?? 0],
-                ];
-            @endphp
-            @foreach($expenses_list as $idx => $exp)
-                <tr>
-                    <td class="text-center">{{ $idx + 1 }}</td>
-                    <td>{{ $exp['name'] }}</td>
-                    <td class="text-right">Rp {{ number_format($exp['amount'] ?? 0, 0, ',', '.') }}</td>
-                </tr>
-            @endforeach
-            <tr class="table-total">
-                <td colspan="2" class="text-right">TOTAL BEBAN OPERASIONAL (B)</td>
-                <td class="text-right" style="color: #b91c1c;">Rp {{ number_format($total_beban ?? 0, 0, ',', '.') }}</td>
-            </tr>
-        </tbody>
+    @php
+        $expenses_list = $expenses ?? [
+            ['name' => 'Gaji Operator', 'amount' => $beban_gaji ?? 0],
+            ['name' => 'Gaji Admin', 'amount' => $beban_admin ?? 0],
+            ['name' => 'Ongkos Bongkar / Biaya Curah', 'amount' => $beban_curah ?? 0],
+            ['name' => 'Biaya Transfer Bank & Adm', 'amount' => $beban_transfer ?? 0],
+            ['name' => 'Tagihan Listrik / PLN', 'amount' => $beban_listrik ?? 0],
+            ['name' => 'Air Bersih / PDAM', 'amount' => $beban_air ?? 0],
+            ['name' => 'Cashback Pengecer BBM', 'amount' => $beban_cashback ?? 0],
+            ['name' => 'Biaya Internet & CCTV', 'amount' => $beban_internet ?? 0],
+            ['name' => 'Fotocopy, ATK & Perlengkapan', 'amount' => $beban_atk ?? 0],
+            ['name' => 'Biaya Operasional Lain-lain', 'amount' => $beban_lain ?? 0],
+        ];
+        $alokasiModalVal = $alokasi_modal ?? (($laba_bersih ?? 0) > 0 ? ($laba_bersih * 0.1) : 0);
+        $saldoDibagiVal = $saldo_dibagi ?? (($laba_bersih ?? 0) > 0 ? ($laba_bersih * 0.9) : 0);
+    @endphp
+
+    <table class="split-2 avoid-break">
+        <tr>
+            <td style="width: 56%; padding-right: 10px;">
+                <div class="ledger-heading" style="margin-top: 0;">Rincian 10 Pos Beban Operasional</div>
+                <table class="ledger">
+                    <thead>
+                        <tr>
+                            <th style="width: 10%;" class="text-center">No</th>
+                            <th style="width: 58%;">Pos Pengeluaran</th>
+                            <th style="width: 32%;" class="text-right">Nominal (Rp)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($expenses_list as $idx => $exp)
+                            <tr>
+                                <td class="text-center">{{ $idx + 1 }}</td>
+                                <td>{{ $exp['name'] }}</td>
+                                <td class="text-right nowrap">Rp {{ number_format($exp['amount'] ?? 0, 0, ',', '.') }}</td>
+                            </tr>
+                        @endforeach
+                        <tr class="row-total">
+                            <td colspan="2" class="text-right">TOTAL BEBAN (B)</td>
+                            <td class="text-right ink-red nowrap">Rp {{ number_format($total_beban ?? 0, 0, ',', '.') }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </td>
+            <td style="width: 44%; padding-left: 10px;">
+                <div class="ledger-heading" style="margin-top: 0;">Alokasi Laba Bersih</div>
+                <table class="ledger">
+                    <thead>
+                        <tr>
+                            <th style="width: 60%;">Pos Alokasi</th>
+                            <th style="width: 40%;" class="text-right">Nilai (Rp)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Laba Bersih Bulan Ini</td>
+                            <td class="text-right font-bold nowrap">Rp {{ number_format($laba_bersih ?? 0, 0, ',', '.') }}</td>
+                        </tr>
+                        <tr>
+                            <td>Cadangan Modal Dasar (10%)</td>
+                            <td class="text-right font-bold nowrap">Rp {{ number_format($alokasiModalVal, 0, ',', '.') }}</td>
+                        </tr>
+                        <tr class="row-emphasis">
+                            <td>Hak Bagi Hasil Investor (90%)</td>
+                            <td class="text-right nowrap">Rp {{ number_format($saldoDibagiVal, 0, ',', '.') }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </td>
+        </tr>
     </table>
 
-    <!-- Alokasi Modal & Tabel Bagi Hasil Investor -->
-    <div class="section-header">Distribusi Profit Sharing & Alokasi Modal</div>
-    <div class="card mb-3" style="background: #f8fafc;">
-        <table style="margin: 0; font-size: 8pt;">
-            <tr>
-                <td style="border: none; padding: 3px 0;">• Cadangan Penambahan Modal Dasar (10%)</td>
-                <td style="border: none; padding: 3px 0;" class="text-right font-bold">Rp {{ number_format($alokasi_modal ?? (($laba_bersih ?? 0) * 0.1), 0, ',', '.') }}</td>
-            </tr>
-            <tr>
-                <td style="border: none; padding: 3px 0; color: #166534;">• Saldo Laba Bersih yang Siap Dibagi ke Investor (90%)</td>
-                <td style="border: none; padding: 3px 0; color: #166534;" class="text-right font-bold">Rp {{ number_format($saldo_dibagi ?? (($laba_bersih ?? 0) * 0.9), 0, ',', '.') }}</td>
-            </tr>
-        </table>
-    </div>
-
-    <table>
+    <div class="ledger-heading">Daftar Distribusi Pemegang Saham</div>
+    <table class="ledger avoid-break">
         <thead>
             <tr>
-                <th style="width: 5%; text-align: center;">No</th>
-                <th style="width: 25%;">Nama Pemegang Saham</th>
-                <th style="width: 10%; text-align: center;">Porsi</th>
-                <th style="width: 20%; text-align: right;">Hak Bagi Hasil (Rp)</th>
-                <th style="width: 25%;">Bank & No. Rekening</th>
-                <th style="width: 15%; text-align: center;">Checklist</th>
+                <th style="width: 6%;" class="text-center">No</th>
+                <th style="width: 28%;">Nama Pemegang Saham</th>
+                <th style="width: 10%;" class="text-center">Porsi</th>
+                <th style="width: 20%;" class="text-right">Hak Bagi Hasil (Rp)</th>
+                <th style="width: 22%;">Bank &amp; Rekening</th>
+                <th style="width: 14%;" class="text-center">Status</th>
             </tr>
         </thead>
         <tbody>
@@ -541,130 +637,111 @@
                     <tr>
                         <td class="text-center">{{ $i + 1 }}</td>
                         <td class="font-bold">{{ $inv['name'] }}</td>
-                        <td class="text-center">{{ $inv['percentage'] }}%</td>
-                        <td class="text-right font-bold">Rp {{ number_format($inv['amount'] ?? 0, 0, ',', '.') }}</td>
-                        <td>{{ $inv['bank'] ?? 'Bank' }} - {{ $inv['account_number'] ?? '-' }}</td>
-                        <td class="text-center">[ &nbsp; &nbsp; ] Transfer</td>
+                        <td class="text-center nowrap">{{ $inv['percentage'] }}%</td>
+                        <td class="text-right font-bold nowrap">Rp {{ number_format($inv['amount'] ?? 0, 0, ',', '.') }}</td>
+                        <td class="nowrap">
+                            @if(($inv['account_number'] ?? '-') !== '-')
+                                {{ $inv['bank'] ?? 'Bank' }} - {{ $inv['account_number'] }}
+                            @else
+                                {{ $inv['bank'] ?? '-' }} (Rek. belum diisi)
+                            @endif
+                        </td>
+                        <td class="text-center nowrap"><span class="check-box"></span>Transfer</td>
                     </tr>
                 @endforeach
             @else
                 <tr>
                     <td class="text-center">1</td>
-                    <td class="font-bold">PT. SAM (Pengelola)</td>
-                    <td class="text-center">100%</td>
-                    <td class="text-right font-bold">Rp {{ number_format($saldo_dibagi ?? 0, 0, ',', '.') }}</td>
+                    <td class="font-bold">PT. Serayu Agung Mandiri (Pengelola)</td>
+                    <td class="text-center nowrap">100%</td>
+                    <td class="text-right font-bold nowrap">Rp {{ number_format($saldoDibagiVal, 0, ',', '.') }}</td>
                     <td>Rekening Operasional SAM</td>
-                    <td class="text-center">[ &nbsp; &nbsp; ] Transfer</td>
+                    <td class="text-center nowrap"><span class="check-box"></span>Transfer</td>
                 </tr>
             @endif
+        </tbody>
+    </table>
+
+    <table class="signature-table">
+        <tr>
+            <td style="width: 50%;">
+                <div>Disusun oleh Pengelola,</div>
+                <div class="sign-space"></div>
+                <div class="sign-line">Admin / Operasional Pertashop</div>
+            </td>
+            <td style="width: 50%;">
+                <div>Disetujui oleh Manajemen,</div>
+                <div class="sign-space"></div>
+                <div class="sign-line">PT. Serayu Agung Mandiri</div>
+            </td>
+        </tr>
     </table>
 
     <div class="doc-footer">
-        Dokumen ini dibuat otomatis oleh Sistem Informasi Pertashop • Dicetak pada {{ date('d/m/Y H:i') }} WIB
+        PT. Serayu Agung Mandiri | {{ $outlet_name ?? 'Pertashop' }} ({{ $outlet_code ?? '-' }}) | Dicetak {{ date('d/m/Y H:i') }} WIB
     </div>
 
     <div class="page-break"></div>
 
-   
-    {{-- HALAMAN 3: POSISI MODAL KERJA & REKAP HISTORIS                   --}}
- 
-    <div class="header-container">
-        <table style="margin: 0; border: none;">
+    {{-- BAGIAN 3: POSISI MODAL KERJA & HISTORI PERTUMBUHAN --}}
+    <div class="doc-kop">
+        <table>
             <tr>
-                <td style="border: none; padding: 0;" class="text-left">
+                <td class="text-left">
                     <h1 class="company-title">PT. SERAYU AGUNG MANDIRI</h1>
-                    <div class="report-subtitle">POSISI MODAL KERJA & HISTORI PERTUMBUHAN</div>
-                    <div class="outlet-info">{{ $outlet_name ?? 'Pertashop' }} • Posisi Periode: {{ $period ?? 'Bulan Berjalan' }}</div>
+                    <div class="report-title">Posisi Modal Kerja &amp; Histori Pertumbuhan Modal</div>
+                    <div class="outlet-meta">{{ $outlet_name ?? 'Pertashop' }} (Kode: {{ $outlet_code ?? '-' }}) | Posisi Periode: {{ $period ?? 'Bulan Berjalan' }}</div>
                 </td>
-                <td style="border: none; padding: 0; width: 140px;" class="text-right">
-                    <div style="display: inline-block; background: #0f4c81; color: #fff; padding: 4px 8px; border-radius: 3px; font-weight: bold; font-size: 8pt;">
-                        HALAMAN 3
-                    </div>
+                <td class="text-right">
+                    <span class="section-code">BAGIAN III / III</span>
                 </td>
             </tr>
         </table>
     </div>
 
-    <!-- Layout 2 Kolom Modal Kerja -->
-    <table class="grid-2">
+    <table class="split-2 avoid-break">
         <tr>
-            <!-- Kolom Kiri: Rincian Aset Lancar -->
-            <td style="border: none; padding: 0 6px 0 0; width: 50%; vertical-align: top;">
-                <div class="section-header" style="margin-top: 0;">A. Posisi Aset Lancar (Likuiditas)</div>
-                <table>
+            <td style="width: 49%; padding-right: 10px;">
+                <div class="ledger-heading" style="margin-top: 0;">A. Posisi Aset Lancar (Likuiditas)</div>
+                <table class="ledger">
                     <thead>
                         <tr>
-                            <th>Komponen Aset</th>
-                            <th style="text-align: right;">Nilai (Rp)</th>
+                            <th style="width: 62%;">Komponen Aset</th>
+                            <th style="width: 38%;" class="text-right">Nilai (Rp)</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <tr>
-                            <td>1. Sisa DO di Pertamina</td>
-                            <td class="text-right">Rp {{ number_format($aset_do ?? 0, 0, ',', '.') }}</td>
-                        </tr>
-                        <tr>
-                            <td>2. Saldo Kas di Bank</td>
-                            <td class="text-right">Rp {{ number_format($aset_bank ?? 0, 0, ',', '.') }}</td>
-                        </tr>
-                        <tr>
-                            <td>3. Kas Kecil di Outlet (Tunai)</td>
-                            <td class="text-right">Rp {{ number_format($aset_kas ?? 0, 0, ',', '.') }}</td>
-                        </tr>
-                        <tr>
-                            <td>4. Valuasi Fisik Sisa BBM</td>
-                            <td class="text-right">Rp {{ number_format($aset_stok ?? 0, 0, ',', '.') }}</td>
-                        </tr>
-                        <tr>
-                            <td>5. Hasil Jual Belum Setor</td>
-                            <td class="text-right">Rp {{ number_format($aset_belum_setor ?? 0, 0, ',', '.') }}</td>
-                        </tr>
-                        <tr>
-                            <td>6. Piutang Usaha</td>
-                            <td class="text-right">Rp {{ number_format($aset_piutang ?? 0, 0, ',', '.') }}</td>
-                        </tr>
-                        <tr class="table-total">
+                        <tr><td>1. Sisa DO di Pertamina</td><td class="text-right nowrap">Rp {{ number_format($aset_do ?? 0, 0, ',', '.') }}</td></tr>
+                        <tr><td>2. Saldo Kas di Bank</td><td class="text-right nowrap">Rp {{ number_format($aset_bank ?? 0, 0, ',', '.') }}</td></tr>
+                        <tr><td>3. Kas Kecil di Outlet</td><td class="text-right nowrap">Rp {{ number_format($aset_kas ?? 0, 0, ',', '.') }}</td></tr>
+                        <tr><td>4. Valuasi Fisik Sisa BBM</td><td class="text-right nowrap">Rp {{ number_format($aset_stok ?? 0, 0, ',', '.') }}</td></tr>
+                        <tr><td>5. Hasil Jual Belum Setor</td><td class="text-right nowrap">Rp {{ number_format($aset_belum_setor ?? 0, 0, ',', '.') }}</td></tr>
+                        <tr><td>6. Piutang Usaha</td><td class="text-right nowrap">Rp {{ number_format($aset_piutang ?? 0, 0, ',', '.') }}</td></tr>
+                        <tr class="row-total">
                             <td>Subtotal Aset Lancar</td>
-                            <td class="text-right">Rp {{ number_format($subtotal_aset ?? 0, 0, ',', '.') }}</td>
+                            <td class="text-right nowrap">Rp {{ number_format($subtotal_aset ?? 0, 0, ',', '.') }}</td>
                         </tr>
                     </tbody>
                 </table>
             </td>
-
-            <!-- Kolom Kanan: Penyesuaian Modal & Hasil Akhir -->
-            <td style="border: none; padding: 0 0 0 6px; width: 50%; vertical-align: top;">
-                <div class="section-header" style="margin-top: 0;">B. Rekonsiliasi Saldo Modal</div>
-                <table>
+            <td style="width: 51%; padding-left: 10px;">
+                <div class="ledger-heading" style="margin-top: 0;">B. Rekonsiliasi Saldo Modal</div>
+                <table class="ledger">
                     <thead>
                         <tr>
-                            <th>Penyesuaian Modal</th>
-                            <th style="text-align: right;">Nominal (Rp)</th>
+                            <th style="width: 62%;">Penyesuaian Modal</th>
+                            <th style="width: 38%;" class="text-right">Nominal (Rp)</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <tr>
-                            <td>• Saldo Awal Modal Bulan Lalu</td>
-                            <td class="text-right font-bold">Rp {{ number_format($modal_awal ?? 60000000, 0, ',', '.') }}</td>
-                        </tr>
-                        <tr>
-                            <td>• Bunga Bank Periode Ini (+)</td>
-                            <td class="text-right">Rp {{ number_format($bunga_bank ?? 0, 0, ',', '.') }}</td>
-                        </tr>
-                        <tr>
-                            <td>• Pajak & Biaya Bank (-)</td>
-                            <td class="text-right" style="color: #b91c1c;">-Rp {{ number_format(abs($pajak_bank ?? 0), 0, ',', '.') }}</td>
-                        </tr>
-                        <tr>
-                            <td>• Penambahan Alokasi Modal 10% (+)</td>
-                            <td class="text-right" style="color: #166534;">Rp {{ number_format($alokasi_modal ?? 0, 0, ',', '.') }}</td>
-                        </tr>
-                        <tr>
-                            <td>• Profit Sharing Didistribusikan (-)</td>
-                            <td class="text-right" style="color: #b91c1c;">-Rp {{ number_format(abs($saldo_dibagi ?? 0), 0, ',', '.') }}</td>
-                        </tr>
-                        <tr class="table-total" style="background: #f0fdf4;">
-                            <td style="color: #166534;">TOTAL MODAL AKHIR BULAN</td>
-                            <td class="text-right font-bold" style="color: #166534;">Rp {{ number_format($modal_akhir ?? ($modal_awal ?? 60000000) + ($alokasi_modal ?? 0), 0, ',', '.') }}</td>
+                        <tr><td>Saldo Awal Modal Bulan Lalu</td><td class="text-right font-bold nowrap">Rp {{ number_format($modal_awal ?? 60000000, 0, ',', '.') }}</td></tr>
+                        <tr><td>Bunga Bank Periode Ini (+)</td><td class="text-right nowrap">Rp {{ number_format($bunga_bank ?? 0, 0, ',', '.') }}</td></tr>
+                        <tr><td>Pajak &amp; Biaya Bank (-)</td><td class="text-right ink-red nowrap">-Rp {{ number_format(abs($pajak_bank ?? 0), 0, ',', '.') }}</td></tr>
+                        <tr><td>Alokasi Penambahan Modal 10% (+)</td><td class="text-right ink-emerald nowrap">+Rp {{ number_format($alokasiModalVal, 0, ',', '.') }}</td></tr>
+                        <tr><td>Profit Sharing Didistribusikan (-)</td><td class="text-right ink-red nowrap">-Rp {{ number_format(abs($saldoDibagiVal), 0, ',', '.') }}</td></tr>
+                        <tr class="row-emphasis">
+                            <td>TOTAL MODAL AKHIR BULAN</td>
+                            <td class="text-right nowrap">Rp {{ number_format($modal_akhir ?? 60000000, 0, ',', '.') }}</td>
                         </tr>
                     </tbody>
                 </table>
@@ -672,49 +749,60 @@
         </tr>
     </table>
 
-    <!-- Rekapitulasi Historis Modal Kumulatif -->
-    <div class="section-header">Histori Akumulasi Pertumbuhan Modal Dasar</div>
-    <table>
+    <div class="ledger-heading">Histori Akumulasi Pertumbuhan Modal Dasar</div>
+    <table class="ledger">
         <thead>
             <tr>
-                <th style="width: 6%; text-align: center;">No</th>
-                <th style="width: 14%;">Periode</th>
-                <th style="width: 16%; text-align: right;">Modal Awal</th>
-                <th style="width: 16%; text-align: right;">Penambahan 10%</th>
-                <th style="width: 14%; text-align: right;">Beban Pajak/Bank</th>
-                <th style="width: 18%; text-align: right;">Posisi Akhir Modal</th>
-                <th style="width: 16%; text-align: right;">Konversi (Liter)</th>
+                <th style="width: 6%;" class="text-center">No</th>
+                <th style="width: 15%;">Periode</th>
+                <th style="width: 18%;" class="text-right">Modal Awal</th>
+                <th style="width: 16%;" class="text-right">Penambahan 10%</th>
+                <th style="width: 14%;" class="text-right">Pajak/Bank</th>
+                <th style="width: 18%;" class="text-right">Modal Akhir</th>
+                <th style="width: 13%;" class="text-right">Konversi (L)</th>
             </tr>
         </thead>
         <tbody>
             @if(isset($modal_history) && count($modal_history) > 0)
+                @php $lastRenderedYear = null; @endphp
                 @foreach($modal_history as $idx => $hist)
+                    @php
+                        $periodLabel = (string) ($hist['period'] ?? '');
+                        preg_match('/(20\d{2})/', $periodLabel, $ym);
+                        $rowYear = $ym[1] ?? null;
+                    @endphp
+                    @if($rowYear && $rowYear !== $lastRenderedYear)
+                        @php $lastRenderedYear = $rowYear; @endphp
+                        <tr class="year-group">
+                            <td colspan="7">Tahun Operasional {{ $rowYear }}</td>
+                        </tr>
+                    @endif
                     <tr>
                         <td class="text-center">{{ $idx + 1 }}</td>
-                        <td>{{ $hist['period'] }}</td>
-                        <td class="text-right">Rp {{ number_format($hist['modal_awal'] ?? 0, 0, ',', '.') }}</td>
-                        <td class="text-right text-primary">+Rp {{ number_format($hist['profit_10'] ?? 0, 0, ',', '.') }}</td>
-                        <td class="text-right" style="color: #b91c1c;">-Rp {{ number_format(abs($hist['tax_fee'] ?? 0), 0, ',', '.') }}</td>
-                        <td class="text-right font-bold">Rp {{ number_format($hist['modal_akhir'] ?? 0, 0, ',', '.') }}</td>
-                        <td class="text-right">{{ number_format($hist['liter_equivalent'] ?? 0, 2, ',', '.') }} ℓ</td>
+                        <td>{{ $periodLabel }}</td>
+                        <td class="text-right nowrap">Rp {{ number_format($hist['modal_awal'] ?? 0, 0, ',', '.') }}</td>
+                        <td class="text-right ink-emerald nowrap">+Rp {{ number_format($hist['profit_10'] ?? 0, 0, ',', '.') }}</td>
+                        <td class="text-right ink-red nowrap">-Rp {{ number_format(abs($hist['tax_fee'] ?? 0), 0, ',', '.') }}</td>
+                        <td class="text-right font-bold nowrap">Rp {{ number_format($hist['modal_akhir'] ?? 0, 0, ',', '.') }}</td>
+                        <td class="text-right nowrap">{{ number_format($hist['liter_equivalent'] ?? 0, 2, ',', '.') }} L</td>
                     </tr>
                 @endforeach
             @else
                 <tr>
                     <td class="text-center">1</td>
                     <td>{{ $period ?? 'Bulan Berjalan' }}</td>
-                    <td class="text-right">Rp {{ number_format($modal_awal ?? 60000000, 0, ',', '.') }}</td>
-                    <td class="text-right text-primary">+Rp {{ number_format($alokasi_modal ?? 0, 0, ',', '.') }}</td>
-                    <td class="text-right" style="color: #b91c1c;">-Rp {{ number_format(abs($pajak_bank ?? 0), 0, ',', '.') }}</td>
-                    <td class="text-right font-bold">Rp {{ number_format($modal_akhir ?? ($modal_awal ?? 60000000) + ($alokasi_modal ?? 0), 0, ',', '.') }}</td>
-                    <td class="text-right">{{ number_format((($modal_akhir ?? 60000000) / ($hpp ?: 1)), 2, ',', '.') }} ℓ</td>
+                    <td class="text-right nowrap">Rp {{ number_format($modal_awal ?? 60000000, 0, ',', '.') }}</td>
+                    <td class="text-right ink-emerald nowrap">+Rp {{ number_format($alokasiModalVal, 0, ',', '.') }}</td>
+                    <td class="text-right ink-red nowrap">-Rp {{ number_format(abs($pajak_bank ?? 0), 0, ',', '.') }}</td>
+                    <td class="text-right font-bold nowrap">Rp {{ number_format($modal_akhir ?? (($modal_awal ?? 60000000) + $alokasiModalVal), 0, ',', '.') }}</td>
+                    <td class="text-right nowrap">{{ number_format((($modal_akhir ?? 60000000) / ($hpp ?: 1)), 2, ',', '.') }} L</td>
                 </tr>
             @endif
         </tbody>
     </table>
 
     <div class="doc-footer">
-        Dokumen ini dibuat otomatis oleh Sistem Informasi Pertashop • Dicetak pada {{ date('d/m/Y H:i') }} WIB
+        PT. Serayu Agung Mandiri | {{ $outlet_name ?? 'Pertashop' }} ({{ $outlet_code ?? '-' }}) | Dicetak {{ date('d/m/Y H:i') }} WIB
     </div>
 
 </body>
