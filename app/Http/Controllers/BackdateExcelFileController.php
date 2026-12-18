@@ -18,6 +18,8 @@ class BackdateExcelFileController extends Controller
      */
     public function index(Request $request)
     {
+        $this->cleanupOrphanMultiUploads();
+
         $user = Auth::user();
         $shops = $this->getAccessibleShops();
         $shopIds = $shops->pluck('id')->toArray();
@@ -704,10 +706,11 @@ class BackdateExcelFileController extends Controller
             ], 500);
         }
 
-        // Fase 3: Simpan hasil ke database per file/outlet
+        // Fase 3: Simpan hasil ke database per file/outlet dengan caching workbook 1x per file fisik
         $successOutlets = [];
         $affectedShopIds = [];
         $skipRecalculate = $request->boolean('skip_recalculate', false);
+        $loadedWorkbooks = [];
 
         foreach ($processingResults as $result) {
             $shop = $result['shop'] ?? null;
@@ -757,14 +760,27 @@ class BackdateExcelFileController extends Controller
             }
 
             try {
-                $bef = BackdateExcelFile::create($dataToInsert);
+                if ($period !== 'Multi-Periode') {
+                    $bef = BackdateExcelFile::updateOrCreate(
+                        ['shop_id' => $shopId, 'bulan_tahun' => $period],
+                        $dataToInsert
+                    );
+                } else {
+                    $bef = BackdateExcelFile::create($dataToInsert);
+                }
                 $affectedShopIds[$shopId] = $shopId;
 
-                // Auto-sync ke MonthlyReport, CapitalRecap, & DailyReport tanpa membanjiri audit_logs
+                // Auto-sync ke MonthlyReport, CapitalRecap, & DailyReport menggunakan summary & workbook yang sudah dimuat
                 try {
-                    AuditLog::withoutAuditing(function () use ($bef) {
-                        \App\Services\MonthlyReportCalculationService::syncFromBackdateExcel($bef);
-                        BackdateDailyReportIngestionService::ingest($bef, recalculateBalance: false);
+                    $physicalPath = storage_path('app/public/' . $outletStoredPath);
+                    if (!isset($loadedWorkbooks[$physicalPath]) && file_exists($physicalPath)) {
+                        $loadedWorkbooks[$physicalPath] = \PhpOffice\PhpSpreadsheet\IOFactory::load($physicalPath);
+                    }
+                    $cachedSpreadsheet = $loadedWorkbooks[$physicalPath] ?? null;
+
+                    AuditLog::withoutAuditing(function () use ($bef, $summary, $cachedSpreadsheet) {
+                        \App\Services\MonthlyReportCalculationService::syncFromBackdateExcel($bef, $summary);
+                        BackdateDailyReportIngestionService::ingest($bef, recalculateBalance: false, preloadedSpreadsheet: $cachedSpreadsheet);
                     });
                 } catch (\Throwable $e) {
                     \Log::warning("Auto-sync backdate v2 failed for shop {$shopId}: " . $e->getMessage());
@@ -799,6 +815,15 @@ class BackdateExcelFileController extends Controller
                 ];
             }
         }
+
+        foreach ($loadedWorkbooks as $wb) {
+            if ($wb instanceof \PhpOffice\PhpSpreadsheet\Spreadsheet) {
+                $wb->disconnectWorksheets();
+                unset($wb);
+            }
+        }
+        unset($loadedWorkbooks);
+        gc_collect_cycles();
 
         if (!$skipRecalculate) {
             foreach (array_values($affectedShopIds) as $affectedShopId) {
@@ -911,6 +936,39 @@ class BackdateExcelFileController extends Controller
             'recent_multi'    => $multiFiles,
             'tail_lines'      => array_slice(preg_split('/\r\n|\r|\n/', trim($tail)) ?: [], -35),
         ]);
+    }
+
+    /**
+     * Menghapus file yatim di multi_upload yang gagal / tidak terikat ke row backdate_excel_files (usia > 5 menit).
+     */
+    private function cleanupOrphanMultiUploads(): void
+    {
+        try {
+            $multiDir = storage_path('app/public/backdate_excel/multi_upload');
+            if (!is_dir($multiDir)) {
+                return;
+            }
+
+            $referenced = BackdateExcelFile::withTrashed()
+                ->whereNotNull('file_path')
+                ->pluck('file_path')
+                ->map(fn($p) => basename((string) $p))
+                ->flip()
+                ->all();
+
+            $cutoff = time() - 300;
+            foreach (scandir($multiDir) ?: [] as $fname) {
+                if ($fname === '.' || $fname === '..' || isset($referenced[$fname])) {
+                    continue;
+                }
+                $full = $multiDir . DIRECTORY_SEPARATOR . $fname;
+                if (is_file($full) && (@filemtime($full) ?: time()) < $cutoff) {
+                    @unlink($full);
+                }
+            }
+        } catch (\Throwable $e) {
+            // Abaikan error pembersihan disk non-kritis
+        }
     }
 
     /**

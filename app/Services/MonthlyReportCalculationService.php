@@ -679,15 +679,21 @@ class MonthlyReportCalculationService
      * @param \App\Models\BackdateExcelFile $backdateFile
      * @return MonthlyReport
      */
-    public static function syncFromBackdateExcel(\App\Models\BackdateExcelFile $backdateFile): MonthlyReport
+    public static function syncFromBackdateExcel(\App\Models\BackdateExcelFile $backdateFile, ?array $precomputedSummary = null): MonthlyReport
     {
         $shop = $backdateFile->shop ?? Shop::findOrFail($backdateFile->shop_id);
-        $fullPath = storage_path('app/public/' . $backdateFile->file_path);
-        if (!file_exists($fullPath) && \Illuminate\Support\Facades\Storage::disk('public')->exists($backdateFile->file_path)) {
-            $fullPath = \Illuminate\Support\Facades\Storage::disk('public')->path($backdateFile->file_path);
-        }
 
-        $summary = BackdateExcelSummaryService::extract($fullPath, $shop, $backdateFile->bulan_tahun);
+        if (!empty($precomputedSummary)) {
+            $summary = $precomputedSummary;
+        } elseif (is_array($backdateFile->processing_result) && !empty($backdateFile->processing_result)) {
+            $summary = $backdateFile->processing_result;
+        } else {
+            $fullPath = storage_path('app/public/' . $backdateFile->file_path);
+            if (!file_exists($fullPath) && \Illuminate\Support\Facades\Storage::disk('public')->exists($backdateFile->file_path)) {
+                $fullPath = \Illuminate\Support\Facades\Storage::disk('public')->path($backdateFile->file_path);
+            }
+            $summary = BackdateExcelSummaryService::extract($fullPath, $shop, $backdateFile->bulan_tahun);
+        }
         $h1 = $summary['hal1'] ?? [];
         $h2 = $summary['hal2'] ?? [];
         $h3 = $summary['hal3'] ?? [];

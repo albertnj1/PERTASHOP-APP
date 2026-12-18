@@ -26,25 +26,30 @@ class BackdateDailyReportIngestionService
      * @param bool $recalculateBalance Hitung ulang saldo berjalan di akhir impor
      * @return int Jumlah baris daily_reports yang berhasil diparsing dan disimpan
      */
-    public static function ingest(BackdateExcelFile $backdateFile, bool $recalculateBalance = true): int
-    {
+    public static function ingest(
+        BackdateExcelFile $backdateFile,
+        bool $recalculateBalance = true,
+        ?\PhpOffice\PhpSpreadsheet\Spreadsheet $preloadedSpreadsheet = null
+    ): int {
         $shop = $backdateFile->shop ?? Shop::find($backdateFile->shop_id);
         if (!$shop) {
             Log::error("BackdateDailyReportIngestionService: Shop ID {$backdateFile->shop_id} tidak ditemukan.");
             return 0;
         }
 
-        $fullPath = self::resolvePhysicalPath($backdateFile->file_path);
-        if (!file_exists($fullPath) || !is_file($fullPath)) {
-            Log::error("BackdateDailyReportIngestionService: File fisik tidak ditemukan di [{$fullPath}].");
-            return 0;
-        }
-
-        $spreadsheet = null;
+        $spreadsheet = $preloadedSpreadsheet;
+        $ownsSpreadsheet = ($preloadedSpreadsheet === null);
         $savedCount = 0;
 
         try {
-            $spreadsheet = IOFactory::load($fullPath);
+            if ($ownsSpreadsheet) {
+                $fullPath = self::resolvePhysicalPath($backdateFile->file_path);
+                if (!file_exists($fullPath) || !is_file($fullPath)) {
+                    Log::error("BackdateDailyReportIngestionService: File fisik tidak ditemukan di [{$fullPath}].");
+                    return 0;
+                }
+                $spreadsheet = IOFactory::load($fullPath);
+            }
 
             // Cari lembar kerja (worksheet) harian yang sesuai
             $dailySheet = self::findDailySheet($spreadsheet, $shop, $backdateFile->bulan_tahun);
@@ -70,11 +75,11 @@ class BackdateDailyReportIngestionService
             Log::error("BackdateDailyReportIngestionService: Gagal memproses spreadsheet: " . $e->getMessage());
             return 0;
         } finally {
-            if ($spreadsheet instanceof \PhpOffice\PhpSpreadsheet\Spreadsheet) {
+            if ($ownsSpreadsheet && $spreadsheet instanceof \PhpOffice\PhpSpreadsheet\Spreadsheet) {
                 $spreadsheet->disconnectWorksheets();
                 unset($spreadsheet);
+                gc_collect_cycles();
             }
-            gc_collect_cycles();
         }
 
         if ($recalculateBalance && $savedCount > 0) {
@@ -106,6 +111,30 @@ class BackdateDailyReportIngestionService
             10 => ['okt', 'oktober'], 11 => ['nov', 'november'], 12 => ['des', 'desember'],
         ];
         $validMonths = ($periodObj && isset($monthNames[$periodObj->month])) ? $monthNames[$periodObj->month] : [];
+
+        // 0. Prioritaskan sheet yang cocok SEKALIGUS dengan outlet & periode bulan/tahun
+        if ($periodObj && !empty($validMonths)) {
+            $targetYearFull = (string) $periodObj->year;
+            $targetYearShort = substr($targetYearFull, -2);
+            foreach ($spreadsheet->getAllSheets() as $sh) {
+                $tLow = strtolower($sh->getTitle());
+                if (str_contains($tLow, 'gaji') || str_contains($tLow, 'qris') || str_contains($tLow, 'yusuf')) continue;
+
+                $monthMatch = false;
+                foreach ($validMonths as $vm) {
+                    if (str_contains($tLow, $vm)) {
+                        $monthMatch = true;
+                        break;
+                    }
+                }
+                if (!$monthMatch) continue;
+
+                $yearMatch = str_contains($tLow, $targetYearFull) || preg_match('/\b' . $targetYearShort . '\b/', $tLow);
+                if ($yearMatch) {
+                    return $sh;
+                }
+            }
+        }
 
         // 1. Cek kecocokan kode Pertamina spesifik
         $kodeClean = str_replace(['.', ' ', '-', '_'], '', strtolower($shop->kode ?? ''));
@@ -580,10 +609,14 @@ class BackdateDailyReportIngestionService
             return null;
         }
 
-        // 1. Excel Serial Date (misal: 46082 → 2026-03-01)
-        if (is_numeric($val) && $val > 30000 && $val < 70000) {
+        // 1. Excel Serial Date yang wajar untuk Pertashop (2015–2050: serial 42000..55000)
+        if (is_numeric($val) && $val >= 42000 && $val <= 55000) {
             try {
-                return ExcelDate::excelToDateTimeObject((int) $val)->format('Y-m-d');
+                $dt = ExcelDate::excelToDateTimeObject((int) $val);
+                $y = (int) $dt->format('Y');
+                if ($y >= 2015 && $y <= 2035) {
+                    return $dt->format('Y-m-d');
+                }
             } catch (\Throwable $e) {}
         }
 
@@ -600,7 +633,10 @@ class BackdateDailyReportIngestionService
             $val = trim($val);
             if (empty($val) || $val === '-') return null;
             try {
-                return Carbon::parse($val)->format('Y-m-d');
+                $dt = Carbon::parse($val);
+                if ($dt->year >= 2015 && $dt->year <= 2035) {
+                    return $dt->format('Y-m-d');
+                }
             } catch (\Throwable $e) {}
         }
 
@@ -687,13 +723,14 @@ class BackdateDailyReportIngestionService
                 ? $rawDisetorkan
                 : min(99999999.99, $setorTunai + $setorQris + $setorTransfer);
 
-            // Update or Create Daily Report (idempotent per toko & tanggal)
+            // Update or Create Daily Report (idempotent per toko & report_date)
             $dailyReport = DailyReport::updateOrCreate(
                 [
-                    'shop_id'    => $shop->id,
-                    'created_at' => $reportDateTime,
+                    'shop_id'     => $shop->id,
+                    'report_date' => $date,
                 ],
                 [
+                    'created_at'         => $reportDateTime,
                     'operator_id'        => $matchedOperator?->id ?? 1,
                     'price_id'           => $reportPrice?->id ?? 1,
                     'totalisator_awal'   => $totAwal,

@@ -204,6 +204,17 @@ class BackdateBulkUploadOptimizationTest extends TestCase
             ->count();
         $this->assertSame(5, $dailyCount);
 
+        $this->assertDatabaseHas('daily_reports', [
+            'shop_id'     => $this->shop->id,
+            'report_date' => '2021-01-01',
+            'sumber_data' => 'import_excel_arsip',
+        ]);
+        $this->assertDatabaseHas('daily_reports', [
+            'shop_id'     => $this->shop->id,
+            'report_date' => '2021-02-01',
+            'sumber_data' => 'import_excel_arsip',
+        ]);
+
         $spendingCount = Spending::where('shop_id', $this->shop->id)->count();
         $this->assertSame(5, $spendingCount);
 
