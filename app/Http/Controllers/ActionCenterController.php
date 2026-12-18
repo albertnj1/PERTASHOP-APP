@@ -2,12 +2,17 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\ShiftSwap;
+use App\Models\AuditLog;
 use App\Models\DailyReport;
 use App\Models\EmployeeLoan;
+use App\Models\ShiftSwap;
 use App\Models\Shop;
+use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class ActionCenterController extends Controller
 {
@@ -17,13 +22,8 @@ class ActionCenterController extends Controller
     public function index(Request $request)
     {
         $user = Auth::user();
-        $shopId = null;
-
-        if ($user->role === 'admin') {
-            $shopId = $user->admin?->shop_id;
-        } elseif ($request->filled('shop_id') && $user->role === 'super-admin') {
-            $shopId = $request->shop_id;
-        }
+        AuditLog::ensureSchema();
+        $shopId = $this->resolveScopedShopId($request, $user);
 
         $shops = Shop::all();
 
@@ -68,6 +68,7 @@ class ActionCenterController extends Controller
         $pendingLoans = $loanQuery->latest()->get();
 
         $totalActionItems = $pendingSwaps->count() + $unverifiedReports->count() + $shortfallReports->count() + $pendingLoans->count();
+        $initialActivityLogs = $this->buildActivityLogPayload($request, $user, $shopId);
 
         return view('action_center.index', compact(
             'shops',
@@ -76,7 +77,205 @@ class ActionCenterController extends Controller
             'unverifiedReports',
             'shortfallReports',
             'pendingLoans',
-            'totalActionItems'
+            'totalActionItems',
+            'initialActivityLogs'
         ));
+    }
+
+    /**
+     * Endpoint JSON ringan untuk polling real-time & pergantian tab periode Log Aktivitas.
+     */
+    public function activityLogs(Request $request): JsonResponse
+    {
+        AuditLog::ensureSchema();
+        $user = Auth::user();
+        $shopId = $this->resolveScopedShopId($request, $user);
+
+        return response()->json($this->buildActivityLogPayload($request, $user, $shopId));
+    }
+
+    private function resolveScopedShopId(Request $request, $user): ?int
+    {
+        if ($user->role === 'admin') {
+            return $user->admin?->shop_id ? (int) $user->admin->shop_id : null;
+        }
+
+        if ($request->filled('shop_id') && in_array($user->role, ['super-admin', 'super_admin'], true)) {
+            return (int) $request->shop_id;
+        }
+
+        return null;
+    }
+
+    private function buildActivityLogPayload(Request $request, $user, ?int $shopId): array
+    {
+        $period = in_array($request->input('period'), ['day', 'month', 'year'], true)
+            ? $request->input('period')
+            : 'day';
+
+        [$start, $end, $filterMeta] = $this->resolvePeriodBounds($period, $request);
+        $actionFilter = strtoupper((string) $request->input('action', 'ALL'));
+        $limit = min(max((int) $request->input('limit', 60), 10), 100);
+
+        $baseQuery = AuditLog::query()
+            ->whereBetween('created_at', [$start, $end]);
+
+        if (Schema::hasColumn('audit_logs', 'shop_id')) {
+            if ($shopId) {
+                $baseQuery->where('shop_id', $shopId);
+            } elseif ($user->role === 'admin') {
+                $baseQuery->whereRaw('1 = 0');
+            }
+        } elseif ($user->role === 'admin') {
+            $baseQuery->whereRaw('1 = 0');
+        }
+
+        if ($actionFilter !== '' && $actionFilter !== 'ALL') {
+            if ($actionFilter === 'UPDATE') {
+                $baseQuery->where('action', 'like', 'UPDATE%');
+            } else {
+                $baseQuery->where('action', $actionFilter);
+            }
+        }
+
+        $totalCount = (int) (clone $baseQuery)->count();
+        $latestId = (int) ((clone $baseQuery)->max('id') ?? 0);
+
+        if (
+            $request->filled('known_latest_id')
+            && (int) $request->input('known_latest_id') === $latestId
+            && (int) $request->input('known_count', -1) === $totalCount
+        ) {
+            return [
+                'unchanged'   => true,
+                'period'      => $period,
+                'filters'     => array_merge($filterMeta, ['action' => $actionFilter]),
+                'latest_id'   => $latestId,
+                'total_count' => $totalCount,
+                'server_time' => now()->format('H:i:s'),
+            ];
+        }
+
+        $logs = (clone $baseQuery)
+            ->with(['user:id,name,email,role', 'shop:id,nama'])
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get()
+            ->map(function (AuditLog $log) {
+                return [
+                    'id'           => $log->id,
+                    'time_label'   => $log->created_at?->format('H:i:s') ?? '-',
+                    'date_label'   => $log->created_at?->format('d/m/Y') ?? '-',
+                    'user_name'    => $log->user?->name ?? 'Sistem',
+                    'user_role'    => ucwords(str_replace(['-', '_'], ' ', (string) ($log->user?->role ?? 'system'))),
+                    'shop_name'    => $log->shop?->nama ?? 'Semua / Sistem',
+                    'action'       => $log->action,
+                    'action_label' => $log->action_label,
+                    'action_tone'  => $this->resolveActionTone((string) $log->action),
+                    'module_label' => $log->module_label,
+                    'description'  => $log->description ?: ($log->action_label . ' ' . $log->module_label),
+                    'ip_address'   => $log->ip_address ?? '-',
+                ];
+            })
+            ->values()
+            ->all();
+
+        $monthlyBreakdown = [];
+        if ($period === 'year') {
+            $monthExpr = match (DB::getDriverName()) {
+                'pgsql'  => 'EXTRACT(MONTH FROM created_at)',
+                'sqlite' => "CAST(strftime('%m', created_at) AS INTEGER)",
+                default  => 'MONTH(created_at)',
+            };
+
+            $countsByMonth = (clone $baseQuery)
+                ->selectRaw("{$monthExpr} as month_num, COUNT(*) as aggregate")
+                ->groupByRaw($monthExpr)
+                ->pluck('aggregate', 'month_num');
+
+            $monthNames = [
+                1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr',
+                5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu',
+                9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des',
+            ];
+
+            for ($m = 1; $m <= 12; $m++) {
+                $monthlyBreakdown[] = [
+                    'month' => $m,
+                    'label' => $monthNames[$m],
+                    'total' => (int) ($countsByMonth[$m] ?? 0),
+                ];
+            }
+        }
+
+        return [
+            'unchanged'         => false,
+            'period'            => $period,
+            'filters'           => array_merge($filterMeta, ['action' => $actionFilter]),
+            'latest_id'         => $latestId,
+            'total_count'       => $totalCount,
+            'limit'             => $limit,
+            'server_time'       => now()->format('H:i:s'),
+            'items'             => $logs,
+            'monthly_breakdown' => $monthlyBreakdown,
+        ];
+    }
+
+    private function resolvePeriodBounds(string $period, Request $request): array
+    {
+        $now = now();
+        $yearInput = (int) $request->input('year', $now->year);
+        $year = ($yearInput >= 2020 && $yearInput <= 2099) ? $yearInput : $now->year;
+
+        $monthInput = (int) $request->input('month', $now->month);
+        $month = ($monthInput >= 1 && $monthInput <= 12) ? $monthInput : $now->month;
+
+        $dateInput = (string) $request->input('date', $now->toDateString());
+        try {
+            $parsedDate = Carbon::createFromFormat('Y-m-d', $dateInput) ?: $now->copy();
+        } catch (\Throwable $e) {
+            $parsedDate = $now->copy();
+        }
+
+        if ($period === 'month') {
+            $start = Carbon::create($year, $month, 1)->startOfDay();
+            $end = $start->copy()->endOfMonth()->endOfDay();
+        } elseif ($period === 'year') {
+            $start = Carbon::create($year, 1, 1)->startOfDay();
+            $end = Carbon::create($year, 12, 31)->endOfDay();
+        } else {
+            $start = $parsedDate->copy()->startOfDay();
+            $end = $parsedDate->copy()->endOfDay();
+        }
+
+        return [
+            $start,
+            $end,
+            [
+                'date'  => $parsedDate->toDateString(),
+                'month' => $month,
+                'year'  => $year,
+            ],
+        ];
+    }
+
+    private function resolveActionTone(string $action): string
+    {
+        $upper = strtoupper($action);
+
+        if ($upper === 'CREATE') {
+            return 'create';
+        }
+        if (str_starts_with($upper, 'UPDATE')) {
+            return 'update';
+        }
+        if ($upper === 'DELETE') {
+            return 'delete';
+        }
+        if ($upper === 'LOGIN' || $upper === 'LOGOUT') {
+            return 'auth';
+        }
+
+        return 'neutral';
     }
 }

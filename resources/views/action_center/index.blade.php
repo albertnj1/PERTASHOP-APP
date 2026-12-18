@@ -221,4 +221,608 @@
     </div>
   </div>
 </div>
+
+{{-- Panel Log Aktivitas Sistem (Read-Only, Real-Time Polling Ringan) --}}
+@php
+  $currentYear = now()->year;
+  $monthOptions = [
+    1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+    5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+    9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+  ];
+@endphp
+
+@push('style')
+<style>
+  .activity-log-panel {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    padding: 20px;
+    margin-top: 24px;
+  }
+  .activity-log-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .activity-log-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0 0 4px 0;
+  }
+  .activity-log-subtitle {
+    font-size: 13px;
+    color: #475569;
+    margin: 0;
+  }
+  .activity-live-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .activity-live-badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 4px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    background: #dcfce7;
+    color: #15803d;
+  }
+  .activity-live-badge.is-paused {
+    background: #f1f5f9;
+    color: #475569;
+  }
+  .activity-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  }
+  .activity-btn:hover {
+    background: #f8fafc;
+    border-color: #94a3b8;
+  }
+  .activity-btn:focus-visible,
+  .activity-tab-btn:focus-visible,
+  .activity-month-card:focus-visible,
+  .activity-control:focus-visible {
+    outline: 2px solid #047857;
+    outline-offset: 2px;
+  }
+  .activity-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    margin-bottom: 16px;
+  }
+  .activity-tablist {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .activity-tab-btn {
+    min-height: 44px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  }
+  .activity-tab-btn[aria-selected="true"] {
+    background: #047857;
+    border-color: #047857;
+    color: #ffffff;
+  }
+  .activity-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .activity-filter-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .activity-filter-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #475569;
+    margin: 0;
+  }
+  .activity-control {
+    min-height: 44px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  .activity-year-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .activity-month-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    min-height: 54px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 150ms ease, background-color 150ms ease;
+  }
+  .activity-month-card:hover {
+    border-color: #047857;
+    background: #f0fdf4;
+  }
+  .activity-month-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: #475569;
+  }
+  .activity-month-total {
+    font-size: 16px;
+    font-weight: 700;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+  }
+  .activity-meta-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: #475569;
+    margin-bottom: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+  .activity-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    color: #0f172a;
+  }
+  .activity-table th {
+    background: #f8fafc;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 10px 12px;
+    border-bottom: 1px solid #e2e8f0;
+    white-space: nowrap;
+  }
+  .activity-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid #f1f5f9;
+    vertical-align: top;
+  }
+  .activity-time {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: #0f172a;
+    font-weight: 600;
+  }
+  .activity-subtext {
+    display: block;
+    font-size: 12px;
+    color: #475569;
+    margin-top: 2px;
+  }
+  .activity-action-badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .tone-create { background: #dcfce7; color: #15803d; }
+  .tone-update { background: #fef3c7; color: #b45309; }
+  .tone-delete { background: #fee2e2; color: #b91c1c; }
+  .tone-auth   { background: #e0f2fe; color: #0369a1; }
+  .tone-neutral { background: #f1f5f9; color: #475569; }
+  @media (prefers-reduced-motion: reduce) {
+    .activity-btn, .activity-tab-btn, .activity-month-card {
+      transition: none;
+    }
+  }
+</style>
+@endpush
+
+<section class="activity-log-panel" id="activityLogSection" aria-labelledby="activityLogHeading">
+  <div class="activity-log-header">
+    <div>
+      <h2 class="activity-log-title" id="activityLogHeading">Log Aktivitas Sistem</h2>
+      <p class="activity-log-subtitle">Catatan kronologis baca-saja untuk seluruh aktivitas akun dan operasional Pertashop.</p>
+    </div>
+    <div class="activity-live-controls">
+      <span class="activity-live-badge" id="activityLiveBadge">Pemantauan Aktif (8 dtk)</span>
+      <button type="button" class="activity-btn" id="activityToggleLiveBtn" aria-pressed="false">Jeda Pemantauan</button>
+      <button type="button" class="activity-btn" id="activityRefreshBtn">Muat Ulang</button>
+    </div>
+  </div>
+
+  <div class="activity-toolbar">
+    <div class="activity-tablist" role="tablist" aria-label="Periode Log Aktivitas">
+      <button type="button" role="tab" class="activity-tab-btn" data-period="day" aria-selected="true">Per Hari</button>
+      <button type="button" role="tab" class="activity-tab-btn" data-period="month" aria-selected="false">Per Bulan</button>
+      <button type="button" role="tab" class="activity-tab-btn" data-period="year" aria-selected="false">Per Tahun</button>
+    </div>
+
+    <div class="activity-filters">
+      <div class="activity-filter-group" id="activityFilterDay">
+        <label for="activityDateInput" class="activity-filter-label">Tanggal</label>
+        <input type="date" id="activityDateInput" class="activity-control" value="{{ $initialActivityLogs['filters']['date'] ?? now()->toDateString() }}">
+      </div>
+
+      <div class="activity-filter-group d-none" id="activityFilterMonth">
+        <label for="activityMonthSelect" class="activity-filter-label">Bulan</label>
+        <select id="activityMonthSelect" class="activity-control">
+          @foreach($monthOptions as $mNum => $mName)
+            <option value="{{ $mNum }}" {{ ($initialActivityLogs['filters']['month'] ?? now()->month) == $mNum ? 'selected' : '' }}>{{ $mName }}</option>
+          @endforeach
+        </select>
+      </div>
+
+      <div class="activity-filter-group d-none" id="activityFilterYear">
+        <label for="activityYearSelect" class="activity-filter-label">Tahun</label>
+        <select id="activityYearSelect" class="activity-control">
+          @for($y = $currentYear + 1; $y >= $currentYear - 4; $y--)
+            <option value="{{ $y }}" {{ ($initialActivityLogs['filters']['year'] ?? $currentYear) == $y ? 'selected' : '' }}>{{ $y }}</option>
+          @endfor
+        </select>
+      </div>
+
+      <div class="activity-filter-group">
+        <label for="activityActionSelect" class="activity-filter-label">Jenis</label>
+        <select id="activityActionSelect" class="activity-control">
+          <option value="ALL">Semua Aktivitas</option>
+          <option value="LOGIN">Login</option>
+          <option value="LOGOUT">Logout</option>
+          <option value="CREATE">Tambah Data</option>
+          <option value="UPDATE">Ubah Data</option>
+          <option value="DELETE">Hapus Data</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="activity-year-grid d-none" id="activityYearBreakdown" aria-label="Ringkasan Aktivitas per Bulan"></div>
+
+  <div class="activity-meta-bar">
+    <span id="activityTotalInfo">Menampilkan {{ count($initialActivityLogs['items']) }} dari {{ $initialActivityLogs['total_count'] }} aktivitas</span>
+    <span id="activityUpdatedInfo">Pembaruan server: {{ $initialActivityLogs['server_time'] }}</span>
+  </div>
+
+  <div class="table-responsive">
+    <table class="activity-table">
+      <thead>
+        <tr>
+          <th>Waktu</th>
+          <th>Pengguna</th>
+          <th>Cabang</th>
+          <th>Aktivitas</th>
+          <th>Modul</th>
+          <th>Keterangan</th>
+        </tr>
+      </thead>
+      <tbody id="activityTableBody">
+        @forelse($initialActivityLogs['items'] as $item)
+          @php
+            $toneClass = 'tone-' . ($item['action_tone'] ?? 'neutral');
+          @endphp
+          <tr>
+            <td class="activity-time">
+              {{ $item['time_label'] }}
+              <span class="activity-subtext">{{ $item['date_label'] }}</span>
+            </td>
+            <td>
+              <strong>{{ $item['user_name'] }}</strong>
+              <span class="activity-subtext">{{ $item['user_role'] }}</span>
+            </td>
+            <td>{{ $item['shop_name'] }}</td>
+            <td><span class="activity-action-badge {{ $toneClass }}">{{ $item['action_label'] }}</span></td>
+            <td>{{ $item['module_label'] }}</td>
+            <td>
+              {{ $item['description'] }}
+              @if(!empty($item['ip_address']) && $item['ip_address'] !== '-')
+                <span class="activity-subtext">IP: {{ $item['ip_address'] }}</span>
+              @endif
+            </td>
+          </tr>
+        @empty
+          <tr>
+            <td colspan="6" class="text-center py-4" style="color: #475569;">Belum ada catatan aktivitas pada periode ini.</td>
+          </tr>
+        @endforelse
+      </tbody>
+    </table>
+  </div>
+</section>
+
+@push('scripts')
+<script>
+(function () {
+  const endpointUrl = @json(route('action-center.activity-logs'));
+  const activeShopId = @json($shopId);
+  const initialState = @json($initialActivityLogs);
+
+  const state = {
+    period: initialState.period || 'day',
+    date: initialState.filters?.date || '',
+    month: String(initialState.filters?.month || ''),
+    year: String(initialState.filters?.year || ''),
+    action: initialState.filters?.action || 'ALL',
+    knownLatestId: initialState.latest_id ?? 0,
+    knownCount: initialState.total_count ?? 0,
+    paused: false,
+    fetching: false,
+  };
+
+  const tabButtons = document.querySelectorAll('.activity-tab-btn');
+  const filterDay = document.getElementById('activityFilterDay');
+  const filterMonth = document.getElementById('activityFilterMonth');
+  const filterYear = document.getElementById('activityFilterYear');
+  const dateInput = document.getElementById('activityDateInput');
+  const monthSelect = document.getElementById('activityMonthSelect');
+  const yearSelect = document.getElementById('activityYearSelect');
+  const actionSelect = document.getElementById('activityActionSelect');
+  const yearBreakdownEl = document.getElementById('activityYearBreakdown');
+  const tableBodyEl = document.getElementById('activityTableBody');
+  const totalInfoEl = document.getElementById('activityTotalInfo');
+  const updatedInfoEl = document.getElementById('activityUpdatedInfo');
+  const liveBadgeEl = document.getElementById('activityLiveBadge');
+  const toggleLiveBtn = document.getElementById('activityToggleLiveBtn');
+  const refreshBtn = document.getElementById('activityRefreshBtn');
+
+  function escapeHtml(value) {
+    return String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function syncFilterVisibility() {
+    tabButtons.forEach((btn) => {
+      const selected = btn.dataset.period === state.period;
+      btn.setAttribute('aria-selected', selected ? 'true' : 'false');
+    });
+
+    filterDay.classList.toggle('d-none', state.period !== 'day');
+    filterMonth.classList.toggle('d-none', state.period !== 'month');
+    filterYear.classList.toggle('d-none', state.period === 'day');
+    yearBreakdownEl.classList.toggle('d-none', state.period !== 'year');
+  }
+
+  function syncLiveBadge() {
+    if (state.paused) {
+      liveBadgeEl.textContent = 'Pemantauan Dijeda';
+      liveBadgeEl.classList.add('is-paused');
+      toggleLiveBtn.textContent = 'Lanjutkan Pemantauan';
+      toggleLiveBtn.setAttribute('aria-pressed', 'true');
+      return;
+    }
+
+    liveBadgeEl.textContent = 'Pemantauan Aktif (8 dtk)';
+    liveBadgeEl.classList.remove('is-paused');
+    toggleLiveBtn.textContent = 'Jeda Pemantauan';
+    toggleLiveBtn.setAttribute('aria-pressed', 'false');
+  }
+
+  function renderRows(items) {
+    if (!items || items.length === 0) {
+      tableBodyEl.innerHTML = '<tr><td colspan="6" class="text-center py-4" style="color: #475569;">Belum ada catatan aktivitas pada periode ini.</td></tr>';
+      return;
+    }
+
+    const html = items.map((item) => {
+      const toneClass = 'tone-' + escapeHtml(item.action_tone || 'neutral');
+      const ipBlock = item.ip_address && item.ip_address !== '-'
+        ? `<span class="activity-subtext">IP: ${escapeHtml(item.ip_address)}</span>`
+        : '';
+
+      return `
+        <tr>
+          <td class="activity-time">
+            ${escapeHtml(item.time_label)}
+            <span class="activity-subtext">${escapeHtml(item.date_label)}</span>
+          </td>
+          <td>
+            <strong>${escapeHtml(item.user_name)}</strong>
+            <span class="activity-subtext">${escapeHtml(item.user_role)}</span>
+          </td>
+          <td>${escapeHtml(item.shop_name)}</td>
+          <td><span class="activity-action-badge ${toneClass}">${escapeHtml(item.action_label)}</span></td>
+          <td>${escapeHtml(item.module_label)}</td>
+          <td>
+            ${escapeHtml(item.description)}
+            ${ipBlock}
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    tableBodyEl.innerHTML = html;
+  }
+
+  function renderYearBreakdown(months) {
+    if (state.period !== 'year' || !Array.isArray(months) || months.length === 0) {
+      yearBreakdownEl.innerHTML = '';
+      yearBreakdownEl.classList.add('d-none');
+      return;
+    }
+
+    yearBreakdownEl.classList.remove('d-none');
+    yearBreakdownEl.innerHTML = months.map((m) => `
+      <button type="button" class="activity-month-card" data-jump-month="${escapeHtml(m.month)}">
+        <span class="activity-month-name">${escapeHtml(m.label)} ${escapeHtml(state.year)}</span>
+        <span class="activity-month-total">${escapeHtml(m.total)}</span>
+      </button>
+    `).join('');
+  }
+
+  async function fetchLogs(isPoll = false) {
+    if (state.fetching) {
+      return;
+    }
+
+    state.fetching = true;
+    const params = new URLSearchParams({
+      period: state.period,
+      date: state.date,
+      month: state.month,
+      year: state.year,
+      action: state.action,
+    });
+
+    if (activeShopId) {
+      params.set('shop_id', String(activeShopId));
+    }
+
+    if (isPoll) {
+      params.set('known_latest_id', String(state.knownLatestId));
+      params.set('known_count', String(state.knownCount));
+    }
+
+    try {
+      const response = await fetch(`${endpointUrl}?${params.toString()}`, {
+        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        credentials: 'same-origin',
+      });
+
+      if (!response.ok) {
+        return;
+      }
+
+      const data = await response.json();
+      updatedInfoEl.textContent = `Pembaruan server: ${data.server_time || '-'}`;
+
+      if (data.unchanged) {
+        return;
+      }
+
+      state.knownLatestId = data.latest_id ?? 0;
+      state.knownCount = data.total_count ?? 0;
+
+      const shownCount = Array.isArray(data.items) ? data.items.length : 0;
+      totalInfoEl.textContent = `Menampilkan ${shownCount} dari ${state.knownCount} aktivitas`;
+
+      renderYearBreakdown(data.monthly_breakdown || []);
+      renderRows(data.items || []);
+    } catch (error) {
+      // Abaikan gangguan jaringan sementara agar polling berikutnya tetap berjalan
+    } finally {
+      state.fetching = false;
+    }
+  }
+
+  tabButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const nextPeriod = btn.dataset.period;
+      if (!nextPeriod || nextPeriod === state.period) {
+        return;
+      }
+      state.period = nextPeriod;
+      syncFilterVisibility();
+      fetchLogs(false);
+    });
+  });
+
+  dateInput.addEventListener('change', () => {
+    state.date = dateInput.value;
+    fetchLogs(false);
+  });
+
+  monthSelect.addEventListener('change', () => {
+    state.month = monthSelect.value;
+    fetchLogs(false);
+  });
+
+  yearSelect.addEventListener('change', () => {
+    state.year = yearSelect.value;
+    fetchLogs(false);
+  });
+
+  actionSelect.addEventListener('change', () => {
+    state.action = actionSelect.value;
+    fetchLogs(false);
+  });
+
+  yearBreakdownEl.addEventListener('click', (event) => {
+    const card = event.target.closest('[data-jump-month]');
+    if (!card) {
+      return;
+    }
+    state.month = card.getAttribute('data-jump-month') || state.month;
+    monthSelect.value = state.month;
+    state.period = 'month';
+    syncFilterVisibility();
+    fetchLogs(false);
+  });
+
+  toggleLiveBtn.addEventListener('click', () => {
+    state.paused = !state.paused;
+    syncLiveBadge();
+    if (!state.paused) {
+      fetchLogs(true);
+    }
+  });
+
+  refreshBtn.addEventListener('click', () => {
+    fetchLogs(false);
+  });
+
+  syncFilterVisibility();
+  syncLiveBadge();
+
+  setInterval(() => {
+    if (!state.paused && document.visibilityState === 'visible') {
+      fetchLogs(true);
+    }
+  }, 8000);
+})();
+</script>
+@endpush
 @endsection

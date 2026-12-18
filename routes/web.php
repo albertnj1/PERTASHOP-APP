@@ -180,6 +180,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
         // Pusat Tindakan (Action Center)
         Route::get('action-center', [\App\Http\Controllers\ActionCenterController::class, 'index'])->name('action-center.index');
+        Route::get('action-center/activity-logs', [\App\Http\Controllers\ActionCenterController::class, 'activityLogs'])->name('action-center.activity-logs');
 
         // ─── Penggajian Operator ────────────────────────────────────────────
         // Data Master: Sistem Penggajian (CUD — read sudah di group investor di atas)
