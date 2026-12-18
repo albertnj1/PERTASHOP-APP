@@ -19,6 +19,7 @@ class PayrollController extends Controller
      */
     public function index(Request $request)
     {
+        PayrollSystemController::ensurePayrollSchema();
         $shops = $this->getAccessibleShops();
 
         $selectedShopId = $request->input('shop_id', $shops->first()?->id);
@@ -46,6 +47,7 @@ class PayrollController extends Controller
      */
     public function generate(Request $request)
     {
+        PayrollSystemController::ensurePayrollSchema();
         $validated = $request->validate([
             'shop_id' => 'required|exists:shops,id',
             'bulan'   => 'required|integer|between:1,12',
@@ -97,6 +99,7 @@ class PayrollController extends Controller
      */
     public function bulkGenerate(Request $request)
     {
+        PayrollSystemController::ensurePayrollSchema();
         $validated = $request->validate([
             'bulan' => 'required|integer|between:1,12',
             'tahun' => 'required|integer|min:2020|max:2099',
@@ -149,6 +152,7 @@ class PayrollController extends Controller
      */
     public function show(PayrollPeriod $payroll)
     {
+        PayrollSystemController::ensurePayrollSchema();
         $payroll->load([
             'shop',
             'payrollSystem',

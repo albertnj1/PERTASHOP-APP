@@ -560,7 +560,7 @@
       <!-- Angka Persentase / Status di Atas Roda -->
       <div class="operator-wheel-badge">
         <span style="font-size: 11px; font-weight: 700; color: #065f46; text-transform: uppercase;">Personil Aktif:</span>
-        <span id="operator-wheel-label" style="font-size: 13.5px; font-weight: 900; color: #059669;">Dendi Supriyatno</span>
+        <span id="operator-wheel-label" style="font-size: 13.5px; font-weight: 900; color: #059669;">{{ $operators->first()?->user?->name ?? $operators->first()?->nama ?? '-' }}</span>
       </div>
     </div>
 

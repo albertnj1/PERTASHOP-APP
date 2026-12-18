@@ -23,22 +23,28 @@ class OperatorController extends Controller
      */
     public function index(Request $request)
     {
-        if ($request->ajax()) {
-            if (Auth::user()->role == 'admin') {
-                $shop_id = Auth::user()->admin->shop_id;
-                $operators = Operator::with(['user', 'shop'])->where('shop_id', $shop_id)->latest()->get();
-            } elseif (Auth::user()->role == 'investor') {
-                $investor_shops = Auth::user()->investor->shops->pluck('id');
-                $operators = Operator::with(['user', 'shop'])->whereIn('shop_id', $investor_shops)->latest()->get();
-            } else {
-                $shop_id = $request->input('shop_id');
-                if ($shop_id) {
-                    $operators = Operator::with(['user', 'shop'])->where('shop_id', $shop_id)->latest()->get();
-                } else {
-                    $operators = Operator::with(['user', 'shop'])->latest()->get();
-                }
-            }
+        $user  = Auth::user();
+        $shops = $this->getRoleScopedShops();
 
+        if ($user->role === 'admin') {
+            $shopId    = $user->admin?->shop_id;
+            $operators = $shopId
+                ? Operator::with(['user', 'shop'])->where('shop_id', $shopId)->latest()->get()
+                : collect();
+        } elseif ($user->role === 'investor') {
+            $investorShopIds = $shops->pluck('id');
+            $operators       = $investorShopIds->isNotEmpty()
+                ? Operator::with(['user', 'shop'])->whereIn('shop_id', $investorShopIds)->latest()->get()
+                : collect();
+        } else {
+            $operatorsQuery = Operator::with(['user', 'shop'])->latest();
+            if ($request->ajax() && $request->filled('shop_id')) {
+                $operatorsQuery->where('shop_id', $request->input('shop_id'));
+            }
+            $operators = $operatorsQuery->get();
+        }
+
+        if ($request->ajax()) {
             return DataTables::of($operators)
                 ->addIndexColumn()
                 ->addColumn('status', function ($row) {
@@ -48,11 +54,11 @@ class OperatorController extends Controller
                         return '<span class="badge badge-secondary px-2 py-1" style="border-radius: 6px;"><i class="fas fa-lock mr-1"></i> NON-AKTIF</span>';
                     }
                 })
-                ->addColumn('action', function ($row) {
+                ->addColumn('action', function ($row) use ($user) {
                     $button = '<div class="btn-group" role="group">';
                     $button .= '<a href="' . route('operators.show', $row->id) . '" class="btn btn-sm btn-outline-info" title="Preview Profile"><i class="fas fa-eye"></i></a>';
 
-                    if (Auth::user()->role == 'investor') {
+                    if ($user->role === 'investor') {
                         $button .= '</div>';
                         return $button;
                     }
@@ -76,11 +82,9 @@ class OperatorController extends Controller
                 ->make(true);
         }
 
-        $shops = Shop::all();
-        $operators = Operator::with(['user', 'shop'])->get();
-        $totalOperatorsCount = $operators->count();
+        $totalOperatorsCount  = $operators->count();
         $activeOperatorsCount = $operators->filter(fn($o) => $o->user?->is_active ?? true)->count();
-        $shopsCoveredCount = $operators->pluck('shop_id')->unique()->filter()->count();
+        $shopsCoveredCount    = $operators->pluck('shop_id')->unique()->filter()->count();
 
         return view('operator.index', compact('operators', 'shops', 'totalOperatorsCount', 'activeOperatorsCount', 'shopsCoveredCount'));
     }
@@ -90,7 +94,8 @@ class OperatorController extends Controller
      */
     public function create()
     {
-        $shops = Shop::all();
+        $this->abortIfInvestor('Investor hanya memiliki akses baca pada data operator.');
+        $shops = $this->getRoleScopedShops();
 
         return view('operator.create', compact('shops'));
     }
@@ -100,6 +105,7 @@ class OperatorController extends Controller
      */
     public function store(Request $request)
     {
+        $this->abortIfInvestor('Investor hanya memiliki akses baca pada data operator.');
         $rules = [
             'shop_id' => 'required',
             'name' => 'required',
@@ -172,6 +178,11 @@ class OperatorController extends Controller
      */
     public function show(Operator $operator)
     {
+        $this->ensureInvestorOwnsShop((int) $operator->shop_id, 'Anda tidak memiliki hak akses untuk melihat operator cabang ini.');
+        if (Auth::user()->role === 'admin' && $operator->shop_id != Auth::user()->admin?->shop_id) {
+            abort(403, 'Anda tidak memiliki hak akses untuk melihat operator cabang ini.');
+        }
+
         return view('operator.show', compact('operator'));
     }
 
@@ -180,6 +191,8 @@ class OperatorController extends Controller
      */
     public function edit(Operator $operator)
     {
+        $this->abortIfInvestor('Investor hanya memiliki akses baca pada data operator.');
+
         $shops = Shop::all();
 
         return view('operator.edit', compact('operator', 'shops'));
@@ -190,6 +203,8 @@ class OperatorController extends Controller
      */
     public function update(Request $request, Operator $operator)
     {
+        $this->abortIfInvestor('Investor hanya memiliki akses baca pada data operator.');
+
         $isSuperAdmin = Auth::user()->role === 'super-admin';
 
         $rules = [
@@ -280,6 +295,8 @@ class OperatorController extends Controller
      */
     public function destroy(Operator $operator)
     {
+        $this->abortIfInvestor('Investor hanya memiliki akses baca pada data operator.');
+
         $operator->delete();
         $operator->user->delete();
         return response()->json([
@@ -342,6 +359,8 @@ class OperatorController extends Controller
 
     public function toggleStatus(Operator $operator)
     {
+        $this->abortIfInvestor('Investor hanya memiliki akses baca pada data operator.');
+
         $user = $operator->user;
         $user->is_active = !$user->is_active;
         $user->save();

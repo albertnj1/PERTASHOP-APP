@@ -63,6 +63,7 @@ class ShopController extends Controller
      */
     public function create()
     {
+        $this->abortIfInvestor();
         $corporations = Corporation::all();
         return view('shop.create', compact('corporations'));
     }
@@ -72,6 +73,7 @@ class ShopController extends Controller
      */
     public function store(Request $request)
     {
+        $this->abortIfInvestor();
         $validated = $request->validate([
             'nama' => 'required',
             'kode' => 'required',
@@ -105,6 +107,7 @@ class ShopController extends Controller
      */
     public function edit(Shop $shop)
     {
+        $this->abortIfInvestor();
         $corporations = Corporation::all();
         return view('shop.edit', compact('shop', 'corporations'));
     }
@@ -114,6 +117,7 @@ class ShopController extends Controller
      */
     public function update(Request $request, Shop $shop)
     {
+        $this->abortIfInvestor();
         $validated = $request->validate([
             'nama' => 'required',
             'kode' => 'required',
@@ -165,12 +169,14 @@ class ShopController extends Controller
      */
     public function destroy(Shop $shop)
     {
+        $this->abortIfInvestor();
         $shop->delete();
         return response()->json(['message' => 'Data berhasil dihapus.']);
     }
 
     public function investor(Request $request, Shop $shop)
     {
+        $this->abortIfInvestor();
         if ($request->ajax()) {
 
             $data = $shop->investors->load('user');
@@ -194,6 +200,7 @@ class ShopController extends Controller
 
     public function investorStore(Request $request, Shop $shop)
     {
+        $this->abortIfInvestor();
         $request->validate([
             'investor_id' => 'required',
             'persentase'  => 'required|numeric|min:0',
@@ -217,6 +224,7 @@ class ShopController extends Controller
 
     public function investorUpdate(Request $request, Shop $shop)
     {
+        $this->abortIfInvestor();
         $request->validate([
             'id'         => 'required',
             'persentase' => 'required|numeric|min:0',
@@ -238,6 +246,7 @@ class ShopController extends Controller
 
     public function investorDestroy(Request $request, Shop $shop)
     {
+        $this->abortIfInvestor();
         $shop->investors()->detach($request->id);
         $shop->syncTotalInvestasiFromInvestors();
 
@@ -246,6 +255,7 @@ class ShopController extends Controller
 
     public function toggleStatus(Request $request, Shop $shop)
     {
+        $this->abortIfInvestor();
         $isActive = $request->input('is_active');
         $shop->is_active = $isActive !== null ? (bool)$isActive : !$shop->is_active;
         $shop->save();

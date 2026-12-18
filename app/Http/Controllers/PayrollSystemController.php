@@ -10,6 +10,9 @@ use App\Models\Shop;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class PayrollSystemController extends Controller
 {
@@ -22,8 +25,9 @@ class PayrollSystemController extends Controller
      */
     public function index(Request $request)
     {
+        self::ensurePayrollSchema();
         $user  = Auth::user();
-        $shops = $this->getAccessibleShops();
+        $shops = $this->getRoleScopedShops();
 
         // Mode khusus Investor: Tampilan Read-Only Beban Penggajian & Terbatas ke Outlet Milik Sendiri
         if ($user->role === 'investor') {
@@ -101,30 +105,7 @@ class PayrollSystemController extends Controller
 
         if ($canViewBenchmark) {
             [$bYear, $bMonth] = array_map('intval', explode('-', $benchmarkMonth));
-            $allShops = Shop::all();
-
-            $benchmarks = $allShops->map(function ($shop) use ($bYear, $bMonth) {
-                $reports = DailyReport::where('shop_id', $shop->id)
-                    ->whereYear('created_at', $bYear)
-                    ->whereMonth('created_at', $bMonth)
-                    ->get();
-
-                $totalVol    = $reports->sum('volume_penjualan_teoritis');
-                $totalRupiah = $reports->sum('rupiah_penjualan');
-                $totalCost   = $reports->sum('total_spendings');
-                $totalProfit = $reports->sum('pendapatan');
-                $totalLosses = $reports->sum('losses_gain');
-
-                return [
-                    'shop_id'      => $shop->id,
-                    'nama'         => $shop->nama,
-                    'total_volume' => $totalVol,
-                    'total_rupiah' => $totalRupiah,
-                    'total_cost'   => $totalCost,
-                    'total_profit' => $totalProfit,
-                    'total_losses' => $totalLosses,
-                ];
-            })->sortByDesc('total_volume')->values();
+            $benchmarks = $this->buildShopBenchmarks(Shop::all(), $bYear, $bMonth);
         }
 
         return view('payroll_systems.index', compact(
@@ -215,44 +196,11 @@ class PayrollSystemController extends Controller
         $benchmarkMonth = $request->input('benchmark_month', now()->format('Y-m'));
         [$bYear, $bMonth] = array_map('intval', explode('-', $benchmarkMonth));
 
-        $benchmarks = $shops->map(function ($shop) use ($bYear, $bMonth) {
-            $reports = DailyReport::where('shop_id', $shop->id)
-                ->whereYear('created_at', $bYear)
-                ->whereMonth('created_at', $bMonth)
-                ->get();
-
-            $totalVol    = $reports->sum('volume_penjualan_teoritis');
-            $totalRupiah = $reports->sum('rupiah_penjualan');
-            $totalCost   = $reports->sum('total_spendings');
-            $totalProfit = $reports->sum('pendapatan');
-            $totalLosses = $reports->sum('losses_gain');
-
-            $payrollFinal = PayrollPeriod::where('shop_id', $shop->id)
-                ->where('tahun', $bYear)
-                ->where('bulan', $bMonth)
-                ->where('status', 'final')
-                ->with('details')
-                ->first();
-
-            $totalGaji = $payrollFinal ? $payrollFinal->details->sum(fn($d) => $d->hitungTHP()) : 0;
-
-            return [
-                'shop_id'      => $shop->id,
-                'nama'         => $shop->nama,
-                'total_volume' => $totalVol,
-                'total_rupiah' => $totalRupiah,
-                'total_cost'   => $totalCost,
-                'total_profit' => $totalProfit,
-                'total_losses' => $totalLosses,
-                'total_gaji'   => $totalGaji,
-            ];
-        })->sortByDesc('total_volume')->values();
+        $benchmarks = $this->buildShopBenchmarks($shops, $bYear, $bMonth, true);
 
         $selectedShop = $shops->firstWhere('id', $selectedShopId);
 
-        $viewName = view()->exists('payroll_systems.investor_index')
-            ? 'payroll_systems.investor_index'
-            : (view()->exists('payroll_systems. investor_index') ? 'payroll_systems. investor_index' : 'payroll_systems.investor_index');
+        $viewName = 'payroll_systems.investor_index';
 
         return view($viewName, compact(
             'shops',
@@ -273,51 +221,15 @@ class PayrollSystemController extends Controller
 
     public function create()
     {
-        $shops = $this->getAccessibleShops();
+        self::ensurePayrollSchema();
+        $shops = $this->getRoleScopedShops();
         return view('payroll_systems.create', compact('shops'));
     }
 
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'shop_id'                  => 'required|exists:shops,id',
-            'nama_sistem'              => 'required|string|max:255',
-            'tipe_skema'               => 'required|in:komisi_murni,gaji_pokok_murni,hibrid',
-            'rate_per_liter'           => 'nullable|numeric|min:0',
-            'nominal_gaji_pokok'       => 'nullable|numeric|min:0',
-            'rate_transport_per_hari'  => 'nullable|numeric|min:0',
-            'potongan_per_hari_alpha'  => 'nullable|numeric|min:0',
-            'metode_potongan_alpha'    => 'required|in:nominal_tetap,prorata_gaji_pokok',
-            'perlakuan_losses_gain'    => 'required|in:losses_only,losses_dan_gain,abaikan_losses_gain',
-            'metode_split'             => 'required|in:per_hari_penuh,proporsional_jam_kerja,flat_bulanan_prorata_hari',
-            'standar_hari_kerja'       => 'nullable|integer|min:1|max:31',
-            'aktif'                    => 'boolean',
-        ]);
-
-        $tipe = $validated['tipe_skema'];
-        $validated['aktif']                   = $request->boolean('aktif', true);
-        $validated['potongan_per_hari_alpha'] = $validated['potongan_per_hari_alpha'] ?? 0;
-        $validated['rate_transport_per_hari'] = $validated['rate_transport_per_hari'] ?? 0;
-        $validated['standar_hari_kerja']      = $validated['standar_hari_kerja'] ?? 26;
-
-        if ($tipe === 'komisi_murni') {
-            $validated['ada_rate_per_liter'] = true;
-            $validated['rate_per_liter']     = $validated['rate_per_liter'] ?? 0;
-            $validated['ada_gaji_pokok']     = false;
-            $validated['nominal_gaji_pokok'] = null;
-        } elseif ($tipe === 'gaji_pokok_murni') {
-            $validated['ada_rate_per_liter'] = false;
-            $validated['rate_per_liter']     = 0;
-            $validated['ada_gaji_pokok']     = true;
-            $validated['nominal_gaji_pokok'] = $validated['nominal_gaji_pokok'] ?? 0;
-        } else { // hibrid
-            $validated['ada_rate_per_liter'] = true;
-            $validated['rate_per_liter']     = $validated['rate_per_liter'] ?? 0;
-            $validated['ada_gaji_pokok']     = true;
-            $validated['nominal_gaji_pokok'] = $validated['nominal_gaji_pokok'] ?? 0;
-        }
-
-        PayrollSystem::create($validated);
+        self::ensurePayrollSchema();
+        PayrollSystem::create($this->validateAndNormalizePayrollInput($request));
 
         return redirect()->route('payroll-systems.index')
             ->with('success', 'Pengaturan gaji berhasil ditambahkan.');
@@ -330,51 +242,15 @@ class PayrollSystemController extends Controller
 
     public function edit(PayrollSystem $payrollSystem)
     {
-        $shops = $this->getAccessibleShops();
+        self::ensurePayrollSchema();
+        $shops = $this->getRoleScopedShops();
         return view('payroll_systems.edit', compact('payrollSystem', 'shops'));
     }
 
     public function update(Request $request, PayrollSystem $payrollSystem)
     {
-        $validated = $request->validate([
-            'shop_id'                  => 'required|exists:shops,id',
-            'nama_sistem'              => 'required|string|max:255',
-            'tipe_skema'               => 'required|in:komisi_murni,gaji_pokok_murni,hibrid',
-            'rate_per_liter'           => 'nullable|numeric|min:0',
-            'nominal_gaji_pokok'       => 'nullable|numeric|min:0',
-            'rate_transport_per_hari'  => 'nullable|numeric|min:0',
-            'potongan_per_hari_alpha'  => 'nullable|numeric|min:0',
-            'metode_potongan_alpha'    => 'required|in:nominal_tetap,prorata_gaji_pokok',
-            'perlakuan_losses_gain'    => 'required|in:losses_only,losses_dan_gain,abaikan_losses_gain',
-            'metode_split'             => 'required|in:per_hari_penuh,proporsional_jam_kerja,flat_bulanan_prorata_hari',
-            'standar_hari_kerja'       => 'nullable|integer|min:1|max:31',
-            'aktif'                    => 'boolean',
-        ]);
-
-        $tipe = $validated['tipe_skema'];
-        $validated['aktif']                   = $request->boolean('aktif', true);
-        $validated['potongan_per_hari_alpha'] = $validated['potongan_per_hari_alpha'] ?? 0;
-        $validated['rate_transport_per_hari'] = $validated['rate_transport_per_hari'] ?? 0;
-        $validated['standar_hari_kerja']      = $validated['standar_hari_kerja'] ?? 26;
-
-        if ($tipe === 'komisi_murni') {
-            $validated['ada_rate_per_liter'] = true;
-            $validated['rate_per_liter']     = $validated['rate_per_liter'] ?? 0;
-            $validated['ada_gaji_pokok']     = false;
-            $validated['nominal_gaji_pokok'] = null;
-        } elseif ($tipe === 'gaji_pokok_murni') {
-            $validated['ada_rate_per_liter'] = false;
-            $validated['rate_per_liter']     = 0;
-            $validated['ada_gaji_pokok']     = true;
-            $validated['nominal_gaji_pokok'] = $validated['nominal_gaji_pokok'] ?? 0;
-        } else { // hibrid
-            $validated['ada_rate_per_liter'] = true;
-            $validated['rate_per_liter']     = $validated['rate_per_liter'] ?? 0;
-            $validated['ada_gaji_pokok']     = true;
-            $validated['nominal_gaji_pokok'] = $validated['nominal_gaji_pokok'] ?? 0;
-        }
-
-        $payrollSystem->update($validated);
+        self::ensurePayrollSchema();
+        $payrollSystem->update($this->validateAndNormalizePayrollInput($request));
 
         return redirect()->route('payroll-systems.index')
             ->with('success', 'Pengaturan gaji berhasil diperbarui.');
@@ -393,6 +269,7 @@ class PayrollSystemController extends Controller
      */
     public function byShop(Shop $shop)
     {
+        self::ensurePayrollSchema();
         $systems = PayrollSystem::where('shop_id', $shop->id)
             ->where('aktif', true)
             ->get(['id', 'nama_sistem', 'tipe_skema']);
@@ -409,15 +286,219 @@ class PayrollSystemController extends Controller
     }
 
 
-    private function getAccessibleShops()
+    /**
+     * Validasi dan normalisasi input pengaturan sistem penggajian untuk store & update.
+     */
+    private function validateAndNormalizePayrollInput(Request $request): array
     {
-        $user = Auth::user();
-        if ($user->role === 'admin') {
-            return Shop::where('id', $user->admin?->shop_id)->get();
+        $validated = $request->validate([
+            'shop_id'                 => 'required|exists:shops,id',
+            'nama_sistem'             => 'required|string|max:255',
+            'tipe_skema'              => 'required|in:komisi_murni,gaji_pokok_murni,hibrid',
+            'rate_per_liter'          => 'nullable|numeric|min:0',
+            'nominal_gaji_pokok'      => 'nullable|numeric|min:0',
+            'rate_transport_per_hari' => 'nullable|numeric|min:0',
+            'potongan_per_hari_alpha' => 'nullable|numeric|min:0',
+            'metode_potongan_alpha'   => 'required|in:nominal_tetap,prorata_gaji_pokok',
+            'perlakuan_losses_gain'   => 'required|in:losses_only,losses_dan_gain,abaikan_losses_gain',
+            'metode_split'            => 'required|in:per_hari_penuh,proporsional_jam_kerja,flat_bulanan_prorata_hari',
+            'standar_hari_kerja'      => 'nullable|integer|min:1|max:31',
+            'aktif'                   => 'boolean',
+        ]);
+
+        $schemeFlags = [
+            'komisi_murni'     => ['ada_rate_per_liter' => true,  'ada_gaji_pokok' => false],
+            'gaji_pokok_murni' => ['ada_rate_per_liter' => false, 'ada_gaji_pokok' => true],
+            'hibrid'           => ['ada_rate_per_liter' => true,  'ada_gaji_pokok' => true],
+        ];
+        $flags = $schemeFlags[$validated['tipe_skema']];
+
+        $validated['aktif']                   = $request->boolean('aktif', true);
+        $validated['potongan_per_hari_alpha'] = $validated['potongan_per_hari_alpha'] ?? 0;
+        $validated['rate_transport_per_hari'] = $validated['rate_transport_per_hari'] ?? 0;
+        $validated['standar_hari_kerja']      = $validated['standar_hari_kerja'] ?? 26;
+        $validated['ada_rate_per_liter']      = $flags['ada_rate_per_liter'];
+        $validated['rate_per_liter']          = $flags['ada_rate_per_liter'] ? ($validated['rate_per_liter'] ?? 0) : 0;
+        $validated['ada_gaji_pokok']          = $flags['ada_gaji_pokok'];
+        $validated['nominal_gaji_pokok']      = $flags['ada_gaji_pokok'] ? ($validated['nominal_gaji_pokok'] ?? 0) : null;
+
+        return $validated;
+    }
+
+    /**
+     * Hitung benchmark performa antar outlet dalam satu batch query (tanpa N+1).
+     */
+    private function buildShopBenchmarks($shops, int $year, int $month, bool $includePayroll = false)
+    {
+        $shopIds = $shops->pluck('id')->all();
+        if (empty($shopIds)) {
+            return collect();
         }
-        if ($user->role === 'investor') {
-            return $user->investor?->shops ?? collect();
+
+        $reportsByShop = DailyReport::whereIn('shop_id', $shopIds)
+            ->whereYear('created_at', $year)
+            ->whereMonth('created_at', $month)
+            ->get()
+            ->groupBy('shop_id');
+
+        $payrollByShop = $includePayroll
+            ? PayrollPeriod::whereIn('shop_id', $shopIds)
+                ->where('tahun', $year)
+                ->where('bulan', $month)
+                ->where('status', 'final')
+                ->with('details')
+                ->get()
+                ->keyBy('shop_id')
+            : collect();
+
+        return $shops->map(function ($shop) use ($reportsByShop, $payrollByShop, $includePayroll) {
+            $reports = $reportsByShop->get($shop->id, collect());
+
+            $row = [
+                'shop_id'      => $shop->id,
+                'nama'         => $shop->nama,
+                'total_volume' => $reports->sum('volume_penjualan_teoritis'),
+                'total_rupiah' => $reports->sum('rupiah_penjualan'),
+                'total_cost'   => $reports->sum('total_spendings'),
+                'total_profit' => $reports->sum('pendapatan'),
+                'total_losses' => $reports->sum('losses_gain'),
+            ];
+
+            if ($includePayroll) {
+                $payrollFinal      = $payrollByShop->get($shop->id);
+                $row['total_gaji'] = $payrollFinal ? $payrollFinal->details->sum(fn($d) => $d->hitungTHP()) : 0;
+            }
+
+            return $row;
+        })->sortByDesc('total_volume')->values();
+    }
+
+    /**
+     * Self-healing schema untuk tabel payroll_systems, payroll_details, dan payroll_periods
+     * agar kompatibel di hosting cPanel tanpa akses SSH saat migrasi tertinggal.
+     */
+    public static function ensurePayrollSchema(): void
+    {
+        static $checked = false;
+        if ($checked) {
+            return;
         }
-        return Shop::all();
+        $checked = true;
+
+        try {
+            $driver = DB::getDriverName();
+
+            if (Schema::hasTable('payroll_systems')) {
+                $existingCols   = array_flip(Schema::getColumnListing('payroll_systems'));
+                $neededCols     = ['ada_rate_per_liter', 'tipe_skema', 'standar_hari_kerja', 'rate_transport_per_hari', 'metode_potongan_alpha'];
+                $addedTipeSkema = !isset($existingCols['tipe_skema']);
+
+                if (count(array_diff($neededCols, array_keys($existingCols))) > 0) {
+                    Schema::table('payroll_systems', function ($table) use ($existingCols) {
+                        if (!isset($existingCols['ada_rate_per_liter'])) {
+                            $table->boolean('ada_rate_per_liter')->default(true)->after('nama_sistem');
+                        }
+                        if (!isset($existingCols['tipe_skema'])) {
+                            $table->string('tipe_skema', 30)->default('komisi_murni')->after('nama_sistem');
+                        }
+                        if (!isset($existingCols['standar_hari_kerja'])) {
+                            $table->unsignedInteger('standar_hari_kerja')->default(26)->after('metode_split');
+                        }
+                        if (!isset($existingCols['rate_transport_per_hari'])) {
+                            $table->decimal('rate_transport_per_hari', 10, 2)->default(0)->after('standar_hari_kerja');
+                        }
+                        if (!isset($existingCols['metode_potongan_alpha'])) {
+                            $table->string('metode_potongan_alpha', 30)->default('nominal_tetap')->after('rate_transport_per_hari');
+                        }
+                    });
+                }
+
+                // Pastikan metode_split menerima nilai 'flat_bulanan_prorata_hari' (sebelumnya ENUM)
+                if ($driver === 'mysql') {
+                    try {
+                        $dbName = DB::connection()->getDatabaseName();
+                        $col = DB::selectOne(
+                            "SELECT DATA_TYPE, CHARACTER_MAXIMUM_LENGTH FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'payroll_systems' AND COLUMN_NAME = 'metode_split'",
+                            [$dbName]
+                        );
+                        $dataType = strtolower((string) ($col->DATA_TYPE ?? $col->data_type ?? ''));
+                        $maxLen   = (int) ($col->CHARACTER_MAXIMUM_LENGTH ?? $col->character_maximum_length ?? 0);
+                        if ($col && ($dataType !== 'varchar' || $maxLen < 50)) {
+                            DB::statement("ALTER TABLE `payroll_systems` MODIFY `metode_split` VARCHAR(50) NOT NULL DEFAULT 'per_hari_penuh'");
+                        }
+                    } catch (\Throwable $e) {
+                        Log::warning('Gagal ubah tipe metode_split payroll_systems: ' . $e->getMessage());
+                    }
+                }
+
+                if ($addedTipeSkema) {
+                    try {
+                        DB::table('payroll_systems')->where('ada_gaji_pokok', true)->where('ada_rate_per_liter', true)->update(['tipe_skema' => 'hibrid']);
+                        DB::table('payroll_systems')->where('ada_gaji_pokok', true)->where('ada_rate_per_liter', false)->update(['tipe_skema' => 'gaji_pokok_murni']);
+                        DB::table('payroll_systems')->where('ada_gaji_pokok', false)->where('ada_rate_per_liter', true)->update(['tipe_skema' => 'komisi_murni']);
+                    } catch (\Throwable $e) {
+                        Log::warning('Gagal sinkronisasi tipe_skema: ' . $e->getMessage());
+                    }
+                }
+            }
+
+            if (Schema::hasTable('payroll_details')) {
+                $detailCols       = array_flip(Schema::getColumnListing('payroll_details'));
+                $neededDetailCols = ['thr', 'uang_transport', 'kurang_setoran', 'sisa_kurang_bayar'];
+
+                if (count(array_diff($neededDetailCols, array_keys($detailCols))) > 0) {
+                    Schema::table('payroll_details', function ($table) use ($detailCols) {
+                        if (!isset($detailCols['thr'])) {
+                            $table->decimal('thr', 12, 2)->default(0)->after('bonus');
+                        }
+                        if (!isset($detailCols['uang_transport'])) {
+                            $table->decimal('uang_transport', 12, 2)->default(0)->after('thr');
+                        }
+                        if (!isset($detailCols['kurang_setoran'])) {
+                            $table->decimal('kurang_setoran', 12, 2)->default(0)->after('potongan_tidak_masuk');
+                        }
+                        if (!isset($detailCols['sisa_kurang_bayar'])) {
+                            $table->decimal('sisa_kurang_bayar', 12, 2)->default(0)->after('take_home_pay');
+                        }
+                    });
+                }
+            }
+
+            if (!Schema::hasTable('payroll_detail_items')) {
+                Schema::create('payroll_detail_items', function ($table) {
+                    $table->id();
+                    $table->foreignId('payroll_detail_id')->constrained('payroll_details')->onDelete('cascade');
+                    $table->enum('tipe', ['tambahan', 'potongan']);
+                    $table->string('nama_item');
+                    $table->decimal('jumlah', 12, 2)->default(0);
+                    $table->text('keterangan')->nullable();
+                    $table->timestamps();
+                });
+            }
+
+            if (Schema::hasTable('payroll_periods')) {
+                $periodCols       = array_flip(Schema::getColumnListing('payroll_periods'));
+                $neededPeriodCols = ['approval_status', 'rule_version_snapshot', 'approved_by', 'approved_at'];
+
+                if (count(array_diff($neededPeriodCols, array_keys($periodCols))) > 0) {
+                    Schema::table('payroll_periods', function ($table) use ($periodCols) {
+                        if (!isset($periodCols['approval_status'])) {
+                            $table->string('approval_status', 30)->default('draft')->after('status');
+                        }
+                        if (!isset($periodCols['rule_version_snapshot'])) {
+                            $table->json('rule_version_snapshot')->nullable()->after('approval_status');
+                        }
+                        if (!isset($periodCols['approved_by'])) {
+                            $table->unsignedBigInteger('approved_by')->nullable()->after('rule_version_snapshot');
+                        }
+                        if (!isset($periodCols['approved_at'])) {
+                            $table->timestamp('approved_at')->nullable()->after('approved_by');
+                        }
+                    });
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::error('Gagal ensurePayrollSchema: ' . $e->getMessage());
+        }
     }
 }

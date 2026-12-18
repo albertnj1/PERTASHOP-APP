@@ -143,6 +143,8 @@ class LabaBersihController extends Controller
 
     public function alokasi_modal(Request $request, string $shop_id, string $year_month)
     {
+        $this->abortIfInvestor('Investor hanya memiliki akses lihat (read-only) pada laporan laba bersih.');
+
         list($year, $month) = explode("-", $year_month);
 
         $laba_bersih = LabaBersih::where('shop_id', $shop_id)->whereYear('created_at', $year)->whereMonth('created_at', $month)->first();

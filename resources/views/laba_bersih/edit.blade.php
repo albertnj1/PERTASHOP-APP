@@ -157,8 +157,8 @@
                                     <td width="20"></td>
                                 </tr>
                                 <tr class="font-weight-bold">
-                                    <td class="text-right"><button class="btn btn-sm btn-link btn-alokasi"><i
-                                                class="fas fa-edit"></i></button>Alokasi Modal Dasar dari
+                                    <td class="text-right">@if(Auth::user()->role !== 'investor')<button class="btn btn-sm btn-link btn-alokasi"><i
+                                                class="fas fa-edit"></i></button>@endif Alokasi Modal Dasar dari
                                         {{ $report['persentase_alokasi_modal'] }}% Profit</td>
                                     <td width="20" class="px-2">=</td>
                                     <td width="150">
@@ -308,6 +308,7 @@
 
 
     </section>
+    @if(Auth::user()->role !== 'investor')
     <div class="modal fade" id="modal_laba_kotor">
         <div class="modal-dialog modal-sm">
             <div class="modal-content">
@@ -346,6 +347,7 @@
         </div>
 
     </div>
+    @endif
 @endsection
 
 

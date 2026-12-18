@@ -222,6 +222,10 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
     // Generic API Status Toggle
     Route::match(['post', 'patch'], '/api/toggle-status/{type}/{id}', function (Request $request, $type, $id) {
+        if (\Illuminate\Support\Facades\Auth::user()?->role === 'investor') {
+            abort(403, 'Investor hanya memiliki akses lihat (read-only).');
+        }
+
         $isActive = $request->input('is_active');
         $model = null;
 
@@ -499,6 +503,14 @@ Route::get('/migrasi-server', function () {
         $log[] = "Catatan price_confirmations: " . $e->getMessage();
     }
 
+    // 5d. Pastikan skema tabel penggajian (payroll_systems, payroll_details, payroll_periods, payroll_payments) lengkap
+    try {
+        \App\Http\Controllers\PayrollSystemController::ensurePayrollSchema();
+        $log[] = "Skema tabel penggajian (tipe_skema, uang_transport, metode_potongan_alpha, dll.) berhasil dipastikan.";
+    } catch (\Throwable $e) {
+        $log[] = "Catatan skema penggajian: " . $e->getMessage();
+    }
+
     // 6. Jalankan migrasi umum
     try {
         \Illuminate\Support\Facades\Artisan::call('migrate', ['--force' => true]);
@@ -550,9 +562,123 @@ Route::get('/migrasi-server', function () {
                 <div style='background: #0f172a; color: #38bdf8; padding: 20px; border-radius: 12px; font-family: monospace; font-size: 12px; line-height: 1.6; max-height: 350px; overflow-y: auto;'>
                     <pre style='margin:0; white-space: pre-wrap;'>" . htmlspecialchars(implode("\n", $log)) . "</pre>
                 </div>
-                <div style='margin-top: 24px; display:flex; gap: 12px;'>
+                <div style='margin-top: 24px; display:flex; gap: 12px; flex-wrap: wrap;'>
+                    <a href='/payroll-systems' style='display:inline-block; padding: 12px 24px; background: #059669; color: #fff; text-decoration: none; border-radius: 10px; font-weight: bold; font-size: 13px;'>Buka Sistem Penggajian</a>
                     <a href='/employee-loans' style='display:inline-block; padding: 12px 24px; background: #0284c7; color: #fff; text-decoration: none; border-radius: 10px; font-weight: bold; font-size: 13px;'>Buka Kasbon Karyawan</a>
                     <a href='/dashboard' style='display:inline-block; padding: 12px 24px; background: #f1f5f9; color: #334155; text-decoration: none; border-radius: 10px; font-weight: bold; font-size: 13px;'>Buka Dashboard</a>
+                </div>
+            </div>
+        </div>
+    ");
+});
+
+// Helper URL satu kali klik untuk membersihkan SELURUH data transaksi/operasional di hosting
+// Data Master (Users/Akun, Pertashop, Operator, Investor, Harga BBM, Skema Gaji) TETAP AMAN!
+Route::get('/bersihkan-data-operasional', function () {
+    $cleared = [];
+    $errors = [];
+
+    // Matikan Foreign Key Checks agar TRUNCATE tidak terhalang relasi
+    \Illuminate\Support\Facades\Schema::disableForeignKeyConstraints();
+
+    $tablesToTruncate = [
+        'daily_report_deposits',
+        'spendings',
+        'incomings',
+        'test_pumps',
+        'report_approval_histories',
+        'daily_reports',
+        'daily_report_uploads',
+        'excel_change_logs',
+        'excel_rekaps',
+        'excel_setorans',
+        'excel_operasionals',
+        'excel_uploads',
+        'backdate_excel_files',
+        'import_audit_logs',
+        'period_locks',
+        'capital_recaps',
+        'modals',
+        'monthly_reports',
+        'purchases',
+        'sales',
+        'payroll_loan_deductions',
+        'payroll_daily_splits',
+        'payroll_details',
+        'payroll_periods',
+        'payroll_payments',
+        'employee_loans',
+        'shift_schedules',
+        'shop_starting_balances',
+        'laba_bersihs',
+        'price_audit_logs',
+        'price_confirmations',
+        'receivable_payments',
+        'so_order_trips',
+        'so_orders',
+    ];
+
+    foreach ($tablesToTruncate as $tbl) {
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable($tbl)) {
+                \Illuminate\Support\Facades\DB::table($tbl)->truncate();
+                $cleared[] = $tbl;
+            }
+        } catch (\Throwable $e) {
+            $errors[] = "Tabel $tbl: " . $e->getMessage();
+        }
+    }
+
+    // Hidupkan kembali Foreign Key Checks
+    \Illuminate\Support\Facades\Schema::enableForeignKeyConstraints();
+
+    // Bersihkan seluruh cache
+    try {
+        \Illuminate\Support\Facades\Artisan::call('optimize:clear');
+        \Illuminate\Support\Facades\Artisan::call('view:clear');
+        \Illuminate\Support\Facades\Artisan::call('cache:clear');
+        if (function_exists('opcache_reset')) {
+            @opcache_reset();
+        }
+    } catch (\Throwable $e) {
+        $errors[] = "Cache: " . $e->getMessage();
+    }
+
+    $clearedList = !empty($cleared) ? implode("\n", array_map(function($t) { return '✓ ' . $t; }, $cleared)) : 'Tidak ada tabel.';
+    $errorList = !empty($errors) ? implode("\n", $errors) : '';
+    $clearedCount = count($cleared);
+
+    return response("
+        <div style='font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif; padding: 40px; background: #0f172a; min-height: 100vh; color: #fff;'>
+            <div style='max-width: 700px; margin: 0 auto; background: #1e293b; border-radius: 16px; padding: 32px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); border: 1px solid #334155;'>
+                <div style='display:flex; align-items:center; gap:12px; margin-bottom: 20px;'>
+                    <div style='width: 48px; height: 48px; border-radius: 12px; background: #059669; display:flex; align-items:center; justify-content:center; font-size: 24px;'>
+                        🧹
+                    </div>
+                    <div>
+                        <h2 style='margin:0; color: #f8fafc; font-size: 20px;'>Data Operasional Berhasil Dikosongkan!</h2>
+                        <p style='margin:4px 0 0; color: #94a3b8; font-size: 13px;'>Seluruh laporan harian, stok, grafik, kasbon, dan pengeluaran dummy telah di-reset ke 0.</p>
+                    </div>
+                </div>
+
+                <div style='background: #10b98122; border: 1px solid #059669; padding: 12px 16px; border-radius: 8px; margin-bottom: 20px; font-size: 13px; color: #34d399;'>
+                    🛡️ <strong>Data Master Tetap Aman:</strong> Akun Login (Users), Data Pertashop, Operator, Investor, dan Harga BBM tidak dihapus sama sekali.
+                </div>
+
+                <h4 style='margin: 0 0 10px 0; color: #cbd5e1; font-size: 14px;'>Tabel Operasional yang berhasil dikosongkan ({$clearedCount}):</h4>
+                <div style='background: #0f172a; color: #38bdf8; padding: 15px; border-radius: 10px; font-family: monospace; font-size: 12px; line-height: 1.6; max-height: 250px; overflow-y: auto;'>
+                    <pre style='margin:0; white-space: pre-wrap;'>" . htmlspecialchars($clearedList) . "</pre>
+                </div>
+
+                " . (!empty($errorList) ? "
+                <h4 style='margin: 15px 0 10px 0; color: #f87171; font-size: 14px;'>Catatan/Error:</h4>
+                <div style='background: #450a0a; color: #fca5a5; padding: 10px; border-radius: 8px; font-family: monospace; font-size: 11px;'>
+                    <pre style='margin:0; white-space: pre-wrap;'>" . htmlspecialchars($errorList) . "</pre>
+                </div>
+                " : "") . "
+
+                <div style='margin-top: 24px;'>
+                    <a href='/dashboard' style='display:inline-block; padding: 12px 24px; background: #0284c7; color: #fff; text-decoration: none; border-radius: 10px; font-weight: bold; font-size: 13px;'>Buka Dashboard (Sudah Bersih)</a>
                 </div>
             </div>
         </div>

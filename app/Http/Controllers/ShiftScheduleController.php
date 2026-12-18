@@ -11,6 +11,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class ShiftScheduleController extends Controller
 {
@@ -24,18 +26,18 @@ class ShiftScheduleController extends Controller
 
     public function index(Request $request)
     {
-        $shops = Shop::all();
-
-        if (Auth::user()->role === 'admin') {
-            $shops = Shop::where('id', Auth::user()->admin->shop_id)->get();
-        } elseif (Auth::user()->role === 'investor') {
-            $shops = Auth::user()->investor?->shops ?? collect();
-        }
+        self::ensureShiftScheduleSchema();
+        $shops = $this->getRoleScopedShops();
 
         $selectedShopId = $request->input('shop_id', $shops->first()?->id);
+        if (in_array(Auth::user()->role, ['admin', 'investor']) && $shops->isNotEmpty() && !$shops->contains('id', $selectedShopId)) {
+            $selectedShopId = $shops->first()->id;
+        } elseif (Auth::user()->role === 'investor' && $shops->isEmpty()) {
+            $selectedShopId = null;
+        }
         $selectedMonth  = $request->input('bulan', Carbon::now()->format('Y-m'));
 
-        $selectedShop = Shop::find($selectedShopId) ?? $shops->first();
+        $selectedShop = $selectedShopId ? ($shops->firstWhere('id', $selectedShopId) ?? Shop::find($selectedShopId)) : null;
         $isShift      = $selectedShop?->isShiftBased() ?? false;
         $shiftConfig  = $selectedShop?->getShiftConfig() ?? [];
 
@@ -87,6 +89,8 @@ class ShiftScheduleController extends Controller
      */
     public function store(Request $request)
     {
+        $this->abortIfInvestor('Investor hanya memiliki akses lihat (read-only) pada jadwal shift.');
+        self::ensureShiftScheduleSchema();
         $shop = Shop::findOrFail($request->input('shop_id'));
         $isShift = $shop->isShiftBased();
         $shiftConfig = $shop->getShiftConfig();
@@ -189,6 +193,8 @@ class ShiftScheduleController extends Controller
      */
     public function bulkStore(Request $request)
     {
+        $this->abortIfInvestor('Investor hanya memiliki akses lihat (read-only) pada jadwal shift.');
+        self::ensureShiftScheduleSchema();
         $shop = Shop::findOrFail($request->input('shop_id'));
 
         if (!$shop->isShiftBased()) {
@@ -282,6 +288,8 @@ class ShiftScheduleController extends Controller
      */
     public function update(Request $request, ShiftSchedule $shiftSchedule)
     {
+        $this->abortIfInvestor('Investor hanya memiliki akses lihat (read-only) pada jadwal shift.');
+        self::ensureShiftScheduleSchema();
         $validated = $request->validate([
             'status'     => 'required|in:dijadwalkan,hadir,alpha,izin,sakit,libur',
             'keterangan' => 'nullable|string|max:255',
@@ -297,6 +305,7 @@ class ShiftScheduleController extends Controller
      */
     public function destroy(ShiftSchedule $shiftSchedule)
     {
+        $this->abortIfInvestor('Investor hanya memiliki akses lihat (read-only) pada jadwal shift.');
         $shiftSchedule->delete();
         if (request()->wantsJson() || request()->ajax()) {
             return response()->json(['message' => 'Jadwal shift dihapus.']);
@@ -310,6 +319,7 @@ class ShiftScheduleController extends Controller
      */
     public function swap(Request $request, ShiftSchedule $shiftSchedule)
     {
+        $this->abortIfInvestor('Investor hanya memiliki akses lihat (read-only) pada jadwal shift.');
         $validated = $request->validate([
             'operator_pengganti_id' => 'required|exists:operators,id',
             'alasan'                => 'required|in:izin,sakit,keperluan_pribadi,lainnya',
@@ -367,6 +377,7 @@ class ShiftScheduleController extends Controller
      */
     public function requestSwap(Request $request)
     {
+        $this->abortIfInvestor('Investor hanya memiliki akses lihat (read-only) pada jadwal shift.');
         $validated = $request->validate([
             'shift_schedule_id'     => 'required|exists:shift_schedules,id',
             'operator_pengganti_id' => 'required|exists:operators,id',
@@ -420,6 +431,7 @@ class ShiftScheduleController extends Controller
      */
     public function approveSwap(ShiftSwap $swap)
     {
+        $this->abortIfInvestor('Investor hanya memiliki akses lihat (read-only) pada jadwal shift.');
         if ($swap->status !== 'pending') {
             return back()->withErrors(['swap' => 'Pengajuan tukar shift ini sudah diproses sebelumnya.']);
         }
@@ -459,6 +471,7 @@ class ShiftScheduleController extends Controller
      */
     public function rejectSwap(ShiftSwap $swap)
     {
+        $this->abortIfInvestor('Investor hanya memiliki akses lihat (read-only) pada jadwal shift.');
         if ($swap->status !== 'pending') {
             return back()->withErrors(['swap' => 'Pengajuan tukar shift ini sudah diproses sebelumnya.']);
         }
@@ -470,5 +483,68 @@ class ShiftScheduleController extends Controller
         ]);
 
         return back()->with('success', 'Pengajuan tukar shift telah ditolak.');
+    }
+
+    /**
+     * Self-healing schema untuk tabel shift_schedules & shift_swaps
+     * agar mendukung status 'libur' (VARCHAR 30) dan kolom jam_mulai/jam_selesai di hosting cPanel.
+     */
+    public static function ensureShiftScheduleSchema(): void
+    {
+        static $checked = false;
+        if ($checked) {
+            return;
+        }
+        $checked = true;
+
+        try {
+            $driver = DB::getDriverName();
+
+            if (Schema::hasTable('shift_schedules')) {
+                $schedCols = array_flip(Schema::getColumnListing('shift_schedules'));
+                if (!isset($schedCols['jam_mulai']) || !isset($schedCols['jam_selesai'])) {
+                    Schema::table('shift_schedules', function ($table) use ($schedCols) {
+                        if (!isset($schedCols['jam_mulai'])) {
+                            $table->time('jam_mulai')->nullable()->after('shift_ke');
+                        }
+                        if (!isset($schedCols['jam_selesai'])) {
+                            $table->time('jam_selesai')->nullable()->after('jam_mulai');
+                        }
+                    });
+                }
+
+                if ($driver === 'mysql') {
+                    $dbName = DB::connection()->getDatabaseName();
+                    $col = DB::selectOne(
+                        "SELECT DATA_TYPE, CHARACTER_MAXIMUM_LENGTH FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'shift_schedules' AND COLUMN_NAME = 'status'",
+                        [$dbName]
+                    );
+                    $dataType = strtolower((string) ($col->DATA_TYPE ?? $col->data_type ?? ''));
+                    $maxLen = (int) ($col->CHARACTER_MAXIMUM_LENGTH ?? $col->character_maximum_length ?? 0);
+                    if ($col && ($dataType !== 'varchar' || $maxLen < 30)) {
+                        DB::statement("ALTER TABLE `shift_schedules` MODIFY `status` VARCHAR(30) NOT NULL DEFAULT 'dijadwalkan'");
+                    }
+                }
+            }
+
+            if (Schema::hasTable('shift_swaps')) {
+                $swapCols = array_flip(Schema::getColumnListing('shift_swaps'));
+                if (count(array_diff(['status', 'approved_by', 'approved_at'], array_keys($swapCols))) > 0) {
+                    Schema::table('shift_swaps', function ($table) use ($swapCols) {
+                        if (!isset($swapCols['status'])) {
+                            $table->string('status', 30)->default('pending')->after('keterangan');
+                        }
+                        if (!isset($swapCols['approved_by'])) {
+                            $table->unsignedBigInteger('approved_by')->nullable()->after('status');
+                        }
+                        if (!isset($swapCols['approved_at'])) {
+                            $table->timestamp('approved_at')->nullable()->after('approved_by');
+                        }
+                    });
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::error('Gagal ensureShiftScheduleSchema: ' . $e->getMessage());
+        }
     }
 }

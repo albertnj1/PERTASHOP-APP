@@ -218,18 +218,27 @@
 @endpush
 
 @section('content')
+@php
+  $isInvestor = Auth::user()->role === 'investor';
+@endphp
 <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap" style="gap: 16px;">
   <div>
     <h1 class="page-title mb-1" style="font-size: 24px; font-weight: 900; color: #0f172a;">Jadwal Shift Operator</h1>
-    <p class="text-muted mb-0" style="font-size: 13px;">Pengaturan kalender kerja harian, rotasi shift otomatis, dan rekapitulasi kehadiran operator.</p>
+    <p class="text-muted mb-0" style="font-size: 13px;">
+      {{ $isInvestor ? 'Pantauan kalender kerja harian dan rekapitulasi kehadiran operator (Mode Lihat Saja).' : 'Pengaturan kalender kerja harian, rotasi shift otomatis, dan rekapitulasi kehadiran operator.' }}
+    </p>
   </div>
 
   <div class="d-flex align-items-center flex-wrap" style="gap: 10px;">
-    @if ($isShift)
+    @if ($isShift && !$isInvestor)
       {{-- Button Trigger Modal Generate Pola Shift (Hanya untuk Gumelar & Sumingkir) --}}
       <button type="button" class="btn font-weight-bold" data-toggle="modal" data-target="#modalBulkPattern" style="background: #0f766e; color: #ffffff; border-radius: 9999px; padding: 9px 18px; font-size: 13px; box-shadow: 0 4px 12px rgba(15, 118, 110, 0.2);">
         <i class="fas fa-magic mr-1"></i> Generate Pola Shift Otomatis
       </button>
+    @elseif ($isShift)
+      <span class="badge" style="background: #ecfdf5; color: #065f46; padding: 8px 16px; border-radius: 9999px; font-size: 12.5px; font-weight: 700; border: 1px solid #a7f3d0;">
+        <i class="fas fa-eye mr-1"></i> Sistem Shift (Mode Lihat Saja)
+      </span>
     @else
       {{-- Label Info untuk Cabang Non-Shift --}}
       <span class="badge" style="background: #e0f2fe; color: #0369a1; padding: 8px 16px; border-radius: 9999px; font-size: 12.5px; font-weight: 700; border: 1px solid #bae6fd;">
@@ -284,7 +293,7 @@
 
 <div class="row">
   {{-- ======== TABEL KALENDER SHIFT / PRESENSI (KIRI/UTAMA) ======== --}}
-  <div class="col-lg-8 mb-4">
+  <div class="{{ $isInvestor ? 'col-lg-12' : 'col-lg-8' }} mb-4">
     
     <div class="panel mb-4" style="border-radius: 20px; overflow: hidden; border: 1px solid #e2e8f0; box-shadow: 0 4px 20px rgba(0,0,0,0.03);">
       <div class="panel-head d-flex align-items-center justify-content-between px-4 py-3" style="background: #ffffff; border-bottom: 1px solid #f1f5f9;">
@@ -296,7 +305,9 @@
           @endif
         </div>
         <small class="text-muted">
-          @if ($isShift)
+          @if ($isInvestor)
+            <i class="fas fa-eye mr-1"></i> Mode Lihat Saja (Read-Only)
+          @elseif ($isShift)
             Klik slot <strong>(+)</strong> untuk isi jadwal cepat
           @else
             Klik slot <strong>(+)</strong> untuk catat presensi harian
@@ -338,11 +349,15 @@
                 @endphp
                 <td class="text-center p-1 {{ $isWeekend ? 'col-weekend' : '' }}" style="vertical-align: middle;">
                   @if ($daySchedules->isEmpty())
-                    <button type="button" class="btn-slot-empty" 
-                            onclick="openQuickAssignModal('{{ $operator->id }}', '{{ addslashes($operator->user->short_name ?? $operator->user->name) }}', '{{ $dateStr }}', '{{ $formattedIndo }}')" 
-                            title="{{ $isShift ? 'Assign Shift: ' . $formattedIndo : 'Catat Presensi: ' . $formattedIndo }}">
-                      +
-                    </button>
+                    @if ($isInvestor)
+                      <span class="text-muted" style="font-size: 11px;">—</span>
+                    @else
+                      <button type="button" class="btn-slot-empty" 
+                              onclick="openQuickAssignModal('{{ $operator->id }}', '{{ addslashes($operator->user->short_name ?? $operator->user->name) }}', '{{ $dateStr }}', '{{ $formattedIndo }}')" 
+                              title="{{ $isShift ? 'Assign Shift: ' . $formattedIndo : 'Catat Presensi: ' . $formattedIndo }}">
+                        +
+                      </button>
+                    @endif
                   @else
                     @if ($isShift)
                       @foreach ($daySchedules as $s)
@@ -354,7 +369,11 @@
                         @endphp
                         <span class="shift-pill {{ $shiftClass }}" 
                               title="{{ $badgeTitle }}"
-                              onclick="openEditScheduleModal({{ $s->id }}, '{{ addslashes($operator->user->short_name ?? $operator->user->name) }}', '{{ $formattedIndo }}', '{{ $s->shift_ke }}', '{{ $s->status }}', '{{ addslashes($s->keterangan ?? '') }}', '{{ addslashes($shiftLabel) }}')">
+                              @if(!$isInvestor)
+                                onclick="openEditScheduleModal({{ $s->id }}, '{{ addslashes($operator->user->short_name ?? $operator->user->name) }}', '{{ $formattedIndo }}', '{{ $s->shift_ke }}', '{{ $s->status }}', '{{ addslashes($s->keterangan ?? '') }}', '{{ addslashes($shiftLabel) }}')"
+                              @else
+                                style="cursor: default;"
+                              @endif>
                           {{ $s->shift_ke }}
                           @if($s->status !== 'dijadwalkan')
                             <span class="status-dot {{ $s->status }}" title="Status: {{ ucfirst($s->status) }}"></span>
@@ -377,7 +396,11 @@
                         @endphp
                         <span class="presence-badge {{ $st['class'] }}" 
                               title="{{ $badgeTitle }}"
-                              onclick="openEditScheduleModal({{ $s->id }}, '{{ addslashes($operator->user->short_name ?? $operator->user->name) }}', '{{ $formattedIndo }}', 1, '{{ $s->status }}', '{{ addslashes($s->keterangan ?? '') }}', 'Jam Reguler')">
+                              @if(!$isInvestor)
+                                onclick="openEditScheduleModal({{ $s->id }}, '{{ addslashes($operator->user->short_name ?? $operator->user->name) }}', '{{ $formattedIndo }}', 1, '{{ $s->status }}', '{{ addslashes($s->keterangan ?? '') }}', 'Jam Reguler')"
+                              @else
+                                style="cursor: default;"
+                              @endif>
                           <i class="fas {{ $st['icon'] }} mr-1" style="font-size: 9px;"></i>{{ $st['label'] }}
                         </span>
                       @endforeach
@@ -478,6 +501,7 @@
 
   </div>
 
+  @if (!$isInvestor)
   {{-- ======== PANEL KANAN: TAMBAH SINGLE & BULK GENERATOR ======== --}}
   <div class="col-lg-4">
     
@@ -628,7 +652,7 @@
         </div>
 
         <p style="font-size: 12.5px; color: #475569; line-height: 1.5; margin: 12px 0 0;">
-          Cabang <strong>{{ $selectedShop->nama }}</strong> beroperasi dengan sistem kerja normal / harian biasa (satu jam kerja operasional penuh per hari) tanpa pembagian slot rotasi shift.
+          Cabang <strong>{{ $selectedShop?->nama ?? '-' }}</strong> beroperasi dengan sistem kerja normal / harian biasa (satu jam kerja operasional penuh per hari) tanpa pembagian slot rotasi shift.
         </p>
         <div class="mt-3 p-2 text-center" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 11.5px; color: #64748b;">
           <i class="fas fa-check-circle text-success mr-1"></i> Pencatatan kehadiran dicatat langsung per hari
@@ -637,8 +661,10 @@
     @endif
 
   </div>
+  @endif
 </div>
 
+@if (!$isInvestor)
 {{-- =========================================================================
      MODAL 1: QUICK ASSIGN / PRESENSI CEPAT
      ========================================================================= --}}
@@ -912,8 +938,10 @@
   </div>
 </div>
 @endif
+@endif
 @endsection
 
+@if (!$isInvestor)
 @push('scripts')
 <script>
 // 1. Quick Assign Modal Trigger
@@ -956,3 +984,4 @@ function togglePolaOptions(val) {
 }
 </script>
 @endpush
+@endif

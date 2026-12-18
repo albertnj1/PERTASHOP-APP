@@ -29,6 +29,7 @@ class MonthlyReportController extends Controller
 
     public function create()
     {
+        $this->abortIfInvestor();
         $shops = Shop::with('investors.user')->get();
         $lastReport = MonthlyReport::orderBy('created_at', 'desc')->first();
         $lastSaldoModal = $lastReport ? $lastReport->saldo_akhir_modal : 0;
@@ -70,6 +71,7 @@ class MonthlyReportController extends Controller
 
     public function store(Request $request)
     {
+        $this->abortIfInvestor();
         $request->validate([
             'shop_id' => 'required|exists:shops,id',
             'bulan_tahun' => 'required|string',
@@ -1295,6 +1297,7 @@ class MonthlyReportController extends Controller
     public function show($id)
     {
         $report = MonthlyReport::with(['shop.investors.user'])->findOrFail($id);
+        $this->ensureInvestorOwnsShop($report->shop_id);
         
         $monthYearParsed = Carbon::parse($report->bulan_tahun);
         $month = $monthYearParsed->month;
@@ -1329,6 +1332,7 @@ class MonthlyReportController extends Controller
      */
     public function recalculateCascade(Shop $shop)
     {
+        $this->abortIfInvestor();
         \App\Services\MonthlyReportCalculationService::syncAndRecalculate($shop);
 
         return back()->with('success', "Perhitungan berantai (Cascading Update) untuk {$shop->nama} berhasil dijalankan dari awal beroperasi hingga bulan berjalan.");
@@ -1337,6 +1341,7 @@ class MonthlyReportController extends Controller
     public function download($id)
     {
         $report = MonthlyReport::findOrFail($id);
+        $this->ensureInvestorOwnsShop($report->shop_id);
         $fullPath = storage_path('app/' . $report->file_path);
 
         if ($report->file_path && file_exists($fullPath)) {
@@ -1357,6 +1362,7 @@ class MonthlyReportController extends Controller
 
     public function destroy($id)
     {
+        $this->abortIfInvestor();
         $report = MonthlyReport::findOrFail($id);
         if ($report->file_path && Storage::exists($report->file_path)) {
             Storage::delete($report->file_path);
@@ -1569,6 +1575,7 @@ class MonthlyReportController extends Controller
      */
     public function generateFromDailyReports(Request $request)
     {
+        $this->abortIfInvestor();
         $request->validate([
             'shop_id'    => 'required|exists:shops,id',
             'year_month' => 'required|date_format:Y-m',
@@ -1593,6 +1600,7 @@ class MonthlyReportController extends Controller
     public function exportPdf($id)
     {
         $report = MonthlyReport::with(['shop.investors.user'])->findOrFail($id);
+        $this->ensureInvestorOwnsShop($report->shop_id);
 
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.monthly_report', compact('report'))
             ->setPaper('a4', 'landscape');

@@ -247,7 +247,7 @@
                 {{-- Metode Potongan Alpha --}}
                 <div class="form-group mb-0">
                   <label class="font-weight-bold" style="font-size: 12.5px;">Metode Potongan Absensi / Alpha <span class="text-danger">*</span></label>
-                  <select name="metode_potongan_alpha" class="form-control" required>
+                  <select name="metode_potongan_alpha" id="metode_potongan_alpha_select" class="form-control" required onchange="toggleStandarHariKerja()">
                     <option value="nominal_tetap" {{ old('metode_potongan_alpha', $payrollSystem->metode_potongan_alpha ?? 'nominal_tetap') === 'nominal_tetap' ? 'selected' : '' }}>
                       Nominal Tetap (Pakai input Potongan Alpha per Hari di atas)
                     </option>
@@ -277,7 +277,7 @@
 
                 <div class="form-group col-md-6">
                   <label class="font-weight-bold" style="font-size: 12.5px;">Metode Pembagian Antar Operator <span class="text-danger">*</span></label>
-                  <select name="metode_split" class="form-control" required onchange="toggleStandarHariKerja(this)">
+                  <select name="metode_split" id="metode_split_select" class="form-control" required onchange="toggleStandarHariKerja()">
                     <option value="per_hari_penuh" {{ old('metode_split', $payrollSystem->metode_split) === 'per_hari_penuh' ? 'selected' : '' }}>
                       Satu Hari Penuh (Shift Berdasarkan Kehadiran Riil)
                     </option>
@@ -291,7 +291,7 @@
                 </div>
               </div>
 
-              <div class="form-group" id="standar-hari-wrap" style="{{ old('metode_split', $payrollSystem->metode_split) === 'flat_bulanan_prorata_hari' ? '' : 'display:none;' }}">
+              <div class="form-group" id="standar-hari-wrap" style="{{ (old('metode_split', $payrollSystem->metode_split) === 'flat_bulanan_prorata_hari' || old('metode_potongan_alpha', $payrollSystem->metode_potongan_alpha) === 'prorata_gaji_pokok') ? '' : 'display:none;' }}">
                 <label class="font-weight-bold" style="font-size: 12.5px;">Standar Hari Kerja per Bulan (Hari)</label>
                 <input type="number" name="standar_hari_kerja" class="form-control"
                   value="{{ old('standar_hari_kerja', $payrollSystem->standar_hari_kerja ?? 26) }}" min="1" max="31">
@@ -300,6 +300,7 @@
 
               <div class="form-group mb-4">
                 <div class="custom-control custom-switch">
+                  <input type="hidden" name="aktif" value="0">
                   <input type="checkbox" class="custom-control-input" id="aktif"
                     name="aktif" value="1" {{ old('aktif', $payrollSystem->aktif) ? 'checked' : '' }}>
                   <label class="custom-control-label font-weight-bold" for="aktif">Status Aktif Sebagai Sistem Penggajian Toko</label>
@@ -355,14 +356,17 @@ function selectScheme(scheme) {
   }
 }
 
-function toggleStandarHariKerja(el) {
+function toggleStandarHariKerja() {
   const wrap = document.getElementById('standar-hari-wrap');
-  wrap.style.display = el.value === 'flat_bulanan_prorata_hari' ? '' : 'none';
+  const metodeSplit = document.getElementById('metode_split_select')?.value;
+  const metodeAlpha = document.getElementById('metode_potongan_alpha_select')?.value;
+  wrap.style.display = (metodeSplit === 'flat_bulanan_prorata_hari' || metodeAlpha === 'prorata_gaji_pokok') ? '' : 'none';
 }
 
 document.addEventListener('DOMContentLoaded', function() {
   const currentScheme = document.querySelector('input[name="tipe_skema"]:checked')?.value || 'komisi_murni';
   selectScheme(currentScheme);
+  toggleStandarHariKerja();
 });
 </script>
 @endpush
