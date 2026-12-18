@@ -59,14 +59,16 @@ class MonthlyReportCalculationService
         $activeDays = count($dailyData) > 0 ? count($dailyData) : $daysInMonth;
         $rataRataOmsetHarian = $activeDays > 0 ? ($totalLiterTerjual / $activeDays) : 0;
 
-        // DO di Mees / Pertamina
+        // DO di Mees / Pertamina (dihitung dari DO masuk aktual pada segmen + sisa DO di Pertamina, bukan hardcoded)
+        $datangKlAktual = round(collect($segments)->sum('bbm_datang') / 1000, 2);
+        $sisaKlFallback = round(floatval($report->do_di_pertamina) / max(1, ($finalHargaBeli > 0 ? $finalHargaBeli * 1000 : 15334810)), 2);
         $sisaDoMees = $dataParsed['sisa_do_mees'] ?? [
             'stok_awal_kl'   => 0,
-            'setor_kl'       => round(floatval($report->do_di_pertamina) / max(1, ($finalHargaBeli > 0 ? $finalHargaBeli * 1000 : 15334810)), 2),
+            'setor_kl'       => round($datangKlAktual + $sisaKlFallback, 2),
             'setoran_tunai'  => 0,
-            'jumlah_kl'      => 0,
-            'datang_kl'      => 0,
-            'sisa_kl'        => 0,
+            'jumlah_kl'      => round($datangKlAktual + $sisaKlFallback, 2),
+            'datang_kl'      => $datangKlAktual,
+            'sisa_kl'        => $sisaKlFallback,
             'harga_beli_1kl' => $finalHargaBeli * 1000,
         ];
 

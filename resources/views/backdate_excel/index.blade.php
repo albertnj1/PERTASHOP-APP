@@ -247,29 +247,19 @@
                     <td class="text-center align-middle">
                       <div class="btn-group" role="group">
                         
-                        {{-- Tombol Lihat Isi File --}}
-                        <a href="{{ route('backdate-excel-files.show', $file->id) }}" class="btn btn-sm btn-info" style="font-size: 12px; font-weight: 600; border-radius: 4px; margin-right: 4px;" title="Lihat Isi Tabel Excel">
-                          Lihat File
+                        {{-- Tombol Buka Detail Ringkasan & Excel --}}
+                        <a href="{{ route('backdate-excel-files.show', $file->id) }}" class="btn btn-sm btn-info" style="font-size: 11px; font-weight: 600; border-radius: 4px; margin-right: 4px;" title="Buka Pratinjau & Rincian Laporan">
+                          Buka
                         </a>
 
-                        {{-- Tombol Unduh PDF Resmi (v2) --}}
-                        <a href="{{ route('backdate-excel-files.download-pdf', $file->id) }}" class="btn btn-sm btn-danger" style="font-size: 11px; font-weight: 600; border-radius: 4px; margin-right: 4px;" title="Download Laporan Resmi PDF (5 Halaman A4)">
-                          <i class="fas fa-file-pdf mr-1"></i> PDF
+                        {{-- Tombol Unduh PDF Resmi --}}
+                        <a href="{{ route('backdate-excel-files.download-pdf', $file->id) }}" class="btn btn-sm btn-danger" style="font-size: 11px; font-weight: 600; border-radius: 4px; margin-right: 4px;" title="Download Print Out PDF (4 Halaman A4)">
+                          <i class="fas fa-file-pdf mr-1" aria-hidden="true"></i>PDF
                         </a>
 
                         {{-- Tombol Unduh Berkas Excel Asli --}}
                         <a href="{{ route('backdate-excel-files.download', $file->id) }}" class="btn btn-sm btn-success" style="font-size: 11px; font-weight: 600; border-radius: 4px; margin-right: 4px;" title="Unduh Berkas Excel Asli ({{ $file->original_filename }})">
-                          <i class="fas fa-file-excel mr-1"></i> Excel
-                        </a>
-
-                        {{-- Tombol Lihat Isi File --}}
-                        <a href="{{ route('backdate-excel-files.show', $file->id) }}" class="btn btn-sm btn-info" style="font-size: 11px; font-weight: 600; border-radius: 4px; margin-right: 4px;" title="Lihat Detail & Ekstraksi Sheet">
-                          Detail
-                        </a>
-
-                        {{-- Tombol Unduh Berkas Asli --}}
-                        <a href="{{ route('backdate-excel-files.download', $file->id) }}" class="btn btn-sm btn-outline-primary" style="font-size: 11px; font-weight: 600; border-radius: 4px; margin-right: 4px;" title="Unduh Berkas Asli">
-                          Asli
+                          <i class="fas fa-file-excel mr-1" aria-hidden="true"></i>Excel
                         </a>
 
                         {{-- Tombol Hapus File --}}

@@ -482,10 +482,7 @@ class BackdateExcelSummaryService
                 'grand_total_laba_kotor' => $grandLabaKotor,
                 'total_liter_terjual'    => $totalTerjualLiter,
                 'rata_rata_omset_harian' => $omsetHarian > 0 ? $omsetHarian : ($totalTerjualLiter / max(1, $periodObj->daysInMonth)),
-                'sisa_do_mees'           => [
-                    'stok_awal_kl' => 0, 'setor_kl' => 5.0, 'setoran_tunai' => 0,
-                    'jumlah_kl' => 5.0, 'datang_kl' => 5.0, 'sisa_kl' => 0, 'harga_beli_1kl' => $finalHargaBeli * 1000
-                ],
+                'sisa_do_mees'           => self::buildSisaDoMeesSummary($segments, $finalHargaBeli, $rowsKlb ?? []),
                 'margin_history'         => $targetShop ? self::getMarginHistory($targetShop, $periodObj) : [],
                 'final_stok_liter'       => $finalStokLiter,
                 'final_stok_rp'          => $finalStokRp,
@@ -1755,10 +1752,7 @@ class BackdateExcelSummaryService
                 'grand_total_laba_kotor' => $labaKotor,
                 'total_liter_terjual'    => $sumVol - $sumTestPump,
                 'rata_rata_omset_harian' => $activeDays > 0 ? round(($sumVol - $sumTestPump) / $activeDays, 2) : 0,
-                'sisa_do_mees'           => [
-                    'stok_awal_kl' => 0, 'setor_kl' => 5.0, 'setoran_tunai' => 0,
-                    'jumlah_kl' => 5.0, 'datang_kl' => 5.0, 'sisa_kl' => 0, 'harga_beli_1kl' => $hargaBeli * 1000
-                ],
+                'sisa_do_mees'           => self::buildSisaDoMeesSummary([$segment], $hargaBeli, null),
                 'margin_history'         => $targetShop ? self::getMarginHistory($targetShop, $periodObj ?? Carbon::now()) : [],
                 'final_stok_liter'       => $lastStokAkhir ?? 0,
                 'final_stok_rp'          => ($lastStokAkhir ?? 0) * $hargaBeli,
@@ -1822,6 +1816,91 @@ class BackdateExcelSummaryService
             'total_belum_disetorkan' => ['total_rp' => 0, 'details' => []],
             'matched_sheet_name'     => $dailySheet->getTitle(),
         ];
+    }
+
+    /**
+     * Menghitung ringkasan DO (KL) dari blok "Sisa Stock DO" Excel jika ada, atau dari total BBM datang aktual (bukan angka paten 5 KL).
+     */
+    protected static function buildSisaDoMeesSummary(array $segments, float $hargaBeliPerLiter, ?array $klbRows = null): array
+    {
+        $totalDatangKl = round(collect($segments)->sum('bbm_datang') / 1000, 2);
+        $doSummary = [
+            'stok_awal_kl'   => 0.0,
+            'setor_kl'       => $totalDatangKl,
+            'setoran_tunai'  => 0.0,
+            'jumlah_kl'      => $totalDatangKl,
+            'datang_kl'      => $totalDatangKl,
+            'sisa_kl'        => 0.0,
+            'harga_beli_1kl' => $hargaBeliPerLiter * 1000,
+        ];
+
+        if (empty($klbRows)) {
+            return $doSummary;
+        }
+
+        $inDoBlock = false;
+        $parsed = [];
+        foreach ($klbRows as $r) {
+            $cells = array_values(array_filter(array_map('trim', array_map('strval', $r)), fn($v) => $v !== ''));
+            if (empty($cells)) {
+                continue;
+            }
+            $rowStr = strtolower(implode(' ', $cells));
+
+            if (str_contains($rowStr, 'sisa stock do') || str_contains($rowStr, 'sisa stok do') || str_contains($rowStr, 'do di mees')) {
+                $inDoBlock = true;
+                continue;
+            }
+            if (!$inDoBlock) {
+                continue;
+            }
+            if (str_contains($rowStr, 'total laba kotor') || str_contains($rowStr, 'grand total')) {
+                break;
+            }
+
+            $numVal = null;
+            foreach ($cells as $cv) {
+                if (preg_match('/^-?\d+(?:[.,]\d+)?\s*(?:kl|ℓ|l)?$/i', str_replace(' ', '', $cv))) {
+                    $numVal = self::cleanNumeric($cv);
+                    break;
+                }
+            }
+            if ($numVal === null) {
+                continue;
+            }
+
+            if (str_contains($rowStr, 'stok awal') && !isset($parsed['stok_awal_kl'])) {
+                $parsed['stok_awal_kl'] = $numVal;
+            } elseif (str_contains($rowStr, 'setoran tunai') && !isset($parsed['setoran_tunai'])) {
+                $parsed['setoran_tunai'] = $numVal;
+            } elseif (str_contains($rowStr, 'setor') && !isset($parsed['setor_kl'])) {
+                $parsed['setor_kl'] = $numVal;
+            } elseif (str_contains($rowStr, 'jumlah') && !isset($parsed['jumlah_kl'])) {
+                $parsed['jumlah_kl'] = $numVal;
+            } elseif (str_contains($rowStr, 'datang') && !isset($parsed['datang_kl'])) {
+                $parsed['datang_kl'] = $numVal;
+            } elseif (str_contains($rowStr, 'sisa') && !isset($parsed['sisa_kl'])) {
+                $parsed['sisa_kl'] = $numVal;
+            }
+        }
+
+        if (!empty($parsed)) {
+            $stokAwal = $parsed['stok_awal_kl'] ?? 0.0;
+            $setor = $parsed['setor_kl'] ?? $totalDatangKl;
+            $tunai = $parsed['setoran_tunai'] ?? 0.0;
+            $jumlah = $parsed['jumlah_kl'] ?? ($stokAwal + $setor + $tunai);
+            $datang = $parsed['datang_kl'] ?? $totalDatangKl;
+            $sisa = $parsed['sisa_kl'] ?? max(0.0, round($jumlah - $datang, 2));
+
+            $doSummary['stok_awal_kl'] = round($stokAwal, 2);
+            $doSummary['setor_kl'] = round($setor, 2);
+            $doSummary['setoran_tunai'] = round($tunai, 2);
+            $doSummary['jumlah_kl'] = round($jumlah, 2);
+            $doSummary['datang_kl'] = round($datang, 2);
+            $doSummary['sisa_kl'] = round($sisa, 2);
+        }
+
+        return $doSummary;
     }
 }
 

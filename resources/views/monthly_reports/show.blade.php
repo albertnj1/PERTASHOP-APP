@@ -442,12 +442,12 @@
                                     <tr><th>PERTAMAX</th><th>KL</th></tr>
                                 </thead>
                                 <tbody>
-                                    <tr><td class="text-left">Stok Awal</td><td>{{ number_format($reportData['sisa_do_mees']['stok_awal_kl'], 2) }} KL</td></tr>
-                                    <tr><td class="text-left">Setor</td><td>{{ number_format($reportData['sisa_do_mees']['setor_kl'], 2) }} KL</td></tr>
-                                    <tr><td class="text-left">Setoran Tunai</td><td>{{ number_format($reportData['sisa_do_mees']['setoran_tunai'], 2) }} KL</td></tr>
-                                    <tr class="font-weight-bold"><td class="text-left">Jumlah</td><td>{{ number_format($reportData['sisa_do_mees']['setor_kl'], 2) }} KL</td></tr>
-                                    <tr><td class="text-left">Datang</td><td>{{ number_format($reportData['sisa_do_mees']['setor_kl'], 2) }} KL</td></tr>
-                                    <tr class="font-weight-bold bg-light"><td class="text-left">Sisa</td><td>- KL *)</td></tr>
+                                    <tr><td class="text-left">Stok Awal</td><td>{{ number_format($reportData['sisa_do_mees']['stok_awal_kl'] ?? 0, 2, ',', '.') }} KL</td></tr>
+                                    <tr><td class="text-left">Setor</td><td>{{ number_format($reportData['sisa_do_mees']['setor_kl'] ?? 0, 2, ',', '.') }} KL</td></tr>
+                                    <tr><td class="text-left">Setoran Tunai</td><td>{{ number_format($reportData['sisa_do_mees']['setoran_tunai'] ?? 0, 2, ',', '.') }} KL</td></tr>
+                                    <tr class="font-weight-bold"><td class="text-left">Jumlah</td><td>{{ number_format($reportData['sisa_do_mees']['jumlah_kl'] ?? ($reportData['sisa_do_mees']['setor_kl'] ?? 0), 2, ',', '.') }} KL</td></tr>
+                                    <tr><td class="text-left">Datang</td><td>{{ number_format($reportData['sisa_do_mees']['datang_kl'] ?? 0, 2, ',', '.') }} KL</td></tr>
+                                    <tr class="font-weight-bold bg-light"><td class="text-left">Sisa DO</td><td>{{ number_format($reportData['sisa_do_mees']['sisa_kl'] ?? 0, 2, ',', '.') }} KL</td></tr>
                                 </tbody>
                             </table>
 </div>
@@ -705,7 +705,7 @@
                         <tr>
                             <td style="width: 30px;">1.</td>
                             <td style="width: 260px;">DO yang Masih Ada di Pertamina</td>
-                            <td style="width: 140px;" class="text-center">{{ $reportData['do_di_pertamina'] > 0 ? number_format($reportData['sisa_do_mees']['setor_kl'] ?? 0, 2) . ' ℓ x Rp ' . number_format($reportData['final_harga_beli'], 2, ',', '.') : '- ℓ x Rp ' . number_format($reportData['final_harga_beli'], 2, ',', '.') }}</td>
+                            <td style="width: 140px;" class="text-center">{{ $reportData['do_di_pertamina'] > 0 ? number_format($reportData['sisa_do_mees']['sisa_kl'] ?? ($reportData['sisa_do_mees']['setor_kl'] ?? 0), 2, ',', '.') . ' KL x Rp ' . number_format($reportData['final_harga_beli'], 2, ',', '.') : '- KL' }}</td>
                             <td style="width: 20px;">:</td>
                             <td class="text-right" style="width: 140px;">{{ $reportData['do_di_pertamina'] > 0 ? 'Rp ' . number_format($reportData['do_di_pertamina'], 0, ',', '.') : 'Rp -' }}</td>
                         </tr>

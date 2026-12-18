@@ -418,23 +418,28 @@
       </div>
     </div>
 
-      {{-- Tombol Sinkronisasi ke Laporan Bulanan & Rekap Modal --}}
-      <form id="sync-backdate-form" action="{{ route('backdate-excel-files.sync', $backdateExcelFile->id) }}" method="POST" class="d-inline">
-        @csrf
-        <button type="button" onclick="confirmSyncBackdate()" class="btn btn-info btn-sm shadow-sm" style="font-weight: 700; border-radius: 8px; padding: 9px 16px;">
-          <i class="fas fa-sync-alt mr-1.5"></i> Sinkronkan ke Laporan Bulanan &amp; Rekap Modal
-        </button>
-      </form>
-
+    <div class="d-flex flex-wrap align-items-center" style="gap: 8px;">
       @if(isset($monthlyReport) && $monthlyReport)
-        <a href="{{ route('monthly-reports.show', $monthlyReport->id) }}" class="btn btn-dark btn-sm shadow-sm" style="font-weight: 700; border-radius: 8px; padding: 9px 16px;">
-          <i class="fas fa-external-link-alt mr-1.5"></i> Buka Laporan Bulanan Resmi
+        <a href="{{ route('monthly-reports.show', $monthlyReport->id) }}" class="btn btn-dark btn-sm shadow-sm" style="font-weight: 700; border-radius: 8px; padding: 9px 14px;">
+          <i class="fas fa-external-link-alt mr-1" aria-hidden="true"></i> Buka Laporan Bulanan
         </a>
       @endif
 
-      <a href="{{ route('backdate-excel-files.download', $backdateExcelFile->id) }}" class="btn btn-outline-primary btn-sm shadow-sm" style="font-weight: 700; border-radius: 8px; padding: 9px 16px;">
-        <i class="fas fa-download mr-1.5"></i> Unduh File Asli
+      <a href="{{ route('backdate-excel-files.download-pdf', $backdateExcelFile->id) }}" class="btn btn-danger btn-sm shadow-sm" style="font-weight: 700; border-radius: 8px; padding: 9px 14px;">
+        <i class="fas fa-file-pdf mr-1" aria-hidden="true"></i> Unduh PDF
       </a>
+
+      <a href="{{ route('backdate-excel-files.download', $backdateExcelFile->id) }}" class="btn btn-outline-primary btn-sm shadow-sm" style="font-weight: 700; border-radius: 8px; padding: 9px 14px;">
+        <i class="fas fa-download mr-1" aria-hidden="true"></i> Unduh Excel
+      </a>
+
+      {{-- Tombol Sinkron Ulang (opsional: hanya dipakai bila master harga/investor berubah setelah file diupload) --}}
+      <form id="sync-backdate-form" action="{{ route('backdate-excel-files.sync', $backdateExcelFile->id) }}" method="POST" class="d-inline">
+        @csrf
+        <button type="button" onclick="confirmSyncBackdate()" class="btn btn-outline-secondary btn-sm" style="font-weight: 600; border-radius: 8px; padding: 9px 12px;" title="Hitung ulang otomatis ke Laporan Bulanan & Harian jika harga master atau data investor berubah">
+          <i class="fas fa-sync-alt mr-1" aria-hidden="true"></i> Sinkron Ulang
+        </button>
+      </form>
     </div>
   </div>
 
@@ -681,12 +686,12 @@
 <table class="table table-sm table-bordered bg-white mb-0 text-center">
                     <thead class="bg-light"><tr><th>PERTAMAX</th><th>KL</th></tr></thead>
                     <tbody>
-                      <tr><td class="text-left">Stok Awal</td><td>{{ number_format($h1['sisa_do_mees']['stok_awal_kl'] ?? 0, 2) }} KL</td></tr>
-                      <tr><td class="text-left">Setor</td><td>{{ number_format($h1['sisa_do_mees']['setor_kl'] ?? 0, 2) }} KL</td></tr>
-                      <tr><td class="text-left">Setoran Tunai</td><td>{{ number_format($h1['sisa_do_mees']['setoran_tunai'] ?? 0, 2) }} KL</td></tr>
-                      <tr class="font-weight-bold"><td class="text-left">Jumlah</td><td>{{ number_format($h1['sisa_do_mees']['setor_kl'] ?? 0, 2) }} KL</td></tr>
-                      <tr><td class="text-left">Datang</td><td>{{ number_format($h1['sisa_do_mees']['setor_kl'] ?? 0, 2) }} KL</td></tr>
-                      <tr class="font-weight-bold bg-light"><td class="text-left">Sisa</td><td>- KL *)</td></tr>
+                      <tr><td class="text-left">Stok Awal</td><td>{{ number_format($h1['sisa_do_mees']['stok_awal_kl'] ?? 0, 2, ',', '.') }} KL</td></tr>
+                      <tr><td class="text-left">Setor</td><td>{{ number_format($h1['sisa_do_mees']['setor_kl'] ?? 0, 2, ',', '.') }} KL</td></tr>
+                      <tr><td class="text-left">Setoran Tunai</td><td>{{ number_format($h1['sisa_do_mees']['setoran_tunai'] ?? 0, 2, ',', '.') }} KL</td></tr>
+                      <tr class="font-weight-bold"><td class="text-left">Jumlah</td><td>{{ number_format($h1['sisa_do_mees']['jumlah_kl'] ?? ($h1['sisa_do_mees']['setor_kl'] ?? 0), 2, ',', '.') }} KL</td></tr>
+                      <tr><td class="text-left">Datang</td><td>{{ number_format($h1['sisa_do_mees']['datang_kl'] ?? 0, 2, ',', '.') }} KL</td></tr>
+                      <tr class="font-weight-bold bg-light"><td class="text-left">Sisa DO</td><td>{{ number_format($h1['sisa_do_mees']['sisa_kl'] ?? 0, 2, ',', '.') }} KL</td></tr>
                     </tbody>
                   </table>
 </div>
@@ -891,7 +896,7 @@
                 <tr>
                   <td style="width: 30px;">1.</td>
                   <td style="width: 260px;">DO yang Masih Ada di Pertamina</td>
-                  <td style="width: 140px;" class="text-center">{{ ($h3['do_di_pertamina'] ?? 0) > 0 ? '5.00 ℓ x Rp ' . number_format($h1['final_harga_beli'] ?? 15334.81, 2, ',', '.') : '- ℓ x Rp ' . number_format($h1['final_harga_beli'] ?? 15334.81, 2, ',', '.') }}</td>
+                  <td style="width: 140px;" class="text-center">{{ ($h3['do_di_pertamina'] ?? 0) > 0 ? number_format($h1['sisa_do_mees']['sisa_kl'] ?? ($h1['sisa_do_mees']['setor_kl'] ?? 0), 2, ',', '.') . ' KL x Rp ' . number_format($h1['final_harga_beli'] ?? 15334.81, 2, ',', '.') : '- KL' }}</td>
                   <td style="width: 20px;">:</td>
                   <td class="text-right" style="width: 140px;">{{ ($h3['do_di_pertamina'] ?? 0) > 0 ? 'Rp ' . number_format($h3['do_di_pertamina'], 0, ',', '.') : 'Rp -' }}</td>
                 </tr>
