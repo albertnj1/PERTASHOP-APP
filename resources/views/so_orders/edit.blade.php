@@ -46,7 +46,7 @@
                 {{-- Card: Informasi Utama --}}
                 <div class="card card-primary card-outline shadow-sm">
                     <div class="card-header">
-                        <h3 class="card-title"><i class="fas fa-file-invoice"></i> Informasi Order SO — {{ $soOrder->so_number }}</h3>
+                        <h3 class="card-title"><i class="fas fa-file-invoice"></i> Informasi Order SO ({{ $soOrder->so_number }})</h3>
                         <div class="card-tools">
                             @php
                                 $badgeMap = ['PENDING' => 'badge-secondary', 'PARTIAL' => 'badge-warning', 'COMPLETED' => 'badge-success'];

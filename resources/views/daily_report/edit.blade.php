@@ -195,14 +195,14 @@
                                 </div>
                                 @if((isset($linkedSoTrips) && $linkedSoTrips->count() > 0) || (isset($pendingSoTrips) && $pendingSoTrips->count() > 0))
                                     <div class="alert alert-info py-2 mt-2 mb-0">
-                                        <strong>📦 Order SO (Multi-Trip):</strong><br>
+                                        <strong><i class="fas fa-box-open mr-1" aria-hidden="true"></i>Order SO (Multi-Trip):</strong><br>
                                         {{-- Trip yang sudah diterima di laporan ini --}}
                                         @foreach($linkedSoTrips as $trip)
                                             <div class="d-flex align-items-center mt-2">
                                                 <div class="form-check mr-3">
                                                     <input class="form-check-input pending-so-check" type="checkbox" name="received_so_trip_ids[]" value="{{ $trip->id }}" data-target="#vol_trip_{{ $trip->id }}" id="trip_{{ $trip->id }}" checked>
                                                     <label class="form-check-label" style="font-size: 0.9rem;" for="trip_{{ $trip->id }}">
-                                                        <span class="badge badge-success mr-1">DITERIMA</span> <strong>SO: {{ $trip->soOrder->so_number }}</strong> — Trip {{ $trip->trip_number }} dari {{ $trip->soOrder->total_trips }} (Vol: {{ number_format($trip->quantity_liter, 0, ',', '.') }} L)
+                                                        <span class="badge badge-success mr-1">DITERIMA</span> <strong>SO: {{ $trip->soOrder->so_number }}</strong> - Trip {{ $trip->trip_number }} dari {{ $trip->soOrder->total_trips }} (Vol: {{ number_format($trip->quantity_liter, 0, ',', '.') }} L)
                                                     </label>
                                                 </div>
                                                 <div class="input-group input-group-sm" style="width: 150px;" id="wrap_vol_trip_{{ $trip->id }}">
@@ -220,7 +220,7 @@
                                                 <div class="form-check mr-3">
                                                     <input class="form-check-input pending-so-check" type="checkbox" name="received_so_trip_ids[]" value="{{ $trip->id }}" data-target="#vol_trip_{{ $trip->id }}" id="trip_{{ $trip->id }}">
                                                     <label class="form-check-label" style="font-size: 0.9rem;" for="trip_{{ $trip->id }}">
-                                                        <span class="badge badge-secondary mr-1">PENDING</span> <strong>SO: {{ $trip->soOrder->so_number }}</strong> — Trip {{ $trip->trip_number }} dari {{ $trip->soOrder->total_trips }} (Vol: {{ number_format($trip->quantity_liter, 0, ',', '.') }} L | Tgl: {{ $trip->estimated_delivery_date->format('d/m/Y') }})
+                                                        <span class="badge badge-secondary mr-1">PENDING</span> <strong>SO: {{ $trip->soOrder->so_number }}</strong> - Trip {{ $trip->trip_number }} dari {{ $trip->soOrder->total_trips }} (Vol: {{ number_format($trip->quantity_liter, 0, ',', '.') }} L | Tgl: {{ $trip->estimated_delivery_date->format('d/m/Y') }})
                                                     </label>
                                                 </div>
                                                 <div class="input-group input-group-sm" style="width: 150px; display: none;" id="wrap_vol_trip_{{ $trip->id }}">

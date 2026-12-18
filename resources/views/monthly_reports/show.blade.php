@@ -1,5 +1,5 @@
 @extends('layouts.master')
-@section('title', 'Laporan Bulanan ' . $report->shop->nama . ' — ' . $reportData['monthName'])
+@section('title', 'Laporan Bulanan ' . $report->shop->nama . ' - ' . $reportData['monthName'])
 
 @push('style')
 <style>

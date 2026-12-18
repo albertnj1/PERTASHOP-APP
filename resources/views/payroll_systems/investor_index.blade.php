@@ -280,7 +280,7 @@
     <div class="payroll-card">
       <div class="payroll-card-header">
         <div class="font-weight-bold" style="font-size: 16px; color: #0f172a;">
-          <i class="fas fa-receipt mr-2 text-success"></i>Daftar Penggajian Operator — {{ $selectedShop?->nama ?? 'Outlet' }}
+          <i class="fas fa-receipt mr-2 text-success" aria-hidden="true"></i>Daftar Penggajian Operator ({{ $selectedShop?->nama ?? 'Outlet' }})
         </div>
         <div class="text-muted" style="font-size: 12.5px;">
           Hanya menyajikan data yang statusnya <strong>Final</strong>

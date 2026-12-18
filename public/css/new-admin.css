@@ -4,16 +4,16 @@
   --gold: #c99a3d;
   --page-bg: #eef1ec;
   --card-bg: #ffffff;
-  --ink: #1b2420;
-  --muted: #767f76;
-  --border: #e4e7e1;
+  --ink: #0f172a;
+  --muted: #475569;
+  --border: #e2e8f0;
 
-  --green: #2f8f52;
-  --red: #d1453d;
-  --amber: #e0a032;
-  --blue: #3b6ea5;
-  --purple: #8a5fc2;
-  --teal: #2aa9a0;
+  --green: #047857;
+  --red: #b91c1c;
+  --amber: #b45309;
+  --blue: #047857;
+  --purple: #475569;
+  --teal: #047857;
 }
 *{ box-sizing:border-box; }
 body{
@@ -30,8 +30,8 @@ body{
 .topbar .crumbs{ font-size:12px; color:var(--muted); }
 .topbar .crumbs b{ color:var(--ink); }
 .badge-pill{
-  background:#e7f3ec; color:var(--green); font-size:11px; font-weight:700;
-  padding:6px 14px; border-radius:20px; letter-spacing:0.03em; text-transform:uppercase;
+  background:#dcfce7; color:var(--green); font-size:11px; font-weight:700;
+  padding:5px 12px; border-radius:6px; letter-spacing:0.02em;
 }
 
 .content{ padding:24px 26px 50px; }
@@ -43,9 +43,9 @@ h1.page-title{ font-size:21px; margin:0 0 20px; font-weight: 700; color: var(--i
   align-items: center;
   justify-content: center;
   font-weight: 600;
-  border-radius: 9px;
+  border-radius: 8px;
   padding: 8px 16px;
-  transition: all 0.15s ease-in-out;
+  transition: background-color 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out;
 }
 .btn-sm {
   padding: 6px 12px;
@@ -57,7 +57,7 @@ h1.page-title{ font-size:21px; margin:0 0 20px; font-weight: 700; color: var(--i
 }
 
 .form-control {
-  border-radius: 9px;
+  border-radius: 6px;
   border: 1px solid var(--border);
   padding: 8px 14px;
   font-size: 14px;
@@ -66,7 +66,7 @@ h1.page-title{ font-size:21px; margin:0 0 20px; font-weight: 700; color: var(--i
 }
 .form-control:focus {
   border-color: var(--blue);
-  box-shadow: 0 0 0 3px rgba(59, 110, 165, 0.15);
+  box-shadow: 0 0 0 3px rgba(4, 120, 87, 0.15);
   outline: none;
 }
 
@@ -78,20 +78,15 @@ h1.page-title{ font-size:21px; margin:0 0 20px; font-weight: 700; color: var(--i
   grid-template-columns:repeat(6,1fr);
 }
 .metric-card{
-  background:var(--card-bg); border-radius:14px; padding:16px 16px 15px;
-  border:1px solid var(--border); position:relative; overflow:hidden;
+  background:var(--card-bg); border-radius:12px; padding:16px;
+  border:1px solid var(--border); position:relative;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
-.metric-card::before{
-  content:""; position:absolute; left:0; top:0; bottom:0; width:4px;
-}
-.metric-card.pos::before{ background:var(--green); }
-.metric-card.neg::before{ background:var(--red); }
-.metric-card.neutral::before{ background:var(--blue); }
-.metric-label{ font-size:11px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:0.03em; margin-bottom:8px; }
-.metric-value{ font-size:19px; font-weight:800; line-height:1.2; word-break: break-word; }
+.metric-label{ font-size:11.5px; color:var(--muted); font-weight:600; margin-bottom:6px; }
+.metric-value{ font-size:19px; font-weight:800; line-height:1.2; word-break: break-word; font-variant-numeric: tabular-nums; }
 .metric-value.pos{ color:var(--green); }
 .metric-value.neg{ color:var(--red); }
-.metric-sub{ font-size:11px; color:var(--muted); margin-top:5px; }
+.metric-sub{ font-size:11.5px; color:var(--muted); margin-top:5px; }
 
 /* ===== ROW / PANELS ===== */
 .row.cols-2-1,
@@ -106,7 +101,7 @@ h1.page-title{ font-size:21px; margin:0 0 20px; font-weight: 700; color: var(--i
 .row.cols-1-1-1{ grid-template-columns: 1fr 1fr 1fr; }
 
 .panel{
-  background:var(--card-bg); border:1px solid var(--border); border-radius:16px; padding:18px 20px;
+  background:var(--card-bg); border:1px solid var(--border); border-radius:12px; padding:18px 20px;
 }
 .panel-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; flex-wrap: wrap; gap: 8px; }
 .panel-title{ font-size:14px; font-weight:700; display:flex; align-items:center; gap:8px; }
@@ -119,7 +114,11 @@ h1.page-title{ font-size:21px; margin:0 0 20px; font-weight: 700; color: var(--i
   font-size: 12px;
   font-weight: 600;
   user-select: none;
-  outline: none;
+  border-radius: 6px;
+}
+.custom-dropdown:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
 }
 .dropdown-selected {
   display: flex;

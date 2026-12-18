@@ -6,7 +6,7 @@
   <div class="container-fluid">
     <div class="row mb-2">
       <div class="col-sm-6">
-        <h1 class="m-0">👤 Assign Operator ke Sistem Penggajian</h1>
+        <h1 class="m-0"><i class="fas fa-user-cog mr-2 text-success" aria-hidden="true"></i>Assign Operator ke Sistem Penggajian</h1>
       </div>
       <div class="col-sm-6 text-right">
         <a href="{{ route('payroll-operator-assignments.create') }}" class="btn btn-success btn-sm">
@@ -40,7 +40,7 @@
         <form method="GET" class="form-inline">
           <label class="mr-2 font-weight-bold">Filter Toko:</label>
           <select name="shop_id" class="form-control form-control-sm" onchange="this.form.submit()">
-            <option value="">— Semua —</option>
+            <option value="">- Semua -</option>
             @foreach($shops as $shop)
               <option value="{{ $shop->id }}" {{ request('shop_id') == $shop->id ? 'selected' : '' }}>{{ $shop->nama }}</option>
             @endforeach

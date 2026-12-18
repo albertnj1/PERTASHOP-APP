@@ -209,7 +209,7 @@
                             <select name="shift_schedule_id" class="form-control" required>
                                 @forelse($mySchedules as $sch)
                                     <option value="{{ $sch->id }}">
-                                        {{ $sch->tanggal->format('d M Y') }} — Shift Ke-{{ $sch->shift_ke }}
+                                        {{ $sch->tanggal->format('d M Y') }} - Shift Ke-{{ $sch->shift_ke }}
                                     </option>
                                 @empty
                                     <option value="">(Tidak ada jadwal shift mendatang)</option>

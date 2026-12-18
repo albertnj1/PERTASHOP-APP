@@ -299,9 +299,9 @@
       <div class="panel-head d-flex align-items-center justify-content-between px-4 py-3" style="background: #ffffff; border-bottom: 1px solid #f1f5f9;">
         <div class="panel-title font-weight-bold" style="font-size: 16px; color: #0f172a;">
           @if ($isShift)
-            <i class="fas fa-calendar-check mr-2 text-success"></i>Kalender Shift — {{ \Carbon\Carbon::createFromDate($year, $month, 1)->translatedFormat('F Y') }}
+            <i class="fas fa-calendar-check mr-2 text-success" aria-hidden="true"></i>Kalender Shift ({{ \Carbon\Carbon::createFromDate($year, $month, 1)->translatedFormat('F Y') }})
           @else
-            <i class="fas fa-calendar-alt mr-2 text-primary"></i>Presensi & Jadwal Harian — {{ \Carbon\Carbon::createFromDate($year, $month, 1)->translatedFormat('F Y') }}
+            <i class="fas fa-calendar-alt mr-2 text-primary" aria-hidden="true"></i>Presensi & Jadwal Harian ({{ \Carbon\Carbon::createFromDate($year, $month, 1)->translatedFormat('F Y') }})
           @endif
         </div>
         <small class="text-muted">
@@ -350,7 +350,7 @@
                 <td class="text-center p-1 {{ $isWeekend ? 'col-weekend' : '' }}" style="vertical-align: middle;">
                   @if ($daySchedules->isEmpty())
                     @if ($isInvestor)
-                      <span class="text-muted" style="font-size: 11px;">—</span>
+                      <span class="text-muted" style="font-size: 11px;">-</span>
                     @else
                       <button type="button" class="btn-slot-empty" 
                               onclick="openQuickAssignModal('{{ $operator->id }}', '{{ addslashes($operator->user->short_name ?? $operator->user->name) }}', '{{ $dateStr }}', '{{ $formattedIndo }}')" 
@@ -366,7 +366,7 @@
                           $shiftClass = $shiftInfo['css_class'] ?? ('shift-' . min(3, max(1, $s->shift_ke)));
                           $shiftLabel = $shiftInfo['nama'] ?? "Shift {$s->shift_ke}";
                           $badgeShort = $shiftInfo['badge_short'] ?? $s->shift_ke;
-                          $badgeTitle = "{$shiftLabel} (" . ($shiftInfo['jam_label'] ?? '') . ") — Status: " . ucfirst($s->status) . ($s->keterangan ? " ({$s->keterangan})" : '');
+                          $badgeTitle = "{$shiftLabel} (" . ($shiftInfo['jam_label'] ?? '') . ") - Status: " . ucfirst($s->status) . ($s->keterangan ? " ({$s->keterangan})" : '');
                         @endphp
                         <span class="shift-pill {{ $shiftClass }}" 
                               title="{{ $badgeTitle }}"
@@ -620,12 +620,12 @@
           <div class="form-group mb-3">
             <label style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase;">Status Kehadiran</label>
             <select name="status" class="form-control form-control-sm font-weight-bold" style="border-radius: 10px;" required>
-              <option value="hadir">✅ Hadir (Masuk Kerja Penuh)</option>
-              <option value="alpha">❌ Alpha (Tidak Hadir)</option>
-              <option value="izin">⚠️ Izin</option>
-              <option value="sakit">🩺 Sakit</option>
-              <option value="libur">☕ Libur / Diliburkan</option>
-              <option value="dijadwalkan">🗓️ Terjadwal</option>
+              <option value="hadir">Hadir (Masuk Kerja Penuh)</option>
+              <option value="alpha">Alpha (Tidak Hadir)</option>
+              <option value="izin">Izin</option>
+              <option value="sakit">Sakit</option>
+              <option value="libur">Libur / Diliburkan</option>
+              <option value="dijadwalkan">Terjadwal</option>
             </select>
           </div>
 
@@ -871,7 +871,7 @@
       <div class="modal-header px-4 py-3" style="background: linear-gradient(135deg, #0f766e 0%, #064e3b 100%); color: #ffffff;">
         <div>
           <h5 class="modal-title font-weight-bold mb-0" style="font-size: 16px;">
-            <i class="fas fa-magic mr-1 text-warning"></i> Generator Pola Shift 1 Bulan — {{ $selectedShop->nama }}
+            <i class="fas fa-magic mr-1 text-warning" aria-hidden="true"></i> Generator Pola Shift 1 Bulan ({{ $selectedShop->nama }})
           </h5>
           <small style="color: #a7f3d0;">Otomatisasi pengisian jadwal kerja rotasi operator</small>
         </div>
@@ -903,17 +903,17 @@
           <div class="form-group mb-3">
             <label style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase;">Pilih Pola Rotasi</label>
             <select name="pola" id="bulk-pola-select" class="form-control form-control-sm font-weight-bold" style="border-radius: 8px;" onchange="togglePolaOptions(this.value)">
-              <option value="2p_2s_1l">⚡ Pola Rotasi (2 Hari Shift 1, 2 Hari Shift 2, 1 Hari Libur)</option>
+              <option value="2p_2s_1l">Pola Rotasi (2 Hari Shift 1, 2 Hari Shift 2, 1 Hari Libur)</option>
               @if(isset($shiftConfig['shifts'][1]))
-                <option value="full_pagi">☀️ Full {{ $shiftConfig['shifts'][1]['nama'] }} (Setiap Hari)</option>
+                <option value="full_pagi">Full {{ $shiftConfig['shifts'][1]['nama'] }} (Setiap Hari)</option>
               @endif
               @if(isset($shiftConfig['shifts'][2]))
-                <option value="full_siang">🌙 Full {{ $shiftConfig['shifts'][2]['nama'] }} (Setiap Hari)</option>
+                <option value="full_siang">Full {{ $shiftConfig['shifts'][2]['nama'] }} (Setiap Hari)</option>
               @endif
               @if(isset($shiftConfig['shifts'][3]))
-                <option value="full_long">⏱️ Full {{ $shiftConfig['shifts'][3]['nama'] }} (Setiap Hari)</option>
+                <option value="full_long">Full {{ $shiftConfig['shifts'][3]['nama'] }} (Setiap Hari)</option>
               @endif
-              <option value="fixed">⚙️ Tetapkan 1 Nomor Shift Tertentu</option>
+              <option value="fixed">Tetapkan 1 Nomor Shift Tertentu</option>
             </select>
           </div>
 

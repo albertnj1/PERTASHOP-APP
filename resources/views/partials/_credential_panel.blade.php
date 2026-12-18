@@ -59,10 +59,10 @@
                 @if($credPlain !== null)
                     <code id="cred-current-pass" data-visible="0">••••••••••••</code>
                     <button type="button" class="btn btn-xs btn-link p-0" id="btn-reveal-current" title="Tampilkan sandi aktif"><i class="fas fa-eye"></i></button>
-                    @if($credWeak)<span class="badge badge-danger">lemah — wajib diganti</span>@endif
+                    @if($credWeak)<span class="badge badge-danger">lemah - wajib diganti</span>@endif
                 @else
                     <span class="badge badge-secondary">Tidak dapat ditampilkan</span>
-                    <small class="text-muted">(tersimpan sebagai hash satu arah — klik <b>Generate &amp; Salin Sandi Baru</b>)</small>
+                    <small class="text-muted">(tersimpan sebagai hash satu arah; klik <b>Generate &amp; Salin Sandi Baru</b>)</small>
                 @endif
             </div>
             <div class="cred-row"><span>Terakhir Diubah</span><span>{{ optional($credUser?->password_changed_at)->translatedFormat('d M Y H:i') ?? 'belum pernah' }}</span></div>

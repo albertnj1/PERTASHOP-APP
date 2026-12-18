@@ -6,7 +6,7 @@
   <div class="container-fluid">
     <div class="row mb-2">
       <div class="col-sm-6">
-        <h1 class="m-0">👤 Assign Operator ke Sistem Penggajian</h1>
+        <h1 class="m-0"><i class="fas fa-user-cog mr-2 text-success" aria-hidden="true"></i>Assign Operator ke Sistem Penggajian</h1>
       </div>
       <div class="col-sm-6 text-right">
         <a href="{{ route('payroll-operator-assignments.index') }}" class="btn btn-secondary btn-sm">
@@ -39,7 +39,7 @@
               <div class="form-group">
                 <label class="font-weight-bold">Pertashop <span class="text-danger">*</span></label>
                 <select name="shop_id" id="shop_id" class="form-control" required onchange="loadDependents(this.value)">
-                  <option value="">— Pilih Toko —</option>
+                  <option value="">- Pilih Toko -</option>
                   @foreach($shops as $shop)
                     <option value="{{ $shop->id }}" {{ old('shop_id') == $shop->id ? 'selected' : '' }}>{{ $shop->nama }}</option>
                   @endforeach
@@ -49,7 +49,7 @@
               <div class="form-group">
                 <label class="font-weight-bold">Operator <span class="text-danger">*</span></label>
                 <select name="operator_id" id="operator_id" class="form-control" required>
-                  <option value="">— Pilih Toko dulu —</option>
+                  <option value="">- Pilih Toko dulu -</option>
                   @foreach($operators as $op)
                     <option value="{{ $op->id }}" {{ old('operator_id') == $op->id ? 'selected' : '' }}>{{ $op->user?->name }}</option>
                   @endforeach
@@ -59,7 +59,7 @@
               <div class="form-group">
                 <label class="font-weight-bold">Sistem Penggajian <span class="text-danger">*</span></label>
                 <select name="payroll_system_id" id="payroll_system_id" class="form-control" required>
-                  <option value="">— Pilih Toko dulu —</option>
+                  <option value="">- Pilih Toko dulu -</option>
                   @foreach($systems as $sys)
                     <option value="{{ $sys->id }}" {{ old('payroll_system_id') == $sys->id ? 'selected' : '' }}>{{ $sys->nama_sistem }}</option>
                   @endforeach
@@ -101,8 +101,8 @@ function loadDependents(shopId) {
   const sysSelect = document.getElementById('payroll_system_id');
 
   if (!shopId) {
-    opSelect.innerHTML  = '<option value="">— Pilih Toko dulu —</option>';
-    sysSelect.innerHTML = '<option value="">— Pilih Toko dulu —</option>';
+    opSelect.innerHTML  = '<option value="">- Pilih Toko dulu -</option>';
+    sysSelect.innerHTML = '<option value="">- Pilih Toko dulu -</option>';
     return;
   }
 
@@ -110,7 +110,7 @@ function loadDependents(shopId) {
   fetch(`/payroll-operator-assignments/operators-by-shop/${shopId}`)
     .then(r => r.json())
     .then(data => {
-      opSelect.innerHTML = '<option value="">— Pilih Operator —</option>';
+      opSelect.innerHTML = '<option value="">- Pilih Operator -</option>';
       data.forEach(op => {
         opSelect.innerHTML += `<option value="${op.id}">${op.name}</option>`;
       });
@@ -120,7 +120,7 @@ function loadDependents(shopId) {
   fetch(`/payroll-systems/by-shop/${shopId}`)
     .then(r => r.json())
     .then(data => {
-      sysSelect.innerHTML = '<option value="">— Pilih Sistem Penggajian —</option>';
+      sysSelect.innerHTML = '<option value="">- Pilih Sistem Penggajian -</option>';
       data.forEach(sys => {
         sysSelect.innerHTML += `<option value="${sys.id}">${sys.nama_sistem}</option>`;
       });

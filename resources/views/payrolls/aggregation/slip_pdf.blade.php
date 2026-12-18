@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <title>Slip Gaji — {{ $detail->operator->user->name ?? $detail->operator->nama ?? 'Operator' }}</title>
+  <title>Slip Gaji | {{ $detail->operator->user->name ?? $detail->operator->nama ?? 'Operator' }}</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: 'Segoe UI', Arial, sans-serif; background: #f1f5f9; color: #1e293b; padding: 30px; }
@@ -182,9 +182,9 @@
   $ratePerLiter = $system ? floatval($system->rate_per_liter ?? 0) : 0;
 
   $schemeLabelMap = [
-    'komisi_murni'    => '⛽ Komisi Murni — Liter × Tarif/Liter',
-    'gaji_pokok_murni'=> '💰 Gaji Pokok Murni — Flat Bulanan',
-    'hibrid'          => '🔀 Hibrid — Gaji Pokok + Komisi Liter',
+    'komisi_murni'    => 'Komisi Murni - Liter × Tarif/Liter',
+    'gaji_pokok_murni'=> 'Gaji Pokok Murni - Flat Bulanan',
+    'hibrid'          => 'Hibrid - Gaji Pokok + Komisi Liter',
   ];
   $schemeLabel = $schemeLabelMap[$tipeSkema] ?? $tipeSkema;
 @endphp
@@ -196,13 +196,13 @@
     <div>
       <div class="title">Slip Gaji Operator</div>
       <div class="subtitle">
-        Pertashop {{ $detail->period->shop->nama ?? '—' }}
-        &nbsp;•&nbsp;
+        Pertashop {{ $detail->period->shop->nama ?? '-' }}
+        &nbsp;|&nbsp;
         Periode
         @php
           $bulan = $detail->period->bulan ?? null;
           $tahun = $detail->period->tahun ?? null;
-          $bln   = $bulan ? \Carbon\Carbon::createFromDate($tahun, $bulan, 1)->translatedFormat('F Y') : ($detail->period->year_month ?? '—');
+          $bln   = $bulan ? \Carbon\Carbon::createFromDate($tahun, $bulan, 1)->translatedFormat('F Y') : ($detail->period->year_month ?? '-');
         @endphp
         {{ $bln }}
       </div>
@@ -222,7 +222,7 @@
   <div class="info-block">
     <div>
       <dt>Nama Operator</dt>
-      <dd>{{ $detail->operator->user->name ?? $detail->operator->nama ?? '—' }}</dd>
+      <dd>{{ $detail->operator->user->name ?? $detail->operator->nama ?? '-' }}</dd>
     </div>
     <div>
       <dt>ID / Kode</dt>
@@ -230,11 +230,11 @@
     </div>
     <div>
       <dt>Cabang</dt>
-      <dd>{{ $detail->period->shop->nama ?? '—' }}</dd>
+      <dd>{{ $detail->period->shop->nama ?? '-' }}</dd>
     </div>
     <div>
       <dt>Hari Kerja</dt>
-      <dd>{{ $detail->total_hari_kerja ?? '—' }} hari</dd>
+      <dd>{{ $detail->total_hari_kerja ?? '-' }} hari</dd>
     </div>
   </div>
 
@@ -394,7 +394,7 @@
   {{-- Warning: Sisa Kurang Bayar --}}
   @if($sisaKurangBayar > 0)
   <div class="kurang-box">
-    <div class="kurang-icon">⚠️</div>
+    <div class="kurang-icon">!</div>
     <div class="kurang-label">Sisa Kurang Bayar (dibawa ke periode berikutnya)</div>
     <div class="kurang-amount">Rp {{ number_format($sisaKurangBayar, 0, ',', '.') }}</div>
   </div>

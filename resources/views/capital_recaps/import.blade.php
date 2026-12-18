@@ -39,7 +39,7 @@
                             <option value="">-- Pilih Pertashop --</option>
                             @foreach($shops as $shop)
                                 <option value="{{ $shop->id }}" {{ old('shop_id') == $shop->id ? 'selected' : '' }}>
-                                    {{ $shop->kode }} — {{ $shop->nama }}
+                                    {{ $shop->kode }} - {{ $shop->nama }}
                                 </option>
                             @endforeach
                         </select>
@@ -76,24 +76,23 @@
                     <div class="col-md-12 mb-3">
                         <label class="form-label font-weight-bold">File Excel (.xlsx / .xls) <span class="text-danger">*</span></label>
 
-                        {{-- Visible styled input --}}
-                        <div id="drop-area" style="border: 2px dashed #adb5bd; border-radius: 8px; background: #f8f9fa; padding: 32px; text-align: center; cursor: pointer; transition: all 0.2s;"
-                             onclick="document.getElementById('excel_file').click();"
+                        {{-- Native label file trigger --}}
+                        <label for="excel_file" id="drop-area" class="d-block" style="border: 2px dashed #adb5bd; border-radius: 8px; background: #f8f9fa; padding: 32px; text-align: center; cursor: pointer; transition: border-color 0.15s, background-color 0.15s;"
                              ondragover="event.preventDefault(); this.style.borderColor='#28a745'; this.style.background='#e8f5e9';"
                              ondragleave="this.style.borderColor='#adb5bd'; this.style.background='#f8f9fa';"
                              ondrop="onFileDrop(event)">
                             <div id="upload-placeholder">
-                                <i class="fas fa-cloud-upload-alt fa-3x text-muted" style="display:block; margin-bottom:12px;"></i>
+                                <i class="fas fa-cloud-upload-alt fa-3x text-muted" style="display:block; margin-bottom:12px;" aria-hidden="true"></i>
                                 <p style="margin:0; font-weight:600; color:#555;">Klik di sini atau drag &amp; drop file Excel</p>
-                                <p style="margin:4px 0 0; font-size:13px; color:#888;">Format: .xlsx atau .xls &nbsp;|&nbsp; Nama sheet contoh: <strong>Juli 2025</strong>, <strong>Agustus 2025</strong></p>
+                                <p style="margin:4px 0 0; font-size:13px; color:#475569;">Format: .xlsx atau .xls &nbsp;|&nbsp; Nama sheet contoh: <strong>Juli 2025</strong>, <strong>Agustus 2025</strong></p>
                             </div>
                             <div id="file-selected" style="display:none;">
-                                <i class="fas fa-file-excel fa-3x" style="color:#1D6F42; display:block; margin-bottom:10px;"></i>
+                                <i class="fas fa-file-excel fa-3x" style="color:#1D6F42; display:block; margin-bottom:10px;" aria-hidden="true"></i>
                                 <p style="margin:0; font-weight:700;" id="fname"></p>
-                                <p style="margin:2px 0 0; font-size:13px; color:#888;" id="fsize"></p>
-                                <span style="color:#28a745; font-size:13px;"><i class="fas fa-check-circle"></i> File siap diproses</span>
+                                <p style="margin:2px 0 0; font-size:13px; color:#475569;" id="fsize"></p>
+                                <span style="color:#047857; font-size:13px;"><i class="fas fa-check-circle" aria-hidden="true"></i> File siap diproses</span>
                             </div>
-                        </div>
+                        </label>
 
                         {{-- Input yang benar-benar visible tapi tersembunyi visual --}}
                         <input type="file"
@@ -179,7 +178,7 @@
                         ? '<span class="badge badge-success" style="font-size:12px;padding:5px 10px;"><i class="fas fa-check"></i> ' + name + '</span>'
                         : '<span class="badge badge-secondary" style="font-size:12px;padding:5px 10px;"><i class="fas fa-times"></i> ' + name + ' <small>(dilewati)</small></span>';
                 });
-                html += '</div><small class="text-muted d-block mt-2">✅ Hijau = dikenali &nbsp; ⬜ Abu = akan dilewati</small>';
+                html += '</div><small class="text-muted d-block mt-2"><span class="text-success font-weight-bold">Hijau</span> = dikenali &nbsp;|&nbsp; <span class="text-secondary font-weight-bold">Abu</span> = akan dilewati</small>';
                 sheetList.innerHTML  = html;
                 sheetPreview.style.display = 'block';
             } catch(err) {

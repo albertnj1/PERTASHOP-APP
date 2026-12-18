@@ -1,5 +1,5 @@
 <!-- ================= MOBILE BACKDROP ================= -->
-<div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleMobileSidebar()"></div>
+<button type="button" class="sidebar-backdrop" id="sidebarBackdrop" aria-label="Tutup menu navigasi" onclick="toggleMobileSidebar()"></button>
 
 <div class="wrapper">
     <nav class="main-header navbar navbar-expand-md navbar-light navbar-white">

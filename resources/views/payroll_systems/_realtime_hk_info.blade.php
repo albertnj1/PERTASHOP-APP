@@ -11,7 +11,7 @@
 <div class="p-3 rounded" style="background: #f0fdf4; border: 1px solid #bbf7d0;" data-days-in-month="{{ $jumlahHariBulan }}" id="realtime-hk-box">
   <div class="d-flex align-items-center justify-content-between mb-1">
     <span class="font-weight-bold" style="font-size: 12.5px; color: #065f46;">
-      <i class="fas fa-calendar-check mr-1"></i> Pembagi Hari Kerja (HK) — Otomatis Real-Time per Bulan
+      <i class="fas fa-calendar-check mr-1" aria-hidden="true"></i> Pembagi Hari Kerja (HK) Otomatis Real-Time per Bulan
     </span>
     <span class="badge badge-success" style="font-size: 11px;">
       {{ $bulanLabel }}: <span id="hk-preview-value">{{ $hkBulanSekarang }}</span> HK

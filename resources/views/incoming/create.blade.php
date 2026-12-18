@@ -53,7 +53,7 @@
 
                                     {{-- SO Trips (Multi-Trip) - Ditampilkan pertama --}}
                                     @if(isset($pendingSoTrips) && $pendingSoTrips->count() > 0)
-                                    <optgroup label="📦 Order SO (Multi-Trip)">
+                                    <optgroup label="Order SO (Multi-Trip)">
                                         @foreach ($pendingSoTrips as $trip)
                                             <option value="so_trip_{{ $trip->id }}"
                                                 @selected(old('so_order_trip_id') == $trip->id)
@@ -70,7 +70,7 @@
 
                                     {{-- Legacy Purchases (SO Lama) --}}
                                     @if($purchases->count() > 0)
-                                    <optgroup label="📋 Pembelian DO (Legacy)">
+                                    <optgroup label="Pembelian DO (Legacy)">
                                         @foreach ($purchases as $purchase)
                                             <option value="{{ $purchase->id }}" @selected($purchase->id == old('purchase_id'))
                                                 data-type="purchase"
@@ -236,7 +236,7 @@
                         </div>
 
                         <div class="form-group row">
-                            <label for="penerimaan_real" class="col-sm-4 col-form-label text-success font-weight-bold">✅ Penerimaan Real (🅱️-🅰️)</label>
+                            <label for="penerimaan_real" class="col-sm-4 col-form-label text-success font-weight-bold"><i class="fas fa-check-circle mr-1" aria-hidden="true"></i>Penerimaan Real (B-A)</label>
                             <div class="col-sm-8">
                                 <div class="input-group">
                                     <input type="number" step="0.01" class="form-control @error('penerimaan_real') is-invalid @enderror" id="penerimaan_real" name="penerimaan_real" value="{{ old('penerimaan_real') }}" readonly style="background-color: #e8f5e9; font-weight: bold;">
@@ -337,7 +337,7 @@
                     let soNum = selectedOption.data('so-number');
                     let supplier = selectedOption.data('supplier');
                     let volume = parseFloat(selectedOption.data('volume')) || 0;
-                    $('#so-trip-detail').text(`${soNum} — Supplier: ${supplier} — Volume: ${volume.toLocaleString('id-ID')} L`);
+                    $('#so-trip-detail').text(`${soNum} | Supplier: ${supplier} | Volume: ${volume.toLocaleString('id-ID')} L`);
                     $('#so-trip-info').slideDown(200);
                 } else {
                     // Legacy purchase dipilih atau kosong

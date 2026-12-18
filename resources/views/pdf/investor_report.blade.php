@@ -2,7 +2,7 @@
 <html>
 <head>
     <meta charset="utf-8">
-    <title>Laporan Hasil Investasi — {{ $investor->name ?? 'Investor' }}</title>
+    <title>Laporan Hasil Investasi | {{ $investor->name ?? 'Investor' }}</title>
     <style>
         body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 11px; color: #333; margin: 0; padding: 20px; }
         .header { text-align: center; border-bottom: 2px solid #1e40af; padding-bottom: 12px; margin-bottom: 20px; }
@@ -40,7 +40,7 @@
                 <td class="label">No HP:</td>
                 <td>{{ $investor->no_hp ?? '-' }}</td>
                 <td class="label">Bank Rekening:</td>
-                <td>{{ $investor->nama_bank ?? '-' }} — {{ $investor->no_rekening ?? '-' }} (a.n {{ $investor->atas_nama_rekening ?? '-' }})</td>
+                <td>{{ $investor->nama_bank ?? '-' }} / {{ $investor->no_rekening ?? '-' }} (a.n {{ $investor->atas_nama_rekening ?? '-' }})</td>
             </tr>
         </table>
     </div>
@@ -85,7 +85,7 @@
     <div class="footer">
         <table style="width: 100%;">
             <tr>
-                <td style="text-align: left;">Dokumen resmi SAL Pertashop — Harap simpan sebagai bukti cetak bagi hasil.</td>
+                <td style="text-align: left;">Dokumen resmi SAL Pertashop. Harap simpan sebagai bukti cetak bagi hasil.</td>
                 <td style="text-align: right;">Hal 1 / 1</td>
             </tr>
         </table>

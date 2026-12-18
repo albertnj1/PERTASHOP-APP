@@ -2,7 +2,7 @@
 <html>
 <head>
     <meta charset="utf-8">
-    <title>Laporan Bulanan — {{ $report->shop->nama ?? 'Pertashop' }}</title>
+    <title>Laporan Bulanan | {{ $report->shop->nama ?? 'Pertashop' }}</title>
     <style>
         body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 11px; color: #333; margin: 0; padding: 15px; }
         .header { text-align: center; border-bottom: 2px solid #004085; padding-bottom: 10px; margin-bottom: 15px; }
@@ -25,7 +25,7 @@
 
     <div class="header">
         <h2>LAPORAN BULANAN PERTASHOP</h2>
-        <p><strong>{{ $report->shop->nama ?? '-' }}</strong> — {{ $report->bulan_tahun }}</p>
+        <p><strong>{{ $report->shop->nama ?? '-' }}</strong> ({{ $report->bulan_tahun }})</p>
     </div>
 
     <table class="meta-table">
@@ -135,7 +135,7 @@
     <div class="footer">
         <table style="width: 100%;">
             <tr>
-                <td style="text-align: left;">Dokumen resmi sistem SAL Pertashop — Digenerate pada: {{ now()->translatedFormat('d F Y H:i') }}</td>
+                <td style="text-align: left;">Dokumen resmi sistem SAL Pertashop | Digenerate pada: {{ now()->translatedFormat('d F Y H:i') }}</td>
                 <td style="text-align: right;">Halaman 1 dari 1</td>
             </tr>
         </table>

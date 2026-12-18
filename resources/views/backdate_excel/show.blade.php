@@ -1,5 +1,5 @@
 @extends('layouts.master')
-@section('title', 'Pratinjau File Excel — ' . $backdateExcelFile->original_filename)
+@section('title', 'Pratinjau File Excel - ' . $backdateExcelFile->original_filename)
 
 @push('style')
 <style>
@@ -1397,10 +1397,10 @@ document.addEventListener('DOMContentLoaded', function() {
         // Clean navigation bar
         sheetsNavEl.innerHTML = '';
         
-        // 1. TAB UTAMA: "📌 Kesimpulan Laporan"
+        // 1. TAB UTAMA: Kesimpulan Laporan
         const summaryBtn = document.createElement('button');
         summaryBtn.className = 'excel-tab-btn active';
-        summaryBtn.innerHTML = '<i class="fas fa-chart-pie"></i> 📌 Kesimpulan Laporan';
+        summaryBtn.innerHTML = '<i class="fas fa-chart-pie" aria-hidden="true"></i> Kesimpulan Laporan';
 
         summaryBtn.addEventListener('click', function() {
             Array.from(sheetsNavEl.querySelectorAll('.excel-tab-btn')).forEach(btn => {

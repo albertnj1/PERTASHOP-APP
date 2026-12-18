@@ -5,20 +5,20 @@
 <style>
   :root {
     --emerald-light: #ecfdf5;
-    --emerald-main: #059669;
-    --emerald-dark: #064e3b;
-    --rose-light: #fff1f2;
-    --rose-main: #e11d48;
-    --blue-light: #eff6ff;
-    --blue-main: #2563eb;
-    --amber-light: #fef3c7;
-    --amber-main: #d97706;
-    --teal-light: #f0fdfa;
-    --teal-main: #0d9488;
+    --emerald-main: #047857;
+    --emerald-dark: #14261b;
+    --rose-light: #fef2f2;
+    --rose-main: #b91c1c;
+    --blue-light: #ecfdf5;
+    --blue-main: #047857;
+    --amber-light: #fffbeb;
+    --amber-main: #b45309;
+    --teal-light: #f1f5f9;
+    --teal-main: #14261b;
   }
 
   body {
-    background-color: #f8fafc;
+    background-color: #f4f6f3;
   }
 
   /* ─── 1. KPI Metric Cards 6-Column Grid ──────────────────────────────── */
@@ -43,40 +43,33 @@
 
   .kpi-card {
     background: #ffffff;
-    border-radius: 18px;
+    border-radius: 12px;
     border: 1px solid #e2e8f0;
     padding: 16px 18px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.02);
-    transition: all 0.25s ease;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     min-height: 110px;
     position: relative;
-    overflow: hidden;
+  }
+
+  .kpi-card.kpi-focal {
+    background: #14261b;
+    border-color: #14261b;
+    color: #ffffff;
+  }
+
+  .kpi-card.kpi-focal .kpi-label,
+  .kpi-card.kpi-focal .kpi-sub {
+    color: rgba(255, 255, 255, 0.88);
   }
 
   .kpi-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
     border-color: #cbd5e1;
   }
-
-  .kpi-card::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 4px;
-    height: 100%;
-  }
-
-  .kpi-card.kpi-emerald::before { background: var(--emerald-main); }
-  .kpi-card.kpi-amber::before { background: var(--amber-main); }
-  .kpi-card.kpi-blue::before { background: var(--blue-main); }
-  .kpi-card.kpi-teal::before { background: var(--teal-main); }
-  .kpi-card.kpi-rose::before { background: var(--rose-main); }
-  .kpi-card.kpi-dark-emerald::before { background: var(--emerald-dark); }
 
   .kpi-header {
     display: flex;
@@ -88,15 +81,13 @@
   .kpi-label {
     font-size: 11.5px;
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: #64748b;
+    color: #475569;
   }
 
   .kpi-icon-badge {
     width: 28px;
     height: 28px;
-    border-radius: 8px;
+    border-radius: 6px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -108,12 +99,13 @@
     font-weight: 800;
     letter-spacing: -0.02em;
     line-height: 1.2;
+    font-variant-numeric: tabular-nums;
   }
 
   .kpi-sub {
-    font-size: 11px;
-    font-weight: 600;
-    color: #94a3b8;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: #475569;
     margin-top: 4px;
   }
 
@@ -140,40 +132,30 @@
   .outlet-pill-card {
     background: #ffffff;
     border: 1px solid #e2e8f0;
-    border-radius: 16px;
+    border-radius: 12px;
     padding: 14px 16px;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.02);
-    transition: all 0.2s ease;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    transition: border-color 0.15s ease;
   }
 
   .outlet-pill-card:hover {
-    border-color: #10b981;
-    transform: translateY(-2px);
-    box-shadow: 0 6px 18px rgba(16, 185, 129, 0.08);
+    border-color: #047857;
   }
 
   .live-dot {
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background-color: #10b981;
+    background-color: #047857;
     display: inline-block;
-    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
-    animation: pulse-dot 2s infinite;
-  }
-
-  @keyframes pulse-dot {
-    0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
-    70% { box-shadow: 0 0 0 5px rgba(16, 185, 129, 0); }
-    100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
   }
 
   /* ─── 3. Dashboard Panels ────────────────────────────────────────────── */
   .dash-panel {
     background: #ffffff;
     border: 1px solid #e2e8f0;
-    border-radius: 20px;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.02);
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     overflow: hidden;
     margin-bottom: 24px;
   }
@@ -230,8 +212,7 @@
   .dash-table th {
     font-size: 11px;
     font-weight: 700;
-    text-transform: uppercase;
-    color: #64748b;
+    color: #475569;
     background: #f8fafc;
     border-top: none !important;
     border-bottom: 1px solid #e2e8f0 !important;
@@ -254,8 +235,7 @@
 @section('content')
 @php
   $palette = [
-      '#059669', '#2563eb', '#d97706', '#8b5cf6', '#0d9488', '#e11d48',
-      '#4b5c6b', '#c96b8e', '#8fb339', '#3b82f6'
+      '#047857', '#14261b', '#b45309', '#334155', '#065f46', '#785312'
   ];
   $shopColors = [];
   $shopColorsByName = [];
@@ -296,8 +276,8 @@
 {{-- ─── HEADER UTAMA & FILTER ─────────────────────────────────────────────── --}}
 <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap" style="gap: 16px;">
   <div>
-    <h1 class="page-title mb-1" style="font-size: 24px; font-weight: 900; color: #0f172a;">Dashboard Utama</h1>
-    <p class="text-muted mb-0" style="font-size: 13px;">Executive summary kinerja operasional, penjualan BBM, margin, dan arus kas seluruh cabang.</p>
+    <h1 class="page-title mb-1" style="font-size: 24px; font-weight: 800; color: #0f172a;">Dashboard Utama</h1>
+    <p class="mb-0" style="font-size: 13px; color: #475569;">Ringkasan kinerja operasional, penjualan BBM, margin, dan arus kas seluruh cabang.</p>
   </div>
 
   <div class="d-flex align-items-center flex-wrap" style="gap: 10px;">
@@ -380,27 +360,28 @@
     <div class="kpi-sub">Operasional &amp; gaji</div>
   </div>
 
-  {{-- Card 6: Laba Bersih --}}
-  <div class="kpi-card kpi-dark-emerald">
+  {{-- Card 6: Laba Bersih (Focal Point) --}}
+  <div class="kpi-card kpi-focal">
     <div class="kpi-header">
       <span class="kpi-label">Laba Bersih</span>
-      <div class="kpi-icon-badge" style="background: #d1fae5; color: var(--emerald-dark);">
-        <i class="fas fa-wallet"></i>
+      <div class="kpi-icon-badge" style="background: rgba(255,255,255,0.14); color: #ffffff;">
+        <i class="fas fa-wallet" aria-hidden="true"></i>
       </div>
     </div>
-    <div class="kpi-val" style="color: var(--emerald-dark);">{{ formatRp($totals['laba_bersih']) }}</div>
+    <div class="kpi-val" style="color: #ffffff;">{{ formatRp($totals['laba_bersih']) }}</div>
     <div class="kpi-sub">Net corporate &amp; investor</div>
   </div>
 
 </div>
 
-{{-- ─── 2. RINGKASAN 6 OUTLET PERTASHOP (GRID 6 KOLOM SEJAJAR) ───────────── --}}
+<h2 class="h6 font-weight-bold mb-2" style="color: #0f172a;">Harga Aktif &amp; Margin per Cabang</h2>
+{{-- ─── 2. RINGKASAN OUTLET PERTASHOP ───────────────────────────────────── --}}
 <div class="outlet-grid-6">
   @foreach($summaries as $s)
     @php
       $s_name = $s['shop']->nama ?? '-';
       $s_id = $s['shop']->id ?? 0;
-      $s_color = $shopColors[$s_id] ?? '#059669';
+      $s_color = $shopColors[$s_id] ?? '#047857';
       $hj = $s['harga_jual_aktif'] ?? 0;
       $hb = $s['harga_beli_aktif'] ?? 0;
       $margin = $hj - $hb;
@@ -409,7 +390,7 @@
     <div class="outlet-pill-card">
       <div class="d-flex align-items-center justify-content-between mb-2">
         <div class="d-flex align-items-center" style="gap: 6px; overflow: hidden;">
-          <span class="live-dot"></span>
+          <span class="live-dot" aria-hidden="true"></span>
           <span class="font-weight-bold text-truncate" style="font-size: 13px; color: #0f172a;" title="{{ $s_name }}">
             {{ $s_name }}
           </span>
@@ -419,21 +400,21 @@
         </span>
       </div>
 
-      <div class="d-flex justify-content-between mb-1" style="font-size: 11.5px; color: #64748b;">
+      <div class="d-flex justify-content-between mb-1" style="font-size: 11.5px; color: #475569;">
         <span>Harga Jual:</span>
-        <span style="font-weight: 700; color: #059669;">Rp {{ number_format($hj, 0, ',', '.') }}</span>
+        <span style="font-weight: 700; color: #047857;">Rp {{ number_format($hj, 0, ',', '.') }}</span>
       </div>
-      <div class="d-flex justify-content-between mb-1" style="font-size: 11.5px; color: #64748b;">
+      <div class="d-flex justify-content-between mb-1" style="font-size: 11.5px; color: #475569;">
         <span>Harga Beli:</span>
         <span style="font-weight: 600; color: #334155;">Rp {{ number_format($hb, 0, ',', '.') }}</span>
       </div>
       <div class="d-flex justify-content-between pt-1 border-top" style="font-size: 11.5px; border-color: #f1f5f9 !important;">
         <span class="font-weight-bold" style="color: #475569;">Margin:</span>
-        <span style="font-weight: 800; color: {{ $margin >= 0 ? '#059669' : '#e11d48' }};">
+        <span style="font-weight: 800; color: {{ $margin >= 0 ? '#047857' : '#b91c1c' }};">
           {{ $margin < 0 ? '-' : '' }}Rp {{ number_format(abs($margin), 0, ',', '.') }}
         </span>
       </div>
-      <div class="text-muted mt-1 text-truncate" style="font-size: 10px;">
+      <div class="mt-1 text-truncate" style="font-size: 10.5px; color: #475569;">
         Efektif: {{ $berlaku }}
       </div>
     </div>

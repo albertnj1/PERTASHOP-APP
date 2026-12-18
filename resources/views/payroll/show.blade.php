@@ -1,5 +1,5 @@
 @extends('layouts.master')
-@section('title', 'Detail Penggajian — ' . $payroll->periode_label)
+@section('title', 'Detail Penggajian - ' . $payroll->periode_label)
 
 @push('style')
 <style>
@@ -26,7 +26,7 @@
 <div class="d-flex align-items-center justify-content-between mb-4">
   <div>
     <h1 class="page-title mb-1">
-      Penggajian — {{ $payroll->periode_label }}
+      Penggajian ({{ $payroll->periode_label }})
       <span class="ml-2">
         @if($payroll->isFinal())
           <span class="status-pill" style="background:#dcfce7; color:#15803d;">Final</span>
@@ -174,7 +174,7 @@
                 @if(!$payroll->payrollSystem->isKomisiMurni() && $detail->gaji_pokok > 0)
                   Rp {{ number_format($detail->gaji_pokok, 2, ',', '.') }}
                 @else
-                  <span class="text-muted">—</span>
+                  <span class="text-muted">-</span>
                 @endif
               </td>
 
@@ -183,7 +183,7 @@
                 @if(!$payroll->payrollSystem->isGajiPokokMurni() && ($detail->gaji_variable > 0 || $payroll->payrollSystem->ada_rate_per_liter))
                   <strong>Rp {{ number_format($detail->gaji_variable, 2, ',', '.') }}</strong>
                 @else
-                  <span class="text-muted">—</span>
+                  <span class="text-muted">-</span>
                 @endif
               </td>
 
@@ -191,10 +191,10 @@
               <td class="text-right">
                 @if($payroll->isDraft())
                   @php $lemburTotal = floatval($detail->lembur) + floatval($detail->lembur_hari_raya); @endphp
-                  <span class="editable-cell" data-detail="{{ $detail->id }}" data-field="lembur"
+                  <button type="button" class="editable-cell bg-transparent border-top-0 border-left-0 border-right-0 text-right" data-detail="{{ $detail->id }}" data-field="lembur"
                     onclick="startEdit(this)">
                     Rp {{ number_format($lemburTotal, 0, ',', '.') }}
-                  </span>
+                  </button>
                   <div class="edit-wrapper d-none" id="edit-lembur-{{ $detail->id }}">
                     <div class="small text-muted mb-1">Lembur biasa:</div>
                     <input type="number" class="form-control form-control-sm edit-input mb-1"
@@ -214,9 +214,9 @@
               {{-- Bonus (editable) --}}
               <td class="text-right">
                 @if($payroll->isDraft())
-                  <span class="editable-cell" data-detail="{{ $detail->id }}" data-field="bonus" onclick="startEdit(this)">
+                  <button type="button" class="editable-cell bg-transparent border-top-0 border-left-0 border-right-0 text-right" data-detail="{{ $detail->id }}" data-field="bonus" onclick="startEdit(this)">
                     Rp {{ number_format($detail->bonus, 0, ',', '.') }}
-                  </span>
+                  </button>
                   <div class="edit-wrapper d-none" id="edit-bonus-{{ $detail->id }}">
                     <input type="number" class="form-control form-control-sm edit-input"
                       id="inp-bonus-{{ $detail->id }}" value="{{ $detail->bonus }}" min="0" step="1000">
@@ -231,9 +231,9 @@
               {{-- THR (editable) --}}
               <td class="text-right">
                 @if($payroll->isDraft())
-                  <span class="editable-cell" data-detail="{{ $detail->id }}" data-field="thr" onclick="startEdit(this)">
+                  <button type="button" class="editable-cell bg-transparent border-top-0 border-left-0 border-right-0 text-right" data-detail="{{ $detail->id }}" data-field="thr" onclick="startEdit(this)">
                     Rp {{ number_format($detail->thr, 0, ',', '.') }}
-                  </span>
+                  </button>
                   <div class="edit-wrapper d-none" id="edit-thr-{{ $detail->id }}">
                     <input type="number" class="form-control form-control-sm edit-input"
                       id="inp-thr-{{ $detail->id }}" value="{{ $detail->thr }}" min="0" step="1000">
@@ -267,9 +267,9 @@
               {{-- Potongan Tidak Masuk (editable) --}}
               <td class="text-right text-danger">
                 @if($payroll->isDraft())
-                  <span class="editable-cell" data-detail="{{ $detail->id }}" data-field="potongan_tidak_masuk" onclick="startEdit(this)">
+                  <button type="button" class="editable-cell bg-transparent border-top-0 border-left-0 border-right-0 text-right text-danger" data-detail="{{ $detail->id }}" data-field="potongan_tidak_masuk" onclick="startEdit(this)">
                     Rp {{ number_format($detail->potongan_tidak_masuk, 0, ',', '.') }}
-                  </span>
+                  </button>
                   <div class="edit-wrapper d-none" id="edit-potongan_tidak_masuk-{{ $detail->id }}">
                     <input type="number" class="form-control form-control-sm edit-input"
                       id="inp-potongan_tidak_masuk-{{ $detail->id }}" value="{{ $detail->potongan_tidak_masuk }}" min="0" step="1000">
@@ -284,9 +284,9 @@
               {{-- Kurang Setoran (editable + informative clarification context) --}}
               <td class="text-right text-danger">
                 @if($payroll->isDraft())
-                  <span class="editable-cell" data-detail="{{ $detail->id }}" data-field="kurang_setoran" onclick="startEdit(this)">
+                  <button type="button" class="editable-cell bg-transparent border-top-0 border-left-0 border-right-0 text-right text-danger" data-detail="{{ $detail->id }}" data-field="kurang_setoran" onclick="startEdit(this)">
                     Rp {{ number_format($detail->kurang_setoran, 0, ',', '.') }}
-                  </span>
+                  </button>
                   <div class="edit-wrapper d-none" id="edit-kurang_setoran-{{ $detail->id }}">
                     <input type="number" class="form-control form-control-sm edit-input"
                       id="inp-kurang_setoran-{{ $detail->id }}" value="{{ $detail->kurang_setoran }}" min="0" step="1000">
@@ -301,9 +301,9 @@
               {{-- Tabungan Gaji (editable) --}}
               <td class="text-right text-danger">
                 @if($payroll->isDraft())
-                  <span class="editable-cell" data-detail="{{ $detail->id }}" data-field="tabungan_gaji" onclick="startEdit(this)">
+                  <button type="button" class="editable-cell bg-transparent border-top-0 border-left-0 border-right-0 text-right text-danger" data-detail="{{ $detail->id }}" data-field="tabungan_gaji" onclick="startEdit(this)">
                     Rp {{ number_format($detail->tabungan_gaji, 0, ',', '.') }}
-                  </span>
+                  </button>
                   <div class="edit-wrapper d-none" id="edit-tabungan_gaji-{{ $detail->id }}">
                     <input type="number" class="form-control form-control-sm edit-input"
                       id="inp-tabungan_gaji-{{ $detail->id }}" value="{{ $detail->tabungan_gaji }}" min="0" step="1000">
@@ -318,9 +318,9 @@
               {{-- Tabungan Setoran (editable) --}}
               <td class="text-right text-danger">
                 @if($payroll->isDraft())
-                  <span class="editable-cell" data-detail="{{ $detail->id }}" data-field="tabungan_setoran" onclick="startEdit(this)">
+                  <button type="button" class="editable-cell bg-transparent border-top-0 border-left-0 border-right-0 text-right text-danger" data-detail="{{ $detail->id }}" data-field="tabungan_setoran" onclick="startEdit(this)">
                     Rp {{ number_format($detail->tabungan_setoran, 0, ',', '.') }}
-                  </span>
+                  </button>
                   <div class="edit-wrapper d-none" id="edit-tabungan_setoran-{{ $detail->id }}">
                     <input type="number" class="form-control form-control-sm edit-input"
                       id="inp-tabungan_setoran-{{ $detail->id }}" value="{{ $detail->tabungan_setoran }}" min="0" step="1000">
@@ -335,9 +335,9 @@
               {{-- Potongan Hutang (editable) --}}
               <td class="text-right text-danger">
                 @if($payroll->isDraft())
-                  <span class="editable-cell" data-detail="{{ $detail->id }}" data-field="potongan_hutang" onclick="startEdit(this)">
+                  <button type="button" class="editable-cell bg-transparent border-top-0 border-left-0 border-right-0 text-right text-danger" data-detail="{{ $detail->id }}" data-field="potongan_hutang" onclick="startEdit(this)">
                     Rp {{ number_format($detail->potongan_hutang, 0, ',', '.') }}
-                  </span>
+                  </button>
                   <div class="edit-wrapper d-none" id="edit-potongan_hutang-{{ $detail->id }}">
                     <input type="number" class="form-control form-control-sm edit-input"
                       id="inp-potongan_hutang-{{ $detail->id }}" value="{{ $detail->potongan_hutang }}" min="0" step="1000">

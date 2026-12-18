@@ -7,7 +7,7 @@
     <meta http-equiv="x-ua-compatible" content="ie=edge">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>@yield('title', 'Dashboard') — Pertashop App</title>
+    <title>@yield('title', 'Dashboard') | Pertashop App</title>
 
     <!-- Favicon -->
     <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}">
@@ -31,23 +31,53 @@
     <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap4.min.css">
     <link rel="stylesheet" href="https://cdn.datatables.net/responsive/2.5.0/css/responsive.bootstrap4.min.css">
 
-    <!-- Core App Styles & AdminLTE -->
-    <link rel="stylesheet" href="{{ asset('css/adminlte.min.css') }}?v={{ time() }}">
-    <link rel="stylesheet" href="{{ asset('css/custom-theme.css') }}?v={{ time() }}">
-    <link rel="stylesheet" href="{{ asset('css/sidebar-only.css') }}?v={{ time() }}">
-    <link rel="stylesheet" href="{{ asset('css/new-admin.css') }}?v={{ time() }}">
+    <!-- Core App Styles & AdminLTE (versioned by filemtime for proper browser caching) -->
+    @php $cssVer = fn (string $rel) => @filemtime(public_path($rel)) ?: '1'; @endphp
+    <link rel="stylesheet" href="{{ asset('css/adminlte.min.css') }}?v={{ $cssVer('css/adminlte.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/custom-theme.css') }}?v={{ $cssVer('css/custom-theme.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/sidebar-only.css') }}?v={{ $cssVer('css/sidebar-only.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/new-admin.css') }}?v={{ $cssVer('css/new-admin.css') }}">
 
     <!-- Layout Master Responsive Enhancements -->
     <style>
         :root {
             --app-sidebar-width: 250px;
             --app-topbar-height: 60px;
-            --app-bg: #f8fafc;
+            --app-bg: #f4f6f3;
             --app-card-bg: #ffffff;
             --app-border: #e2e8f0;
-            --app-primary: #00796B;
-            --app-primary-dark: #004D40;
-            --app-ink: #1e293b;
+            --app-primary: #047857;
+            --app-primary-dark: #14261b;
+            --app-ink: #0f172a;
+        }
+
+        a[href],
+        button:not(:disabled),
+        select:not(:disabled),
+        summary,
+        label[for],
+        input[type="checkbox"]:not(:disabled),
+        input[type="radio"]:not(:disabled) {
+            cursor: pointer;
+        }
+
+        button:disabled,
+        input:disabled,
+        select:disabled {
+            cursor: not-allowed;
+        }
+
+        :focus-visible {
+            outline: 2px solid var(--app-primary);
+            outline-offset: 2px;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
         }
 
         *,
@@ -232,13 +262,14 @@
         }
 
         .layout-responsive .topbar-brand-badge {
-            background: rgba(0, 121, 107, 0.08);
-            color: var(--app-primary);
+            background: #ecfdf5;
+            color: #065f46;
+            border: 1px solid #a7f3d0;
             font-size: 12px;
             font-weight: 700;
-            padding: 5px 12px;
-            border-radius: 20px;
-            letter-spacing: 0.5px;
+            padding: 5px 10px;
+            border-radius: 6px;
+            letter-spacing: 0.02em;
             display: inline-flex;
             align-items: center;
             gap: 6px;
@@ -399,16 +430,16 @@
                 width: 100% !important;
             }
 
-            /* 4. Perkecil Ukuran Tombol (.btn) */
+            /* 4. Ukuran Tombol Mobile Memenuhi Minimal Tap Target 44px */
             .btn {
-                font-size: 0.8125rem !important;
-                padding: 0.375rem 0.75rem !important;
-                min-height: unset !important;
+                font-size: 0.85rem !important;
+                padding: 0.5rem 0.85rem !important;
+                min-height: 44px !important;
                 line-height: 1.3 !important;
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
-                gap: 5px;
+                gap: 6px;
             }
 
             .btn:not(.btn-block) {
@@ -648,11 +679,11 @@
                 font-size: 0.78rem !important;
             }
 
-            /* 9. Tombol & Input Lebih Ringkas */
-            .btn {
-                font-size: 0.75rem !important;
-                padding: 0.25rem 0.55rem !important;
-                min-height: unset !important;
+            /* 9. Tombol & Input Tetap Nyaman di HP (min 44px tap target untuk kontrol utama) */
+            .btn:not(.btn-xs) {
+                font-size: 0.82rem !important;
+                padding: 0.45rem 0.75rem !important;
+                min-height: 44px !important;
                 line-height: 1.25 !important;
                 display: inline-flex;
                 align-items: center;
@@ -666,37 +697,41 @@
                 width: 100% !important;
             }
             .btn-lg {
-                font-size: 0.82rem !important;
-                padding: 0.35rem 0.7rem !important;
-                min-height: unset !important;
+                font-size: 0.88rem !important;
+                padding: 0.55rem 0.9rem !important;
+                min-height: 44px !important;
             }
-            .btn-sm, .btn-xs {
-                font-size: 0.7rem !important;
-                padding: 0.2rem 0.4rem !important;
-                min-height: unset !important;
+            .btn-sm {
+                font-size: 0.78rem !important;
+                padding: 0.35rem 0.65rem !important;
+                min-height: 44px !important;
+            }
+            .btn-xs {
+                font-size: 0.74rem !important;
+                padding: 0.25rem 0.45rem !important;
+                min-height: 32px !important;
             }
             .form-control, .custom-select {
-                font-size: 0.8rem !important;
-                height: 30px !important;
-                padding: 0.2rem 0.5rem !important;
-                min-height: unset !important;
+                font-size: 0.85rem !important;
+                min-height: 44px !important;
+                padding: 0.35rem 0.6rem !important;
             }
             .custom-file-label {
-                font-size: 0.8rem !important;
-                height: 30px !important;
-                padding: 0.2rem 0.5rem !important;
+                font-size: 0.82rem !important;
+                min-height: 44px !important;
+                padding: 0.5rem 0.6rem !important;
             }
             .custom-file-label::after {
-                height: 28px !important;
-                padding: 0.2rem 0.5rem !important;
-                font-size: 0.75rem !important;
+                height: 42px !important;
+                padding: 0.5rem 0.6rem !important;
+                font-size: 0.8rem !important;
             }
 
             /* 10. Menu Sidebar di HP */
             .nav-sidebar .nav-link, .sidebar-link, .new-sidebar .nav-item {
-                padding: 0.4rem 0.65rem !important;
-                font-size: 0.8rem !important;
-                min-height: unset !important;
+                padding: 0.6rem 0.75rem !important;
+                font-size: 0.85rem !important;
+                min-height: 44px !important;
             }
 
             /* 11. Area Konten & Padding Lebih Ramping */
@@ -716,10 +751,10 @@
 <body class="layout-responsive">
 
     <!-- Mobile Backdrop -->
-    <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleMobileSidebar()"></div>
+    <button type="button" class="sidebar-backdrop" id="sidebarBackdrop" aria-label="Tutup menu navigasi"></button>
 
     <!-- Sidebar Navigation -->
-    <aside class="sidebar main-sidebar new-sidebar elevation-4" id="mainSidebar">
+    <aside class="sidebar main-sidebar new-sidebar elevation-4" id="mainSidebar" aria-label="Navigasi utama">
         @include('partials._sidebar')
     </aside>
 
@@ -730,8 +765,9 @@
         <header class="app-topbar topbar">
             <div class="d-flex align-items-center">
                 <!-- Hamburger Toggle Button -->
-                <button type="button" class="mobile-toggle-btn touch-target mr-2" onclick="toggleMobileSidebar()"
-                    aria-label="Toggle Menu">
+                <button type="button" id="mobileToggleBtn" class="mobile-toggle-btn touch-target mr-2"
+                    onclick="toggleMobileSidebar()" aria-label="Toggle Menu" aria-expanded="false"
+                    aria-controls="mainSidebar">
                     <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2" fill="none">
                         <line x1="3" y1="12" x2="21" y2="12"></line>
                         <line x1="3" y1="6" x2="21" y2="6"></line>
@@ -776,7 +812,7 @@
                         <button
                             class="btn btn-sm btn-light border dropdown-toggle d-flex align-items-center touch-target px-2 px-md-3"
                             type="button" id="userMenuDropdown" data-toggle="dropdown" aria-haspopup="true"
-                            aria-expanded="false" style="border-radius: 20px;">
+                            aria-expanded="false" style="border-radius: 8px;">
                             <div class="bg-primary text-white rounded-circle mr-1 mr-md-2 d-flex align-items-center justify-content-center"
                                 style="width: 28px; height: 28px; font-size: 11px; font-weight: 700;">
                                 {{ strtoupper(substr(Auth::user()->name, 0, 2)) }}
@@ -866,21 +902,35 @@
     <!-- Global Helper Functions -->
     <script>
         function toggleMobileSidebar() {
+            const toggleBtn = document.getElementById('mobileToggleBtn');
             if (window.innerWidth > 1024) {
-                document.body.classList.toggle('sidebar-collapsed');
+                const collapsed = document.body.classList.toggle('sidebar-collapsed');
+                if (toggleBtn) toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
             } else {
-                document.body.classList.toggle('sidebar-open');
+                const open = document.body.classList.toggle('sidebar-open');
+                if (toggleBtn) toggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
             }
         }
 
-        // Close sidebar when clicking backdrop on mobile
+        // Close sidebar on backdrop click or Escape key
         document.addEventListener('DOMContentLoaded', function () {
             var backdrop = document.getElementById('sidebarBackdrop');
+            var toggleBtn = document.getElementById('mobileToggleBtn');
             if (backdrop) {
                 backdrop.addEventListener('click', function () {
                     document.body.classList.remove('sidebar-open');
+                    if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
                 });
             }
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && document.body.classList.contains('sidebar-open')) {
+                    document.body.classList.remove('sidebar-open');
+                    if (toggleBtn) {
+                        toggleBtn.setAttribute('aria-expanded', 'false');
+                        toggleBtn.focus();
+                    }
+                }
+            });
         });
 
         // Setup CSRF header for all jQuery Ajax calls

@@ -7,15 +7,15 @@
 @auth
 <div id="idle-timeout-overlay" style="display:none; position:fixed; inset:0; z-index:99999; background:rgba(15,23,42,.85); backdrop-filter:blur(8px); justify-content:center; align-items:center; flex-direction:column;">
     <div style="background:#fff; border-radius:16px; padding:40px 48px; box-shadow:0 25px 50px rgba(0,0,0,.25); text-align:center; max-width:420px;">
-        <div style="font-size:48px; margin-bottom:16px;">🔒</div>
+        <div style="font-size:40px; margin-bottom:16px; color:#047857;"><i class="fas fa-lock" aria-hidden="true"></i></div>
         <h4 style="font-weight:700; color:#0f172a; margin-bottom:8px;">Sesi Berakhir</h4>
-        <p style="color:#64748b; font-size:14px; line-height:1.6;">
+        <p style="color:#475569; font-size:14px; line-height:1.6;">
             Sesi Anda telah berakhir karena tidak ada aktivitas selama 15 menit.<br>
             Silakan login kembali demi keamanan.
         </p>
         <div style="margin-top:20px;">
-            <a href="{{ route('login') }}" style="display:inline-block; padding:10px 32px; background:linear-gradient(135deg,#0ea5e9,#2563eb); color:#fff; border-radius:8px; font-weight:600; text-decoration:none; font-size:14px;">
-                <i class="fas fa-sign-in-alt mr-1"></i> Login Kembali
+            <a href="{{ route('login') }}" style="display:inline-block; padding:10px 32px; background:#047857; color:#fff; border-radius:8px; font-weight:600; text-decoration:none; font-size:14px;">
+                <i class="fas fa-sign-in-alt mr-1" aria-hidden="true"></i> Login Kembali
             </a>
         </div>
     </div>

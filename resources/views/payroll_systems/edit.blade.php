@@ -5,23 +5,25 @@
 <style>
   .scheme-selector-card {
     border: 2px solid #e2e8f0;
-    border-radius: 14px;
+    border-radius: 12px;
     padding: 16px;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
     background: #ffffff;
     position: relative;
     height: 100%;
+    margin-bottom: 0;
   }
   .scheme-selector-card:hover {
     border-color: #94a3b8;
-    transform: translateY(-2px);
-    box-shadow: 0 6px 15px rgba(0,0,0,0.05);
+  }
+  .scheme-selector-card:focus-within {
+    outline: 2px solid #047857;
+    outline-offset: 2px;
   }
   .scheme-selector-card.active {
-    border-color: #059669;
+    border-color: #047857;
     background: #f0fdf4;
-    box-shadow: 0 4px 14px rgba(5, 150, 105, 0.15);
   }
   .scheme-selector-card input[type="radio"] {
     position: absolute;
@@ -118,17 +120,17 @@
                 <div class="row">
                   {{-- Opsi 1: Komisi Murni --}}
                   <div class="col-md-4 mb-3">
-                    <div class="scheme-selector-card {{ $activeScheme === 'komisi_murni' ? 'active' : '' }}" 
+                    <label for="radio-komisi_murni" class="scheme-selector-card d-block {{ $activeScheme === 'komisi_murni' ? 'active' : '' }}" 
                          id="card-komisi_murni" onclick="selectScheme('komisi_murni')">
                       <input type="radio" name="tipe_skema" value="komisi_murni" id="radio-komisi_murni"
                              {{ $activeScheme === 'komisi_murni' ? 'checked' : '' }}>
                       <div class="d-flex align-items-center mb-2">
                         <div style="width: 38px; height: 38px; border-radius: 10px; background: #e0f2fe; color: #0284c7; display: flex; align-items: center; justify-content: center; font-size: 18px; margin-right: 10px;">
-                          <i class="fas fa-gas-pump"></i>
+                          <i class="fas fa-gas-pump" aria-hidden="true"></i>
                         </div>
                         <div>
                           <div class="font-weight-bold" style="font-size: 14px; color: #0f172a;">Komisi Murni</div>
-                          <div style="font-size: 11px; color: #64748b;">Tanpa Gaji Pokok</div>
+                          <div style="font-size: 11px; color: #475569;">Tanpa Gaji Pokok</div>
                         </div>
                       </div>
                       <p style="font-size: 12px; color: #475569; margin-bottom: 8px;">
@@ -137,22 +139,22 @@
                       <span class="scheme-badge-pill" style="background: #e0f2fe; color: #0369a1;">
                         Cabang: Kalitapen, Kalibenda, Pageralang, Kemutug
                       </span>
-                    </div>
+                    </label>
                   </div>
 
                   {{-- Opsi 2: Gaji Pokok Murni --}}
                   <div class="col-md-4 mb-3">
-                    <div class="scheme-selector-card {{ $activeScheme === 'gaji_pokok_murni' ? 'active' : '' }}" 
+                    <label for="radio-gaji_pokok_murni" class="scheme-selector-card d-block {{ $activeScheme === 'gaji_pokok_murni' ? 'active' : '' }}" 
                          id="card-gaji_pokok_murni" onclick="selectScheme('gaji_pokok_murni')">
                       <input type="radio" name="tipe_skema" value="gaji_pokok_murni" id="radio-gaji_pokok_murni"
                              {{ $activeScheme === 'gaji_pokok_murni' ? 'checked' : '' }}>
                       <div class="d-flex align-items-center mb-2">
                         <div style="width: 38px; height: 38px; border-radius: 10px; background: #f3e8ff; color: #7e22ce; display: flex; align-items: center; justify-content: center; font-size: 18px; margin-right: 10px;">
-                          <i class="fas fa-money-check-alt"></i>
+                          <i class="fas fa-money-check-alt" aria-hidden="true"></i>
                         </div>
                         <div>
                           <div class="font-weight-bold" style="font-size: 14px; color: #0f172a;">Gaji Pokok Murni</div>
-                          <div style="font-size: 11px; color: #64748b;">Tanpa Komisi Liter</div>
+                          <div style="font-size: 11px; color: #475569;">Tanpa Komisi Liter</div>
                         </div>
                       </div>
                       <p style="font-size: 12px; color: #475569; margin-bottom: 8px;">
@@ -161,22 +163,22 @@
                       <span class="scheme-badge-pill" style="background: #f3e8ff; color: #6b21a8;">
                         Cabang: Gumelar
                       </span>
-                    </div>
+                    </label>
                   </div>
 
                   {{-- Opsi 3: Hibrid --}}
                   <div class="col-md-4 mb-3">
-                    <div class="scheme-selector-card {{ $activeScheme === 'hibrid' ? 'active' : '' }}" 
+                    <label for="radio-hibrid" class="scheme-selector-card d-block {{ $activeScheme === 'hibrid' ? 'active' : '' }}" 
                          id="card-hibrid" onclick="selectScheme('hibrid')">
                       <input type="radio" name="tipe_skema" value="hibrid" id="radio-hibrid"
                              {{ $activeScheme === 'hibrid' ? 'checked' : '' }}>
                       <div class="d-flex align-items-center mb-2">
                         <div style="width: 38px; height: 38px; border-radius: 10px; background: #dcfce7; color: #15803d; display: flex; align-items: center; justify-content: center; font-size: 18px; margin-right: 10px;">
-                          <i class="fas fa-layer-group"></i>
+                          <i class="fas fa-layer-group" aria-hidden="true"></i>
                         </div>
                         <div>
                           <div class="font-weight-bold" style="font-size: 14px; color: #0f172a;">Sistem Hibrid</div>
-                          <div style="font-size: 11px; color: #64748b;">Gaji Pokok + Komisi</div>
+                          <div style="font-size: 11px; color: #475569;">Gaji Pokok + Komisi</div>
                         </div>
                       </div>
                       <p style="font-size: 12px; color: #475569; margin-bottom: 8px;">
@@ -185,7 +187,7 @@
                       <span class="scheme-badge-pill" style="background: #dcfce7; color: #166534;">
                         Cabang: Sumingkir
                       </span>
-                    </div>
+                    </label>
                   </div>
                 </div>
               </div>

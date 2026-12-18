@@ -18,8 +18,8 @@
 <div class="panel mb-4 p-3" style="background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0;">
   <form action="{{ route('payrolls.aggregation.index') }}" method="GET" class="form-inline d-flex justify-content-between">
     <div class="d-flex align-items-center" style="gap: 15px;">
-      <label style="font-size: 12px; font-weight: 700; color: #475569;">📍 OUTLET:</label>
-      <select name="shop_id" class="form-control form-control-sm" style="border-radius: 8px; font-weight: 600;" onchange="this.form.submit()">
+      <label for="agg_shop_id" style="font-size: 12px; font-weight: 700; color: #475569;"><i class="fas fa-map-marker-alt mr-1" aria-hidden="true"></i> OUTLET:</label>
+      <select id="agg_shop_id" name="shop_id" class="form-control form-control-sm" style="border-radius: 8px; font-weight: 600;" onchange="this.form.submit()">
         @foreach($shops as $s)
           <option value="{{ $s->id }}" {{ $s->id == $selectedShopId ? 'selected' : '' }}>
             {{ $s->nama }} ({{ $s->kode }})
@@ -27,15 +27,15 @@
         @endforeach
       </select>
 
-      <label style="font-size: 12px; font-weight: 700; color: #475569; margin-left: 10px;">📅 PERIODE BULAN:</label>
-      <input type="month" name="year_month" class="form-control form-control-sm" value="{{ $selectedMonth }}" style="border-radius: 8px; font-weight: 600;" onchange="this.form.submit()">
+      <label for="agg_year_month" style="font-size: 12px; font-weight: 700; color: #475569; margin-left: 10px;"><i class="fas fa-calendar-alt mr-1" aria-hidden="true"></i> PERIODE BULAN:</label>
+      <input id="agg_year_month" type="month" name="year_month" class="form-control form-control-sm" value="{{ $selectedMonth }}" style="border-radius: 8px; font-weight: 600;" onchange="this.form.submit()">
     </div>
 
     <div>
       @if($isLocked)
-        <span class="badge badge-dark" style="font-size: 12px; padding: 6px 14px;">🔒 Periode Terkunci Total (LOCKED)</span>
+        <span class="badge badge-dark" style="font-size: 12px; padding: 6px 12px;"><i class="fas fa-lock mr-1" aria-hidden="true"></i> Periode Terkunci Total (LOCKED)</span>
       @else
-        <span class="badge badge-warning text-dark" style="font-size: 12px; padding: 6px 14px;">⚠️ Periode Belum Terkunci Total</span>
+        <span class="badge badge-warning text-dark" style="font-size: 12px; padding: 6px 12px;"><i class="fas fa-exclamation-triangle mr-1" aria-hidden="true"></i> Periode Belum Terkunci Total</span>
       @endif
     </div>
   </form>
@@ -62,7 +62,7 @@
 @if(!$eligibility['eligible'])
   <div class="alert alert-warning mb-4" style="border-radius: 10px; border: 1px solid #fcd34d; background: #fffbeb; color: #92400e;">
     <div class="d-flex align-items-center">
-      <div style="font-size: 24px; margin-right: 12px;">🚫</div>
+      <div style="font-size: 22px; margin-right: 12px;"><i class="fas fa-ban" aria-hidden="true"></i></div>
       <div>
         <strong>Status Kelayakan Payroll (Prasyarat Governance Fase C.1):</strong>
         <div style="font-size: 12.5px; margin-top: 2px;">{{ $eligibility['message'] }}</div>
@@ -78,9 +78,9 @@
       <div style="font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 700;">Status Rekap Payroll</div>
       <div style="font-size: 20px; font-weight: 800; color: #0f172a; margin-top: 2px;">
         @if($payrollPeriod?->approval_status === 'approved')
-          <span class="text-success">✅ APPROVED</span>
+          <span class="text-success"><i class="fas fa-check-circle mr-1" aria-hidden="true"></i> APPROVED</span>
         @else
-          <span class="text-warning">🟡 DRAFT REKAP</span>
+          <span class="text-warning"><i class="fas fa-clock mr-1" aria-hidden="true"></i> DRAFT REKAP</span>
         @endif
       </div>
       <div style="font-size: 11px; color: #64748b;">Disahkan oleh Super Admin</div>
@@ -109,7 +109,7 @@
         <input type="hidden" name="shop_id" value="{{ $shop->id }}">
         <input type="hidden" name="year_month" value="{{ $selectedMonth }}">
         <button type="submit" class="btn btn-sm {{ $eligibility['eligible'] ? 'btn-outline-primary' : 'btn-outline-secondary' }}" {{ !$eligibility['eligible'] ? 'disabled' : '' }} style="border-radius: 8px; font-weight: 600;">
-          ⚡ Hitung / Re-calculate THP
+          <i class="fas fa-calculator mr-1" aria-hidden="true"></i> Hitung / Re-calculate THP
         </button>
       </form>
 
@@ -119,7 +119,7 @@
           @csrf
           <input type="hidden" name="payroll_period_id" value="{{ $payrollPeriod->id }}">
           <button type="submit" class="btn btn-sm btn-success" style="border-radius: 8px; font-weight: 700;">
-            ✅ Sahkan Payroll (Super Admin)
+            <i class="fas fa-check mr-1" aria-hidden="true"></i> Sahkan Payroll (Super Admin)
           </button>
         </form>
       @endif
@@ -153,21 +153,21 @@
         @forelse($payrollPeriod?->details ?? [] as $d)
         <tr style="font-size: 12.5px;">
           <td style="font-weight: 700; color: #1e293b;">
-            👤 {{ $d->operator->nama ?? 'Operator' }}
+            <i class="fas fa-user text-muted mr-1" aria-hidden="true"></i> {{ $d->operator->nama ?? 'Operator' }}
             <div class="text-muted" style="font-size: 11px; font-weight: normal;">ID: {{ $d->operator->kode_operator ?? '-' }}</div>
           </td>
           <td class="text-right">
             @if(floatval($d->gaji_pokok) > 0)
               Rp {{ number_format(floatval($d->gaji_pokok), 0, ',', '.') }}
             @else
-              <span class="text-muted">—</span>
+              <span class="text-muted">-</span>
             @endif
           </td>
           <td class="text-right" style="color: #0284c7; font-weight: 600;">
             @if(floatval($d->total_bonus) > 0)
               Rp {{ number_format(floatval($d->total_bonus), 0, ',', '.') }}
             @else
-              <span class="text-muted">—</span>
+              <span class="text-muted">-</span>
             @endif
           </td>
           <td class="text-right">Rp {{ number_format(floatval($d->uang_transport), 0, ',', '.') }}</td>
@@ -179,14 +179,14 @@
           </td>
           <td class="text-center">
             <a href="{{ route('payrolls.aggregation.slip', $d->id) }}" target="_blank" class="btn btn-xs btn-outline-dark" style="border-radius: 6px; font-weight: 600; font-size: 11px;">
-              📄 Cetak Slip PDF
+              <i class="fas fa-file-pdf mr-1" aria-hidden="true"></i> Cetak Slip PDF
             </a>
           </td>
         </tr>
         @empty
         <tr>
           <td colspan="9" class="text-center text-muted py-4" style="font-size: 13px;">
-            Belum ada rekap payroll teragregasi untuk periode ini. Klik tombol <strong>"⚡ Hitung / Re-calculate THP"</strong> di atas.
+            Belum ada rekap payroll teragregasi untuk periode ini. Klik tombol <strong>"Hitung / Re-calculate THP"</strong> di atas.
           </td>
         </tr>
         @endforelse

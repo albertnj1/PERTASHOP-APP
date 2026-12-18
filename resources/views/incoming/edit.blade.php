@@ -190,7 +190,7 @@
                         </div>
 
                         <div class="form-group row">
-                            <label for="penerimaan_real" class="col-sm-4 col-form-label text-success font-weight-bold">✅ Penerimaan Real (🅱️-🅰️)</label>
+                            <label for="penerimaan_real" class="col-sm-4 col-form-label text-success font-weight-bold"><i class="fas fa-check-circle mr-1" aria-hidden="true"></i>Penerimaan Real (B-A)</label>
                             <div class="col-sm-8">
                                 <div class="input-group">
                                     <input type="number" step="0.01" class="form-control @error('penerimaan_real') is-invalid @enderror" id="penerimaan_real" name="penerimaan_real" value="{{ old('penerimaan_real', $incoming->penerimaan_real ?? ($incoming->stik_akhir - $incoming->stik_awal) * $shop->skala) }}" readonly style="background-color: #e8f5e9; font-weight: bold;">

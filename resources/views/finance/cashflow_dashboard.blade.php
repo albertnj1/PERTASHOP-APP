@@ -38,7 +38,7 @@
     <div class="panel-title">Prediksi Kebutuhan Stok BBM &amp; Rekomendasi Pemesanan SO</div>
     <div>
       @if($stockPrediction['is_critical'])
-        <span class="status-pill" style="background:#fee2e2; color:#b91c1c;">KRITIS — Perlu Pemesanan Ulang</span>
+        <span class="status-pill" style="background:#fee2e2; color:#b91c1c;">KRITIS - Perlu Pemesanan Ulang</span>
       @else
         <span class="status-pill" style="background:#dcfce7; color:#15803d;">Stok Aman</span>
       @endif

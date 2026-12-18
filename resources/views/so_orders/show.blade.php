@@ -123,7 +123,7 @@
                                     @if($trip->received_at)
                                         {{ $trip->received_at->format('d M Y H:i') }}
                                     @else
-                                        <span class="text-muted">—</span>
+                                        <span class="text-muted">-</span>
                                     @endif
                                 </td>
                                 <td>
@@ -132,7 +132,7 @@
                                             <i class="fas fa-link"></i> Incoming #{{ $trip->incoming_id }}
                                         </a>
                                     @else
-                                        <span class="text-muted">—</span>
+                                        <span class="text-muted">-</span>
                                     @endif
                                 </td>
                             </tr>

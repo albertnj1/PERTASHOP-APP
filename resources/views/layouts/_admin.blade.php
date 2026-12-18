@@ -1,5 +1,5 @@
 <!-- ================= MOBILE BACKDROP ================= -->
-<div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleMobileSidebar()"></div>
+<button type="button" class="sidebar-backdrop" id="sidebarBackdrop" aria-label="Tutup menu navigasi" onclick="toggleMobileSidebar()"></button>
 
 <div class="wrapper">
     <div class="preloader flex-column justify-content-center align-items-center">
@@ -16,10 +16,7 @@
                 </button>
             </li>
             <li class="nav-item d-none d-sm-inline-block">
-                <a href="/" class="nav-link">Home</a>
-            </li>
-            <li class="nav-item d-none d-sm-inline-block">
-                <a href="#" class="nav-link">Contact</a>
+                <a href="{{ route('dashboard') }}" class="nav-link">Home</a>
             </li>
         </ul>
         <ul class="navbar-nav ml-auto align-items-center">

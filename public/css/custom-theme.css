@@ -23,32 +23,34 @@ body {
 }
 
 .summary-card {
-    border-radius: 20px;
-    border: none;
-    padding: 20px;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+    padding: 18px 20px;
     display: flex;
     align-items: center;
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
     background: #ffffff;
-    color: #1e293b;
+    color: #0f172a;
 }
 
 /* Card 1 Style (Gold) */
 .summary-card.style-gold {
-    background: linear-gradient(135deg, #d4a342, #b88628);
+    background: #926619;
+    border-color: #785312;
     color: #ffffff;
 }
 
 /* Card 2 Style (Dark Green) */
 .summary-card.style-dark {
-    background: linear-gradient(135deg, #385652, #243a37);
+    background: #14261b;
+    border-color: #0f1d14;
     color: #ffffff;
 }
 
 .summary-card:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+    border-color: #cbd5e1;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
 }
 
 .summary-icon-wrapper {
@@ -86,15 +88,15 @@ body {
 
 .summary-label {
     font-size: 13px;
-    font-weight: 500;
-    color: #64748b;
+    font-weight: 600;
+    color: #475569;
     margin-bottom: 4px;
     text-transform: capitalize;
 }
 
 .style-gold .summary-label,
 .style-dark .summary-label {
-    color: rgba(255, 255, 255, 0.8);
+    color: rgba(255, 255, 255, 0.92);
 }
 
 .summary-value {
@@ -102,6 +104,7 @@ body {
     font-weight: 700;
     color: #0f172a;
     line-height: 1.2;
+    font-variant-numeric: tabular-nums;
 }
 
 .style-gold .summary-value,
@@ -111,22 +114,22 @@ body {
 
 .summary-subtext {
     font-size: 12px;
-    color: #94a3b8;
+    color: #475569;
     margin-top: 4px;
 }
 
 .style-gold .summary-subtext,
 .style-dark .summary-subtext {
-    color: rgba(255, 255, 255, 0.7);
+    color: rgba(255, 255, 255, 0.9);
 }
 
 /* White standard cards */
 .card {
-    border-radius: 20px !important;
-    border: none !important;
-    box-shadow: 0 6px 24px rgba(0,0,0,0.04) !important;
+    border-radius: 12px !important;
+    border: 1px solid #e2e8f0 !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
     background: #ffffff !important;
-    margin-bottom: 24px;
+    margin-bottom: 20px;
 }
 
 .card-header {

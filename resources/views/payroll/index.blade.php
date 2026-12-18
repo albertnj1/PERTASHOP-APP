@@ -203,7 +203,7 @@
       {{-- Header dengan Filter Terintegrasi --}}
       <div class="payroll-card-header">
         <div class="font-weight-bold" style="font-size: 16px; color: #0f172a;">
-          <i class="fas fa-history mr-2 text-primary"></i>Riwayat Penggajian — {{ $selectedTahun }}
+          <i class="fas fa-history mr-2 text-primary" aria-hidden="true"></i>Riwayat Penggajian ({{ $selectedTahun }})
         </div>
 
         {{-- Filter Inline Tahun & Outlet --}}

@@ -26,8 +26,8 @@
                     <div class=" d-flex justify-content-between align-items-center">
                         <h3 class="card-title">Laporan Harian</h3>
                         <div>
-                            <span id="draft-indicator" class="badge badge-secondary" style="display:none;">💾 Draft tersimpan</span>
-                            <button type="button" id="btn-clear-draft" class="btn btn-xs btn-outline-danger ml-2" style="display:none;" onclick="clearDraft()">🗑 Hapus Draft</button>
+                            <span id="draft-indicator" class="badge badge-secondary" style="display:none;"><i class="fas fa-save mr-1" aria-hidden="true"></i>Draft tersimpan</span>
+                            <button type="button" id="btn-clear-draft" class="btn btn-xs btn-outline-danger ml-2" style="display:none;" onclick="clearDraft()"><i class="fas fa-trash-alt mr-1" aria-hidden="true"></i>Hapus Draft</button>
                         </div>
                     </div>
 
@@ -204,13 +204,13 @@
                                 </div>
                                 @if(isset($pendingSoTrips) && $pendingSoTrips->count() > 0)
                                     <div class="alert alert-success py-2 mt-2 mb-2">
-                                        <strong>📦 Jadwal Pengiriman Order SO (Multi-Trip) Menunggu Diterima:</strong><br>
+                                        <strong><i class="fas fa-box-open mr-1" aria-hidden="true"></i>Jadwal Pengiriman Order SO (Multi-Trip) Menunggu Diterima:</strong><br>
                                         @foreach($pendingSoTrips as $trip)
                                             <div class="d-flex align-items-center mt-2">
                                                 <div class="form-check mr-3">
                                                     <input class="form-check-input pending-so-check" type="checkbox" name="received_so_trip_ids[]" value="{{ $trip->id }}" data-target="#vol_trip_{{ $trip->id }}" id="trip_{{ $trip->id }}">
                                                     <label class="form-check-label" style="font-size: 0.9rem;" for="trip_{{ $trip->id }}">
-                                                        <strong>SO: {{ $trip->soOrder->so_number }}</strong> — Trip {{ $trip->trip_number }} dari {{ $trip->soOrder->total_trips }} (Vol: {{ number_format($trip->quantity_liter, 0, ',', '.') }} L | Tgl: {{ $trip->estimated_delivery_date->format('d/m/Y') }})
+                                                        <strong>SO: {{ $trip->soOrder->so_number }}</strong> - Trip {{ $trip->trip_number }} dari {{ $trip->soOrder->total_trips }} (Vol: {{ number_format($trip->quantity_liter, 0, ',', '.') }} L | Tgl: {{ $trip->estimated_delivery_date->format('d/m/Y') }})
                                                     </label>
                                                 </div>
                                                 <div class="input-group input-group-sm" style="width: 150px; display: none;" id="wrap_vol_trip_{{ $trip->id }}">
@@ -227,7 +227,7 @@
 
                                 @if($pendingPurchases->count() > 0)
                                     <div class="alert alert-info py-2 mt-2 mb-0">
-                                        <strong>📝 Ada Pembelian (SO) yang belum diterima!</strong><br>
+                                        <strong><i class="fas fa-clipboard-list mr-1" aria-hidden="true"></i>Ada Pembelian (SO) yang belum diterima!</strong><br>
                                         @foreach($pendingPurchases as $p)
                                             <div class="d-flex align-items-center mt-2">
                                                 <div class="form-check mr-3">
@@ -335,7 +335,7 @@
                             <div class="col-sm-8">
                                 <input type="file" class="form-control-file @error('foto_stik') is-invalid @enderror"
                                     id="foto_stik" name="foto_stik" accept="image/*" capture="environment">
-                                <small class="text-muted">📷 Ambil foto stik dari kamera HP atau upload file sebagai bukti fisik.</small>
+                                <small class="text-muted"><i class="fas fa-camera mr-1" aria-hidden="true"></i>Ambil foto stik dari kamera HP atau upload file sebagai bukti fisik.</small>
                                 @error('foto_stik')
                                     <div class="invalid-feedback d-block">{{ $message }}</div>
                                 @enderror
@@ -573,19 +573,19 @@
                 <div class="row text-center">
                     <div class="col-12 col-sm-6 col-lg-3 mb-2">
                         <div class="text-muted" style="font-size:0.7rem;">Volume Terjual</div>
-                        <div class="font-weight-bold" id="prev-volume">—</div>
+                        <div class="font-weight-bold" id="prev-volume">-</div>
                     </div>
                     <div class="col-12 col-sm-6 col-lg-3 mb-2">
                         <div class="text-muted" style="font-size:0.7rem;">Pendapatan</div>
-                        <div class="font-weight-bold text-success" id="prev-pendapatan">—</div>
+                        <div class="font-weight-bold text-success" id="prev-pendapatan">-</div>
                     </div>
                     <div class="col-12 col-sm-6 col-lg-3 mb-2">
                         <div class="text-muted" style="font-size:0.7rem;">Losses/Gain</div>
-                        <div class="font-weight-bold" id="prev-losses">—</div>
+                        <div class="font-weight-bold" id="prev-losses">-</div>
                     </div>
                     <div class="col-12 col-sm-6 col-lg-3 mb-2">
                         <div class="text-muted" style="font-size:0.7rem;">Belum Disetor</div>
-                        <div class="font-weight-bold text-danger" id="prev-belum-setor">—</div>
+                        <div class="font-weight-bold text-danger" id="prev-belum-setor">-</div>
                     </div>
                 </div>
             </div>
@@ -894,7 +894,7 @@
 
                     if (typeof Swal !== 'undefined') {
                         Swal.fire({
-                            title: '⚠️ ' + arah + ' Tidak Wajar!',
+                            title: arah + ' Tidak Wajar!',
                             html: `<p>${arah} terdeteksi: <strong>${Math.abs(lossesGain).toFixed(3)} Liter</strong>.</p><p>Nilai ini melebihi batas wajar (${THRESHOLD} L). Apakah data sudah benar?</p>`,
                             icon: 'warning',
                             showCancelButton: true,

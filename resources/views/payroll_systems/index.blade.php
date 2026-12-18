@@ -239,21 +239,21 @@
               @if($ps->ada_rate_per_liter || in_array($ps->tipe_skema, ['komisi_murni', 'hibrid']))
                 Rp {{ number_format($ps->rate_per_liter, 0, ',', '.') }}/L
               @else
-                <span class="text-muted">—</span>
+                <span class="text-muted">-</span>
               @endif
             </td>
             <td style="font-size: 13px;">
               @if($ps->ada_gaji_pokok || in_array($ps->tipe_skema, ['gaji_pokok_murni', 'hibrid']))
                 Rp {{ number_format($ps->nominal_gaji_pokok, 0, ',', '.') }}
               @else
-                <span class="text-muted">—</span>
+                <span class="text-muted">-</span>
               @endif
             </td>
             <td style="font-size: 13px;">
               @if(floatval($ps->rate_transport_per_hari ?? 0) > 0)
                 Rp {{ number_format($ps->rate_transport_per_hari, 0, ',', '.') }}
               @else
-                <span class="text-muted">—</span>
+                <span class="text-muted">-</span>
               @endif
             </td>
             <td style="font-size: 13px; color: #dc2626; font-weight: 600;">
@@ -426,7 +426,7 @@
         {{-- Header dengan Filter Terintegrasi --}}
         <div class="payroll-card-header">
           <div class="font-weight-bold" style="font-size: 16px; color: #0f172a;">
-            <i class="fas fa-history mr-2 text-primary"></i>Riwayat Penggajian — {{ $selectedTahun }}
+            <i class="fas fa-history mr-2 text-primary" aria-hidden="true"></i>Riwayat Penggajian ({{ $selectedTahun }})
           </div>
 
           {{-- Filter Inline Tahun & Outlet --}}
@@ -471,7 +471,7 @@
                     <span class="badge badge-warning px-2 py-1" style="border-radius: 6px;"><i class="fas fa-edit mr-1"></i>Draft</span>
                   @endif
                 </span>
-                <span class="text-muted ml-2" style="font-size: 12.5px;">— {{ $period->shop->nama }}</span>
+                <span class="text-muted ml-2" style="font-size: 12.5px;">({{ $period->shop->nama }})</span>
               </div>
               
               <div class="d-flex" style="gap: 6px;">
@@ -509,21 +509,21 @@
                       @if(floatval($detail->gaji_pokok) > 0)
                         Rp {{ number_format($detail->gaji_pokok, 2, ',', '.') }}
                       @else
-                        <span class="text-muted">—</span>
+                        <span class="text-muted">-</span>
                       @endif
                     </td>
                     <td class="text-right" style="font-size: 13px;">
                       @if(floatval($detail->gaji_variable) > 0)
                         Rp {{ number_format($detail->gaji_variable, 2, ',', '.') }}
                       @else
-                        <span class="text-muted">—</span>
+                        <span class="text-muted">-</span>
                       @endif
                     </td>
                     <td class="text-right" style="font-size: 13px;">
                       @if(floatval($detail->uang_transport) > 0)
                         Rp {{ number_format($detail->uang_transport, 2, ',', '.') }}
                       @else
-                        <span class="text-muted">—</span>
+                        <span class="text-muted">-</span>
                       @endif
                     </td>
                     <td class="text-right" style="font-size: 13px; color: #dc2626;">
@@ -531,7 +531,7 @@
                       @if($totalPotongan > 0)
                         - Rp {{ number_format($totalPotongan, 2, ',', '.') }}
                       @else
-                        <span class="text-muted">—</span>
+                        <span class="text-muted">-</span>
                       @endif
                     </td>
                     <td class="text-right font-weight-bold" style="font-size: 13.5px; color: #059669; padding-right: 16px;">
@@ -691,7 +691,7 @@
                 {{ strtoupper($h->from_status ?? '') }} → {{ strtoupper($h->to_status ?? '') }}
               </div>
               <div class="text-muted" style="font-size: 12px; margin-top: 2px;">
-                Oleh: {{ $h->actor->name ?? '-' }} — {{ \Carbon\Carbon::parse($h->created_at)->format('d M Y H:i') }}
+                Oleh: {{ $h->actor->name ?? '-' }} ({{ \Carbon\Carbon::parse($h->created_at)->format('d M Y H:i') }})
               </div>
               @if($h->reason)
                 <div style="font-size: 12px; color: #475569; margin-top: 4px; font-style: italic; background: #f8fafc; padding: 6px 10px; border-radius: 6px;">

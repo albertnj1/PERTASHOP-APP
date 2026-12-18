@@ -52,7 +52,7 @@
   </div>
 
   <div class="form-group mb-2" id="inline-wrap-libur">
-    <label style="font-size: 11px; font-weight: 700; color: #475569;">Jatah Libur / Bulan — Pembagi Hibrid (HK = Hari Bulan - Libur)</label>
+    <label style="font-size: 11px; font-weight: 700; color: #475569;">Jatah Libur / Bulan (Pembagi HK Hibrid: Hari Bulan - Libur)</label>
     <input type="number" name="jatah_libur" class="form-control form-control-sm font-weight-bold"
       value="{{ $curLibur }}" min="0" max="15" step="1" style="border-radius: 8px;">
     <small class="text-muted d-block mt-1" style="font-size: 10px;">

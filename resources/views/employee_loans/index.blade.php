@@ -136,7 +136,7 @@
             @if($loan->approver)
               {{ $loan->approver->name }} <span style="font-size: 11px; opacity:0.8;">({{ $loan->approved_at?->format('d/m/Y H:i') }})</span>
             @else
-              —
+              -
             @endif
           </td>
           @if(collect(['super-admin','admin'])->contains(Auth::user()->role))

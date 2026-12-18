@@ -169,7 +169,7 @@
                         <i class="fas fa-desktop text-primary mr-2"></i>Pantauan Laporan Harian Super Admin
                     </h1>
                     <p class="text-muted small mb-0 mt-1">
-                        Pratinjau Dinamis Laporan Harian &amp; Format Rekap Bulanan Resmi Persis Excel — Terintegrasi
+                        Pratinjau Dinamis Laporan Harian &amp; Format Rekap Bulanan Resmi Persis Excel | Terintegrasi
                         Pertashop Engine
                     </p>
                 </div>
@@ -247,7 +247,7 @@
                                     onchange="this.form.submit()">
                                     @foreach($shops as $s)
                                         <option value="{{ $s->id }}" {{ $selectedShopId == $s->id ? 'selected' : '' }}>
-                                            {{ $s->kode ?: 'KOD' }} — {{ $s->nama }}
+                                            {{ $s->kode ?: 'KOD' }} - {{ $s->nama }}
                                         </option>
                                     @endforeach
                                 </select>
@@ -894,7 +894,7 @@
                                     </a>
                                 @else
                                     <span class="badge badge-success px-3 py-2 font-weight-bold" style="font-size: 11.5px;">
-                                        <i class="fas fa-lock mr-1"></i> Periode Terkunci — Pengisian Ditutup
+                                        <i class="fas fa-lock mr-1"></i> Periode Terkunci (Pengisian Ditutup)
                                     </span>
                                 @endif
                             </div>

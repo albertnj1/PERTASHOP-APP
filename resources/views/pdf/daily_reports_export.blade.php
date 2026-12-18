@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="utf-8">
-    <title>Laporan Harian — {{ $shop->nama ?? 'Pertashop' }}</title>
+    <title>Laporan Harian | {{ $shop->nama ?? 'Pertashop' }}</title>
     <style>
         @page {
             size: A4 landscape;
@@ -129,7 +129,7 @@
             <tr>
                 <td class="header-title">
                     <h2>Laporan Operasional Harian</h2>
-                    <p><strong>{{ $shop->nama ?? 'Pertashop' }}</strong> (Kode: {{ $shop->kode ?? '-' }}) — {{ $shop->alamat ?? '' }}</p>
+                    <p><strong>{{ $shop->nama ?? 'Pertashop' }}</strong> (Kode: {{ $shop->kode ?? '-' }}) - {{ $shop->alamat ?? '' }}</p>
                 </td>
                 <td class="header-meta">
                     <strong>Periode Laporan:</strong><br>

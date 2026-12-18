@@ -170,7 +170,7 @@ $(document).ready(function() {
                 render: d => d ? `<span class="badge badge-pill" style="background:#e8f5e9;color:#2e7d32;font-weight:600;padding:5px 10px;">${d}</span>` : `<span class="badge badge-pill" style="background:#e3f2fd;color:#1565c0;font-weight:600;padding:5px 10px;">Global</span>`
             },
             { title: 'Berlaku Sejak', data: 'effective_at', name: 'effective_at',
-                render: d => d ? new Date(d).toLocaleString('id-ID', {day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'}) : '—'
+                render: d => d ? new Date(d).toLocaleString('id-ID', {day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'}) : '-'
             },
             @if(Auth::user()->role !== 'operator')
             { title: 'Harga Beli (Rp)', data: 'harga_beli', name: 'harga_beli', className: 'text-right',
@@ -190,7 +190,7 @@ $(document).ready(function() {
             },
             { title: 'Status', data: null, orderable: false,
                 render: (d, t, r) => {
-                    if (!r.effective_at) return '<span class="badge badge-secondary">—</span>';
+                    if (!r.effective_at) return '<span class="badge badge-secondary">-</span>';
                     const now = new Date();
                     const effAt = new Date(r.effective_at);
                     return effAt <= now
@@ -259,7 +259,7 @@ $(document).ready(function() {
                 data.summaries.forEach(s => {
                     const shopName = s.shop ? s.shop.nama : 'Outlet';
                     const color = outletColors[shopName] || '#00796B';
-                    const effAt = s.effective_at ? new Date(s.effective_at).toLocaleDateString('id-ID', {day:'2-digit', month:'short', year:'numeric'}) : '—';
+                    const effAt = s.effective_at ? new Date(s.effective_at).toLocaleDateString('id-ID', {day:'2-digit', month:'short', year:'numeric'}) : '-';
                     const margin = (s.harga_jual_aktif || 0) - (s.harga_beli_aktif || 0);
 
                     html += `
@@ -319,9 +319,9 @@ $(document).ready(function() {
                     <td><span class="badge badge-${badge}">${label}</span></td>
                     <td>${l.user}</td>
                     @if(Auth::user()->role !== 'operator')
-                    <td class="text-right">${l.harga_beli_lama ? formatNumber(l.harga_beli_lama) : '—'}</td>
+                    <td class="text-right">${l.harga_beli_lama ? formatNumber(l.harga_beli_lama) : '-'}</td>
                     @endif
-                    <td class="text-right">${l.harga_jual_lama ? formatNumber(l.harga_jual_lama) : '—'}</td>
+                    <td class="text-right">${l.harga_jual_lama ? formatNumber(l.harga_jual_lama) : '-'}</td>
                     @if(Auth::user()->role !== 'operator')
                     <td class="text-right font-weight-bold text-dark">${formatNumber(l.harga_beli_baru)}</td>
                     @endif

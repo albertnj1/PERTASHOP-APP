@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="utf-8">
-    <title>Rekap Bulanan Resmi — {{ $shop->nama ?? 'Pertashop' }} — {{ \Carbon\Carbon::create($year, $month, 1)->translatedFormat('F Y') }}</title>
+    <title>Rekap Bulanan Resmi | {{ $shop->nama ?? 'Pertashop' }} - {{ \Carbon\Carbon::create($year, $month, 1)->translatedFormat('F Y') }}</title>
     <style>
         @page {
             size: A4 landscape;

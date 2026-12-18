@@ -1,5 +1,5 @@
 @extends('layouts.master')
-@section('title', 'UPLOAD FILE BACKDATE — Arsip File Excel per Pertashop')
+@section('title', 'UPLOAD FILE BACKDATE - Arsip File Excel per Pertashop')
 
 @section('content')
 <div class="container-fluid py-3">
@@ -52,7 +52,7 @@
     </div>
 
     <div id="v2-upload-area" style="border: 2px dashed #94a3b8; border-radius: 10px; padding: 24px; text-align: center; background: #f8fafc; transition: all 0.3s ease; cursor: pointer;" onclick="document.getElementById('v2-files-input').click()">
-      <div style="font-size: 36px; color: #94a3b8; margin-bottom: 8px;">📁</div>
+      <div style="font-size: 34px; color: #475569; margin-bottom: 8px;"><i class="fas fa-folder-open" aria-hidden="true"></i></div>
       <div style="font-size: 14px; font-weight: 600; color: #334155;">Klik di sini atau drag & drop file Excel</div>
       <div class="text-muted" style="font-size: 12px; margin-top: 4px;">Maksimal 12 file • Format .xlsx atau .xls • Maks 20MB per file</div>
       <input type="file" id="v2-files-input" name="files[]" multiple accept=".xlsx,.xls" style="display:none;" onchange="onFilesSelected(this)">
@@ -122,7 +122,7 @@
             <select name="shop_id" id="shop_id" class="form-control form-control-sm" required style="border-radius: 6px;">
               <option value="">-- Pilih Target Pertashop --</option>
               <option value="auto_multi" style="font-weight: 700; color: #0284c7;" {{ old('shop_id') == 'auto_multi' ? 'selected' : '' }}>
-                🌐 Otomatis Semua Pertashop (Master File Multi-Sheet)
+                Otomatis Semua Pertashop (Master File Multi-Sheet)
               </option>
               <optgroup label="Toko Spesifik">
                 @foreach($shops as $shop)
@@ -523,7 +523,7 @@ function renderFileList() {
     html += `
       <div class="d-flex align-items-center justify-content-between p-2 mb-1 rounded" style="background:#ffffff; border:1px solid #e2e8f0; font-size:12px;">
         <div class="d-flex align-items-center" style="gap:8px; overflow:hidden;">
-          <span style="font-size:16px;">📊</span>
+          <span style="font-size:15px; color:#047857;"><i class="fas fa-file-excel" aria-hidden="true"></i></span>
           <span style="font-weight:600; color:#0f172a; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; max-width:280px;">${file.name}</span>
           <span class="text-muted" style="font-size:11px;">(${displaySize})</span>
         </div>

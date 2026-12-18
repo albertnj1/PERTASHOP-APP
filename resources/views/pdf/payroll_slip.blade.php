@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <title>Slip Gaji — {{ $payroll->periode_label }} — {{ $payroll->shop->nama }}</title>
+  <title>Slip Gaji | {{ $payroll->periode_label }} - {{ $payroll->shop->nama }}</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { font-family: Arial, sans-serif; font-size: 11px; color: #1a1a1a; }
@@ -127,7 +127,7 @@
       <div class="sub">{{ $payroll->shop->corporation?->nama ?? 'Pertashop' }}</div>
       <div class="sub" style="margin-top:4px;">
         <span class="status-badge {{ $payroll->isFinal() ? 'status-final' : 'status-draft' }}">
-          {{ $payroll->isFinal() ? '✓ Final' : '⚠ Draft' }}
+          {{ $payroll->isFinal() ? 'Final' : 'Draft' }}
         </span>
         <span style="display:inline-block; margin-left:6px; background:#e2e8f0; color:#1e293b; padding:2px 8px; border-radius:10px; font-size:9px; font-weight:bold;">
           {{ $payroll->payrollSystem->tipe_skema_label }}
@@ -158,11 +158,11 @@
       <div class="label">Rate/Liter</div>
       <div class="value">
         @if($payroll->payrollSystem->isGajiPokokMurni())
-          <span style="color:#888;font-size:10px;">— (Gaji Pokok Murni)</span>
+          <span style="color:#888;font-size:10px;">- (Gaji Pokok Murni)</span>
         @elseif($payroll->payrollSystem->ada_rate_per_liter)
           Rp {{ number_format($payroll->payrollSystem->rate_per_liter, 0, ',', '.') }}
         @else
-          —
+          -
         @endif
       </div>
     </div>

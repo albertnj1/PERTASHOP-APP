@@ -4,13 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="csrf-token" content="{{ csrf_token() }}">
-<title>Pertashop App — @yield('title', 'Dashboard')</title>
+<title>Pertashop App | @yield('title', 'Dashboard')</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
-<link rel="stylesheet" href="{{ asset('css/sidebar-only.css') }}?v={{ time() }}">
-<link rel="stylesheet" href="{{ asset('css/new-admin.css') }}?v={{ time() }}">
+@php $cssVer = fn (string $rel) => @filemtime(public_path($rel)) ?: '1'; @endphp
+<link rel="stylesheet" href="{{ asset('css/sidebar-only.css') }}?v={{ $cssVer('css/sidebar-only.css') }}">
+<link rel="stylesheet" href="{{ asset('css/new-admin.css') }}?v={{ $cssVer('css/new-admin.css') }}">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
@@ -60,7 +61,7 @@
 <body>
 
   <!-- ================= MOBILE BACKDROP ================= -->
-  <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleMobileSidebar()"></div>
+  <button type="button" class="sidebar-backdrop" id="sidebarBackdrop" aria-label="Tutup menu navigasi" onclick="toggleMobileSidebar()"></button>
 
   <!-- ================= SIDEBAR ================= -->
   <div class="sidebar new-sidebar" id="mainSidebar">
