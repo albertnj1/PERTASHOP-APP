@@ -54,58 +54,275 @@ class BackdateExcelExportService
     private static function buildStandaloneWorkbook(Spreadsheet $spreadsheet, array $summary, Shop $shop, string $period): void
     {
         $s = $summary['summary'] ?? [];
+        $meta = $summary['meta'] ?? [];
         $segments = $summary['segments'] ?? [];
         $dailyRows = $summary['daily_rows'] ?? [];
+        $skala = number_format((float) ($meta['skala_tangki'] ?? ($shop->skala > 0 ? $shop->skala : 21.49)), 2, ',', '.');
 
         $sheet1 = $spreadsheet->getActiveSheet();
-        $sheet1->setTitle('Ringkasan Backdate');
+        $sheet1->setTitle('Ringkasan & Segmen');
         $sheet1->setCellValue('A1', 'LAPORAN ARSIP BACKDATE MANDIRI (PERHITUNGAN SISTEM)');
-        $sheet1->setCellValue('A2', "Pertashop {$shop->nama} ({$shop->kode}) — Periode {$period}");
-        self::applyHeaderStyle($sheet1, 'A1:D1');
-        self::applySubHeaderStyle($sheet1, 'A2:D2');
+        $sheet1->setCellValue('A2', "Pertashop {$shop->nama} ({$shop->kode}) | Periode {$period} | Skala Tangki {$skala} L/cm");
+        self::applyHeaderStyle($sheet1, 'A1:H1');
+        self::applySubHeaderStyle($sheet1, 'A2:H2');
+        $sheet1->getRowDimension(1)->setRowHeight(26);
+        $sheet1->getRowDimension(2)->setRowHeight(18);
 
-        $rows = [
-            ['Hari Aktif / Shift', ($s['total_hari_aktif'] ?? 0) . ' Hari / ' . ($s['total_shift'] ?? 0) . ' Shift'],
-            ['Keluar Nozzle (L)', $s['total_keluar_nozzle_liter'] ?? 0],
-            ['Test Pump (L)', $s['total_test_pump_liter'] ?? 0],
-            ['Penjualan Bersih Hitung Sistem (L)', $s['total_liter_terjual'] ?? 0],
-            ['Penjualan Tercatat Excel (L)', $s['total_liter_excel'] ?? 0],
-            ['Omset Hitung Sistem (Rp)', $s['total_omset_rp'] ?? 0],
-            ['BBM Masuk Tangki (L)', $s['total_bbm_datang_liter'] ?? 0],
-            ['Losses / Gain (L)', $s['total_losses_gain_liter'] ?? 0],
-            ['Losses / Gain (Rp)', $s['total_losses_gain_rp'] ?? 0],
-            ['Laba Kotor (Rp)', $s['total_laba_kotor_rp'] ?? 0],
-            ['Total Biaya Operasional (Rp)', $s['total_biaya_operasional_rp'] ?? 0],
-            ['Laba Operasional Bersih (Rp)', $s['laba_operasional_bersih_rp'] ?? 0],
+        $sheet1->setCellValue('A4', 'RINGKASAN VOLUME & STOK TANGKI');
+        self::applyTableHeaderStyle($sheet1, 'A4:D4');
+        $sheet1->mergeCells('A4:D4');
+        $sheet1->setCellValue('F4', 'RINGKASAN LABA RUGI & KAS');
+        self::applyTableHeaderStyle($sheet1, 'F4:H4');
+        $sheet1->mergeCells('F4:H4');
+
+        $leftRows = [
+            ['Hari Aktif / Shift', ($s['total_hari_aktif'] ?? 0) . ' Hari / ' . ($s['total_shift'] ?? 0) . ' Shift', '@'],
+            ['Totalisator Awal - Akhir', number_format((float) ($s['totalisator_awal'] ?? 0), 2, ',', '.') . ' -> ' . number_format((float) ($s['totalisator_akhir'] ?? 0), 2, ',', '.'), '@'],
+            ['Keluar Nozzle Kotor (L)', (float) ($s['total_keluar_nozzle_liter'] ?? 0), '#,##0.00'],
+            ['Test Pump & Keluar Lain (L)', (float) (($s['total_test_pump_liter'] ?? 0) + ($s['total_keluar_lain_liter'] ?? 0)), '#,##0.00'],
+            ['Penjualan Bersih Hitung Sistem (L)', (float) ($s['total_liter_terjual'] ?? 0), '#,##0.00'],
+            ['Penjualan Tercatat Excel (L)', (float) ($s['total_liter_excel'] ?? 0), '#,##0.00'],
+            ['Selisih Sistem vs Excel (L)', (float) ($s['selisih_liter_hitung_vs_excel'] ?? 0), '#,##0.00'],
+            ['BBM Masuk Tangki / DO (L)', (float) ($s['total_bbm_datang_liter'] ?? 0), '#,##0.00'],
+            ['Stok Awal -> Akhir Aktual (L)', number_format((float) ($s['stok_awal_liter'] ?? 0), 2, ',', '.') . ' -> ' . number_format((float) ($s['stok_akhir_aktual_liter'] ?? 0), 2, ',', '.'), '@'],
+            ['Losses / Gain (L)', (float) ($s['total_losses_gain_liter'] ?? 0), '#,##0.00'],
+            ['Losses / Gain (Rp)', (float) ($s['total_losses_gain_rp'] ?? 0), '#,##0'],
         ];
-        $r = 4;
-        foreach ($rows as [$k, $v]) {
-            $sheet1->setCellValue("A{$r}", $k);
-            $sheet1->setCellValue("C{$r}", $v);
+
+        $r = 5;
+        foreach ($leftRows as $idx => [$label, $val, $fmt]) {
+            $sheet1->setCellValue("A{$r}", $label);
+            $sheet1->mergeCells("A{$r}:B{$r}");
+            $sheet1->setCellValue("C{$r}", $val);
+            $sheet1->mergeCells("C{$r}:D{$r}");
+            $sheet1->getStyle("C{$r}:D{$r}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+            if ($fmt !== '@') {
+                $sheet1->getStyle("C{$r}")->getNumberFormat()->setFormatCode($fmt);
+            }
+            $bg = ($idx % 2 === 1) ? 'F8FAF8' : 'FFFFFF';
+            if ($label === 'Losses / Gain (L)' && (float) $val < 0) {
+                $bg = 'FEF2F2';
+                $sheet1->getStyle("C{$r}")->getFont()->getColor()->setRGB('B91C1C');
+            }
+            $sheet1->getStyle("A{$r}:D{$r}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB($bg);
+            self::applyGridBorder($sheet1, "A{$r}:D{$r}");
             $r++;
+        }
+
+        $rightRows = [
+            ['Omset Penjualan Sistem (Rp)', (float) ($s['total_omset_rp'] ?? 0), '0F172A', false, 'FFFFFF'],
+            ['Laba Kotor Periode (Rp)', (float) ($s['total_laba_kotor_rp'] ?? 0), '047857', true, 'F8FAF8'],
+            ['Revaluasi Harga Stok (Rp)', (float) ($s['selisih_revaluasi_stok_rp'] ?? 0), 'B45309', false, 'FFFFFF'],
+            ['Pengeluaran Harian Sheet (Rp)', (float) ($s['total_pengeluaran_harian_rp'] ?? 0), '0F172A', false, 'F8FAF8'],
+            ['Gaji Operator Terdeteksi (Rp)', (float) ($s['gaji_operator_terdeteksi_rp'] ?? 0), '0F172A', false, 'FFFFFF'],
+            ['Gaji Admin Terdeteksi (Rp)', (float) ($s['gaji_admin_terdeteksi_rp'] ?? 0), '0F172A', false, 'F8FAF8'],
+            ['Total Biaya Operasional (Rp)', (float) ($s['total_biaya_operasional_rp'] ?? 0), 'B45309', true, 'FFFBEB'],
+            ['Laba Operasional Bersih (Rp)', (float) ($s['laba_operasional_bersih_rp'] ?? 0), ((float) ($s['laba_operasional_bersih_rp'] ?? 0)) >= 0 ? '047857' : 'B91C1C', true, ((float) ($s['laba_operasional_bersih_rp'] ?? 0)) >= 0 ? 'ECFDF5' : 'FEF2F2'],
+            ['Setor Tunai (Rp)', (float) ($s['total_setor_tunai_rp'] ?? 0), '0F172A', false, 'FFFFFF'],
+            ['Setor QRIS & Transfer (Rp)', (float) (($s['total_setor_qris_rp'] ?? 0) + ($s['total_setor_transfer_rp'] ?? 0)), '0F172A', false, 'F8FAF8'],
+            ['Total Setoran Masuk (Rp)', (float) ($s['total_disetorkan_rp'] ?? 0), '14261B', true, 'FFFFFF'],
+        ];
+
+        $rr = 5;
+        foreach ($rightRows as [$label, $val, $fontRgb, $bold, $bg]) {
+            $sheet1->setCellValue("F{$rr}", $label);
+            $sheet1->mergeCells("F{$rr}:G{$rr}");
+            $sheet1->setCellValue("H{$rr}", $val);
+            $sheet1->getStyle("H{$rr}")->getNumberFormat()->setFormatCode('#,##0');
+            $sheet1->getStyle("H{$rr}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+            $sheet1->getStyle("F{$rr}:H{$rr}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB($bg);
+            $sheet1->getStyle("F{$rr}:H{$rr}")->getFont()->setBold($bold);
+            $sheet1->getStyle("H{$rr}")->getFont()->getColor()->setRGB($fontRgb);
+            self::applyGridBorder($sheet1, "F{$rr}:H{$rr}");
+            $rr++;
+        }
+
+        $nextRow = max($r, $rr) + 1;
+        $sheet1->setCellValue("A{$nextRow}", 'SEGMEN HARGA & VALUASI PERSEDIAAN');
+        self::applySectionStyle($sheet1, "A{$nextRow}:H{$nextRow}");
+        $nextRow++;
+
+        $segHeaders = ['Segmen', 'Rentang Tanggal', 'Harga Beli (Rp)', 'Harga Jual (Rp)', 'Margin / L (Rp)', 'Terjual (L)', 'Laba Kotor (Rp)', 'Revaluasi Stok (Rp)'];
+        foreach ($segHeaders as $idx => $h) {
+            $col = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($idx + 1);
+            $sheet1->setCellValue("{$col}{$nextRow}", $h);
+        }
+        self::applyTableHeaderStyle($sheet1, "A{$nextRow}:H{$nextRow}");
+        $nextRow++;
+
+        foreach ($segments as $idx => $seg) {
+            $sheet1->setCellValue("A{$nextRow}", 'Segmen #' . ($seg['segmen_index'] ?? ($idx + 1)) . ' (' . ($seg['days_count'] ?? 0) . ' hr)');
+            $sheet1->setCellValue("B{$nextRow}", ($seg['start_date'] ?? '-') . ' s/d ' . ($seg['end_date'] ?? '-'));
+            $sheet1->setCellValue("C{$nextRow}", (float) ($seg['harga_beli'] ?? 0));
+            $sheet1->setCellValue("D{$nextRow}", (float) ($seg['harga_jual'] ?? 0));
+            $sheet1->setCellValue("E{$nextRow}", (float) ($seg['margin_per_liter'] ?? 0));
+            $sheet1->setCellValue("F{$nextRow}", (float) ($seg['penjualan_liter'] ?? 0));
+            $sheet1->setCellValue("G{$nextRow}", (float) ($seg['laba_kotor_rp'] ?? 0));
+            $sheet1->setCellValue("H{$nextRow}", (float) ($seg['revaluasi_stok_rp'] ?? 0));
+
+            foreach (['C', 'D', 'E', 'F'] as $col) {
+                $sheet1->getStyle("{$col}{$nextRow}")->getNumberFormat()->setFormatCode('#,##0.00');
+            }
+            foreach (['G', 'H'] as $col) {
+                $sheet1->getStyle("{$col}{$nextRow}")->getNumberFormat()->setFormatCode('#,##0');
+            }
+            $bg = ($idx % 2 === 1) ? 'F8FAF8' : 'FFFFFF';
+            $sheet1->getStyle("A{$nextRow}:H{$nextRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB($bg);
+            self::applyGridBorder($sheet1, "A{$nextRow}:H{$nextRow}");
+            $nextRow++;
+        }
+
+        $expenseBreakdown = $s['pengeluaran_harian_rincian'] ?? [];
+        $expenseItems = [
+            'Gaji Operator' => (float) ($s['gaji_operator_terdeteksi_rp'] ?? 0),
+            'Gaji Admin' => (float) ($s['gaji_admin_terdeteksi_rp'] ?? 0),
+            'Ongkos Bongkar' => (float) ($expenseBreakdown['ongkos_bongkar'] ?? 0),
+            'Listrik, Air & Internet' => (float) (($expenseBreakdown['listrik'] ?? 0) + ($expenseBreakdown['air'] ?? 0) + ($expenseBreakdown['internet'] ?? 0)),
+            'Cashback & Discount' => (float) (($expenseBreakdown['cashback'] ?? 0) + ($expenseBreakdown['discount'] ?? 0)),
+            'Biaya TF & ATK' => (float) (($expenseBreakdown['biaya_tf'] ?? 0) + ($expenseBreakdown['atk'] ?? 0)),
+            'Lain-Lain / Operasional' => (float) ($expenseBreakdown['lain_lain'] ?? 0),
+        ];
+        $totalExp = (float) ($s['total_biaya_operasional_rp'] ?? 0);
+
+        $nextRow++;
+        $sheet1->setCellValue("A{$nextRow}", 'KOMPOSISI BIAYA OPERASIONAL');
+        self::applySectionStyle($sheet1, "A{$nextRow}:D{$nextRow}");
+        $nextRow++;
+        $sheet1->setCellValue("A{$nextRow}", 'Pos Biaya');
+        $sheet1->mergeCells("A{$nextRow}:B{$nextRow}");
+        $sheet1->setCellValue("C{$nextRow}", 'Nominal (Rp)');
+        $sheet1->setCellValue("D{$nextRow}", 'Porsi (%)');
+        self::applyTableHeaderStyle($sheet1, "A{$nextRow}:D{$nextRow}");
+        $nextRow++;
+
+        $expIdx = 0;
+        foreach ($expenseItems as $label => $amt) {
+            if ($amt <= 0) {
+                continue;
+            }
+            $pct = $totalExp > 0 ? round(($amt / $totalExp) * 100, 1) : 0.0;
+            $sheet1->setCellValue("A{$nextRow}", $label);
+            $sheet1->mergeCells("A{$nextRow}:B{$nextRow}");
+            $sheet1->setCellValue("C{$nextRow}", $amt);
+            $sheet1->setCellValue("D{$nextRow}", $pct . '%');
+            $sheet1->getStyle("C{$nextRow}")->getNumberFormat()->setFormatCode('#,##0');
+            $sheet1->getStyle("D{$nextRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+            $bg = ($expIdx % 2 === 1) ? 'F8FAF8' : 'FFFFFF';
+            $sheet1->getStyle("A{$nextRow}:D{$nextRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB($bg);
+            self::applyGridBorder($sheet1, "A{$nextRow}:D{$nextRow}");
+            $nextRow++;
+            $expIdx++;
+        }
+
+        foreach (range('A', 'H') as $col) {
+            $sheet1->getColumnDimension($col)->setAutoSize(true);
         }
 
         $sheet2 = $spreadsheet->createSheet();
         $sheet2->setTitle('Audit Harian');
-        $headers = ['Tanggal', 'Operator', 'Tot Awal', 'Tot Akhir', 'Test Pump', 'Jual Sistem (L)', 'Jual Excel (L)', 'Harga Jual', 'Omset Sistem', 'BBM Masuk', 'Stok Aktual', 'Stok Teoritis', 'Losses/Gain (L)', 'Pengeluaran (Rp)', 'Setoran (Rp)'];
+        $sheet2->setCellValue('A1', 'BUKU BESAR AUDIT HARIAN BACKDATE');
+        $sheet2->setCellValue('A2', "Pertashop {$shop->nama} ({$shop->kode}) | Periode {$period}");
+        self::applyHeaderStyle($sheet2, 'A1:P1');
+        self::applySubHeaderStyle($sheet2, 'A2:P2');
+        $sheet2->getRowDimension(1)->setRowHeight(24);
+
+        $headers = [
+            'Tanggal', 'Operator', 'Tot Awal', 'Tot Akhir', 'Test Pump (L)',
+            'Jual Sistem (L)', 'Jual Excel (L)', 'Harga Jual', 'Omset Sistem (Rp)',
+            'BBM Masuk (L)', 'Stik (cm)', 'Stok Aktual (L)', 'Stok Teoritis (L)',
+            'Losses/Gain (L)', 'Pengeluaran (Rp)', 'Setoran (Rp)',
+        ];
         foreach ($headers as $idx => $h) {
             $col = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($idx + 1);
-            $sheet2->setCellValue("{$col}1", $h);
+            $sheet2->setCellValue("{$col}4", $h);
         }
-        $r = 2;
-        foreach ($dailyRows as $dr) {
+        self::applyTableHeaderStyle($sheet2, 'A4:P4');
+        $sheet2->freezePane('A5');
+
+        $r = 5;
+        $sumTp = 0.0;
+        $sumSis = 0.0;
+        $sumExc = 0.0;
+        $sumOmset = 0.0;
+        $sumBbm = 0.0;
+        $sumLoss = 0.0;
+        $sumExp = 0.0;
+        $sumSetor = 0.0;
+
+        foreach ($dailyRows as $idx => $dr) {
+            $tp = (float) ($dr['test_pump_liter'] ?? 0);
+            $sis = (float) ($dr['penjualan_liter'] ?? 0);
+            $exc = (float) ($dr['penjualan_liter_excel'] ?? 0);
+            $omset = (float) ($dr['penjualan_rp'] ?? 0);
+            $bbm = (float) ($dr['bbm_datang_liter'] ?? 0);
+            $loss = (float) ($dr['losses_gain_liter'] ?? 0);
+            $exp = (float) ($dr['pengeluaran_rp'] ?? 0);
+            $setor = (float) ($dr['total_setoran_rp'] ?? 0);
+
+            $sumTp += $tp;
+            $sumSis += $sis;
+            $sumExc += $exc;
+            $sumOmset += $omset;
+            $sumBbm += $bbm;
+            $sumLoss += $loss;
+            $sumExp += $exp;
+            $sumSetor += $setor;
+
             $vals = [
                 $dr['tanggal'], $dr['operator'], $dr['totalisator_awal'], $dr['totalisator_akhir'],
-                $dr['test_pump_liter'], $dr['penjualan_liter'], $dr['penjualan_liter_excel'],
-                $dr['harga_jual'], $dr['penjualan_rp'], $dr['bbm_datang_liter'],
-                $dr['stok_akhir_aktual_liter'], $dr['stok_akhir_teoritis_liter'],
-                $dr['losses_gain_liter'], $dr['pengeluaran_rp'], $dr['total_setoran_rp'],
+                $tp, $sis, $exc, $dr['harga_jual'], $omset, $bbm,
+                $dr['stik_akhir_cm'] ?? 0, $dr['stok_akhir_aktual_liter'], $dr['stok_akhir_teoritis_liter'],
+                $loss, $exp, $setor,
             ];
-            foreach ($vals as $idx => $val) {
-                $col = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($idx + 1);
+            foreach ($vals as $cIdx => $val) {
+                $col = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($cIdx + 1);
                 $sheet2->setCellValue("{$col}{$r}", $val);
             }
+
+            foreach (['C', 'D', 'E', 'F', 'G', 'J', 'K', 'L', 'M', 'N'] as $col) {
+                $sheet2->getStyle("{$col}{$r}")->getNumberFormat()->setFormatCode('#,##0.00');
+            }
+            foreach (['H', 'I', 'O', 'P'] as $col) {
+                $sheet2->getStyle("{$col}{$r}")->getNumberFormat()->setFormatCode('#,##0');
+            }
+
+            $rowBg = ($idx % 2 === 1) ? 'F8FAF8' : 'FFFFFF';
+            if ($bbm > 0) {
+                $rowBg = 'ECFDF5';
+            } elseif ($loss <= -10) {
+                $rowBg = 'FEF2F2';
+            }
+            $sheet2->getStyle("A{$r}:P{$r}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB($rowBg);
+            if ($loss < 0) {
+                $sheet2->getStyle("N{$r}")->getFont()->setBold(true)->getColor()->setRGB('B91C1C');
+            } elseif ($loss > 0) {
+                $sheet2->getStyle("N{$r}")->getFont()->setBold(true)->getColor()->setRGB('047857');
+            }
+            self::applyGridBorder($sheet2, "A{$r}:P{$r}");
             $r++;
+        }
+
+        $sheet2->setCellValue("A{$r}", 'TOTAL PERIODE');
+        $sheet2->mergeCells("A{$r}:B{$r}");
+        $sheet2->setCellValue("E{$r}", $sumTp);
+        $sheet2->setCellValue("F{$r}", $sumSis);
+        $sheet2->setCellValue("G{$r}", $sumExc);
+        $sheet2->setCellValue("I{$r}", $sumOmset);
+        $sheet2->setCellValue("J{$r}", $sumBbm);
+        $sheet2->setCellValue("N{$r}", $sumLoss);
+        $sheet2->setCellValue("O{$r}", $sumExp);
+        $sheet2->setCellValue("P{$r}", $sumSetor);
+        foreach (['E', 'F', 'G', 'J', 'N'] as $col) {
+            $sheet2->getStyle("{$col}{$r}")->getNumberFormat()->setFormatCode('#,##0.00');
+        }
+        foreach (['I', 'O', 'P'] as $col) {
+            $sheet2->getStyle("{$col}{$r}")->getNumberFormat()->setFormatCode('#,##0');
+        }
+        $sheet2->getStyle("A{$r}:P{$r}")->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
+        $sheet2->getStyle("A{$r}:P{$r}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('14261B');
+
+        foreach (range('A', 'P') as $col) {
+            $sheet2->getColumnDimension($col)->setAutoSize(true);
         }
     }
 
@@ -418,8 +635,9 @@ class BackdateExcelExportService
     private static function applyHeaderStyle($sheet, string $range): void
     {
         $sheet->getStyle($range)->getFont()->setBold(true)->setSize(13);
-        $sheet->getStyle($range)->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('1E293B');
+        $sheet->getStyle($range)->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('14261B');
         $sheet->getStyle($range)->getFont()->getColor()->setRGB('FFFFFF');
+        $sheet->getStyle($range)->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
         $sheet->mergeCells($range);
     }
 
@@ -427,13 +645,29 @@ class BackdateExcelExportService
     {
         $sheet->getStyle($range)->getFont()->setBold(true)->setSize(10);
         $sheet->getStyle($range)->getFont()->getColor()->setRGB('475569');
+        $sheet->getStyle($range)->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F4F6F3');
+        $sheet->getStyle($range)->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
         $sheet->mergeCells($range);
     }
 
     private static function applySectionStyle($sheet, string $range): void
     {
-        $sheet->getStyle($range)->getFont()->setBold(true)->setSize(11);
-        $sheet->getStyle($range)->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F1F5F9');
+        $sheet->getStyle($range)->getFont()->setBold(true)->setSize(10)->getColor()->setRGB('14261B');
+        $sheet->getStyle($range)->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('E8EEEA');
         $sheet->mergeCells($range);
+    }
+
+    private static function applyTableHeaderStyle($sheet, string $range): void
+    {
+        $sheet->getStyle($range)->getFont()->setBold(true)->setSize(9)->getColor()->setRGB('FFFFFF');
+        $sheet->getStyle($range)->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('14261B');
+        $sheet->getStyle($range)->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
+    }
+
+    private static function applyGridBorder($sheet, string $range): void
+    {
+        $sheet->getStyle($range)->getBorders()->getAllBorders()
+            ->setBorderStyle(Border::BORDER_THIN)
+            ->getColor()->setRGB('E2E8F0');
     }
 }

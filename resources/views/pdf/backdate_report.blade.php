@@ -17,8 +17,29 @@
     } catch (\Throwable) {
     }
 
+    $omsetRp = floatval($s['total_omset_rp'] ?? 0);
+    $labaKotorRp = floatval($s['total_laba_kotor_rp'] ?? 0);
+    $totalBiayaRp = floatval($s['total_biaya_operasional_rp'] ?? 0);
+    $labaOpsRp = floatval($s['laba_operasional_bersih_rp'] ?? 0);
     $lgLiter = floatval($s['total_losses_gain_liter'] ?? 0);
     $lgRp = floatval($s['total_losses_gain_rp'] ?? 0);
+    $selisihVol = floatval($s['selisih_liter_hitung_vs_excel'] ?? 0);
+
+    $pctLabaKotor = $omsetRp > 0 ? max(0, min(100, round(($labaKotorRp / $omsetRp) * 100, 1))) : 0;
+    $pctBiayaDariKotor = $labaKotorRp > 0 ? max(0, min(100, round(($totalBiayaRp / $labaKotorRp) * 100, 1))) : ($totalBiayaRp > 0 ? 100 : 0);
+    $pctBersihDariKotor = $labaKotorRp > 0 ? max(0, round(100 - $pctBiayaDariKotor, 1)) : 0;
+
+    $expenseRows = [
+        ['label' => 'Gaji Operator', 'val' => floatval($s['gaji_operator_terdeteksi_rp'] ?? 0)],
+        ['label' => 'Gaji Admin', 'val' => floatval($s['gaji_admin_terdeteksi_rp'] ?? 0)],
+        ['label' => 'Ongkos Bongkar / Curah', 'val' => floatval($rincianBiaya['ongkos_bongkar'] ?? 0)],
+        ['label' => 'Biaya Transfer Bank', 'val' => floatval($rincianBiaya['biaya_tf'] ?? 0)],
+        ['label' => 'Listrik & Air Bersih', 'val' => floatval($rincianBiaya['listrik'] ?? 0) + floatval($rincianBiaya['air'] ?? 0)],
+        ['label' => 'Internet & ATK', 'val' => floatval($rincianBiaya['internet'] ?? 0) + floatval($rincianBiaya['atk'] ?? 0)],
+        ['label' => 'Cashback & Discount', 'val' => floatval($rincianBiaya['cashback'] ?? 0) + floatval($rincianBiaya['discount'] ?? 0)],
+        ['label' => 'Lain-lain Harian', 'val' => floatval($rincianBiaya['lain_lain'] ?? 0)],
+    ];
+    $maxExpense = max(1, max(array_column($expenseRows, 'val')));
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -27,7 +48,7 @@
     <title>Laporan Backdate Mandiri - {{ $outletName }}</title>
     <style>
         @page {
-            margin: 10mm 11mm;
+            margin: 9mm 10mm;
             size: A4 portrait;
         }
         * {
@@ -35,9 +56,9 @@
             font-family: 'DejaVu Sans', Helvetica, Arial, sans-serif;
         }
         body {
-            font-size: 7.5pt;
+            font-size: 7.4pt;
             color: #0f172a;
-            line-height: 1.3;
+            line-height: 1.32;
             margin: 0;
             padding: 0;
             font-variant-numeric: tabular-nums;
@@ -49,65 +70,129 @@
         .text-center { text-align: center; }
         .text-right { text-align: right; }
         .font-bold { font-weight: 700; }
-        .ink-muted { color: #475569; }
+        .ink-muted { color: #334155; }
         .ink-red { color: #b91c1c; }
         .ink-green { color: #047857; }
         .ink-amber { color: #b45309; }
 
-        .doc-kop {
-            border-bottom: 1.5px solid #14261b;
-            padding-bottom: 5px;
+        .masthead {
+            background: #14261b;
+            color: #ffffff;
+            padding: 9px 12px;
             margin-bottom: 8px;
+            border-bottom: 3px solid #047857;
         }
-        .doc-kop table { width: 100%; border-collapse: collapse; }
-        .company-title {
-            font-size: 9pt;
+        .masthead table { width: 100%; border-collapse: collapse; }
+        .masthead-kicker {
+            font-size: 6.8pt;
             font-weight: 700;
-            color: #14261b;
-            margin: 0;
+            color: #a7f3d0;
+            letter-spacing: 0.6px;
             text-transform: uppercase;
         }
-        .report-title {
-            font-size: 11.5pt;
+        .masthead-title {
+            font-size: 12.5pt;
             font-weight: 700;
-            color: #0f172a;
-            margin: 1px 0 2px;
+            color: #ffffff;
+            margin: 2px 0;
         }
-        .meta-line { font-size: 7.5pt; color: #475569; }
-        .tag {
+        .masthead-meta {
+            font-size: 7.2pt;
+            color: #e2e8f0;
+        }
+        .masthead-badge {
             display: inline-block;
-            border: 1px solid #047857;
-            background: #f0fdf4;
-            color: #047857;
-            font-size: 7pt;
+            background: #047857;
+            color: #ffffff;
+            font-size: 6.8pt;
             font-weight: 700;
-            padding: 2px 6px;
+            padding: 3px 8px;
+            border: 1px solid #34d399;
+        }
+        .masthead-sub {
+            font-size: 7pt;
+            color: #cbd5e1;
+            margin-top: 4px;
         }
 
-        .kpi-strip {
+        .hero-band {
             width: 100%;
             border-collapse: collapse;
             margin-bottom: 8px;
         }
-        .kpi-strip td {
-            width: 25%;
+        .hero-band > tbody > tr > td {
+            vertical-align: top;
+            padding: 0;
+        }
+        .hero-spotlight {
+            background: #f4f6f3;
             border: 1px solid #cbd5e1;
-            background: #f8fafc;
-            padding: 5px 7px;
+            border-top: 3px solid #047857;
+            padding: 8px 10px;
+        }
+        .hero-label {
+            font-size: 6.8pt;
+            font-weight: 700;
+            color: #334155;
+            text-transform: uppercase;
+        }
+        .hero-number {
+            font-size: 15pt;
+            font-weight: 700;
+            margin: 2px 0 4px;
+        }
+        .ratio-bar {
+            width: 100%;
+            height: 6px;
+            background: #e2e8f0;
+            margin: 4px 0;
+            border-collapse: collapse;
+        }
+        .ratio-bar td { padding: 0; height: 6px; }
+        .ratio-caption {
+            font-size: 6.5pt;
+            color: #334155;
+        }
+
+        .telemetry-grid {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .telemetry-grid td {
+            width: 50%;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            padding: 6px 8px;
             vertical-align: top;
         }
-        .kpi-label { font-size: 6.8pt; color: #475569; font-weight: 700; text-transform: uppercase; }
-        .kpi-val { font-size: 10pt; font-weight: 700; color: #0f172a; margin: 2px 0; }
-        .kpi-sub { font-size: 6.6pt; color: #475569; }
+        .tel-val {
+            font-size: 10.5pt;
+            font-weight: 700;
+            color: #0f172a;
+            margin: 1px 0 2px;
+        }
+        .tel-sub {
+            font-size: 6.6pt;
+            color: #334155;
+            line-height: 1.35;
+        }
 
-        .section-heading {
+        .section-bar {
+            margin: 7px 0 4px;
+            border-bottom: 1.5px solid #14261b;
+            padding-bottom: 2px;
+        }
+        .section-bar table { width: 100%; border-collapse: collapse; }
+        .section-title {
             font-size: 8pt;
             font-weight: 700;
             color: #14261b;
-            border-bottom: 1px solid #14261b;
-            padding-bottom: 2px;
-            margin: 8px 0 4px;
             text-transform: uppercase;
+        }
+        .section-note {
+            font-size: 6.6pt;
+            color: #475569;
+            text-align: right;
         }
 
         table.ledger {
@@ -121,127 +206,200 @@
             padding: 3px 5px;
             vertical-align: middle;
         }
-        table.ledger th {
-            background: #f1f5f9;
-            font-size: 6.8pt;
+        table.ledger thead th {
+            background: #14261b;
+            color: #ffffff;
+            font-size: 6.7pt;
             font-weight: 700;
-            color: #0f172a;
         }
-        table.ledger td { font-size: 7pt; }
+        table.ledger tbody tr.zebra {
+            background: #f8faf8;
+        }
+        table.ledger tbody tr.row-delivery {
+            background: #ecfdf5;
+        }
+        table.ledger tbody tr.row-alert {
+            background: #fef2f2;
+        }
+        table.ledger td { font-size: 6.9pt; }
         tr.row-total td {
-            background: #f1f5f9;
+            background: #e2e8f0;
+            color: #0f172a;
             font-weight: 700;
-            border-top: 1.5px solid #64748b;
+            border-top: 1.5px solid #14261b;
         }
 
-        table.split-2 {
-            width: 100%;
-            border-collapse: collapse;
+        .pill-ok {
+            display: inline-block;
+            background: #dcfce7;
+            color: #15803d;
+            padding: 1px 4px;
+            font-size: 6pt;
+            font-weight: 700;
         }
-        table.split-2 > tbody > tr > td {
-            vertical-align: top;
-            padding: 0;
+        .pill-warn {
+            display: inline-block;
+            background: #fef3c7;
+            color: #b45309;
+            padding: 1px 4px;
+            font-size: 6pt;
+            font-weight: 700;
         }
+        .exp-bar-track {
+            width: 48px;
+            height: 5px;
+            background: #e2e8f0;
+            display: inline-block;
+            vertical-align: middle;
+            margin-right: 4px;
+        }
+        .exp-bar-fill {
+            height: 5px;
+            background: #047857;
+        }
+
+        table.split-2 { width: 100%; border-collapse: collapse; }
+        table.split-2 > tbody > tr > td { vertical-align: top; padding: 0; }
 
         .daily-table th,
         .daily-table td {
-            padding: 2px 3px !important;
+            padding: 2.2px 3px !important;
             font-size: 6.1pt !important;
         }
-        .daily-table th { font-size: 6.2pt !important; }
+        .daily-table thead th { font-size: 6.2pt !important; }
 
         .doc-footer {
             margin-top: 6px;
             padding-top: 4px;
             border-top: 1px solid #cbd5e1;
-            font-size: 6.8pt;
+            font-size: 6.6pt;
             color: #475569;
         }
     </style>
 </head>
 <body>
-    <div class="doc-kop">
+    <div class="masthead">
         <table>
             <tr>
                 <td class="text-left">
-                    <div class="company-title">PT. SERAYU AGUNG MANDIRI</div>
-                    <div class="report-title">Laporan Arsip Backdate — Perhitungan Sistem Mandiri</div>
-                    <div class="meta-line">
-                        Outlet: <strong>{{ $outletName }}</strong> ({{ $outletCode }}) | Periode: <strong>{{ $periodLabel }}</strong> | Sheet: <strong>{{ $meta['daily_sheet_name'] ?? '-' }}</strong>
+                    <div class="masthead-kicker">PT. Serayu Agung Mandiri | Audit Arsip Backdate</div>
+                    <div class="masthead-title">{{ $outletName }} ({{ $outletCode }})</div>
+                    <div class="masthead-meta">
+                        Periode: <strong>{{ $periodLabel }}</strong> | Sumber Sheet: <strong>{{ $meta['daily_sheet_name'] ?? '-' }}</strong> | Berkas: {{ $meta['source_filename'] ?? ($backdateExcelFile->original_filename ?? '-') }}
                     </div>
                 </td>
-                <td class="text-right">
-                    <span class="tag">MURNI ARSIP BACKDATE</span>
-                    <div class="meta-line" style="margin-top: 3px;">{{ $s['total_hari_aktif'] ?? 0 }} Hari / {{ $s['total_shift'] ?? 0 }} Shift</div>
+                <td class="text-right" style="vertical-align: top;">
+                    <span class="masthead-badge">PERHITUNGAN MANDIRI</span>
+                    <div class="masthead-sub">{{ $s['total_hari_aktif'] ?? 0 }} Hari Aktif / {{ $s['total_shift'] ?? 0 }} Shift</div>
                 </td>
             </tr>
         </table>
     </div>
 
-    <table class="kpi-strip">
+    <table class="hero-band">
         <tr>
-            <td>
-                <div class="kpi-label">Penjualan Sistem</div>
-                <div class="kpi-val">{{ number_format($s['total_liter_terjual'] ?? 0, 2, ',', '.') }} L</div>
-                <div class="kpi-sub">
-                    Omset: Rp {{ number_format($s['total_omset_rp'] ?? 0, 0, ',', '.') }}<br>
-                    Nozzle: {{ number_format($s['total_keluar_nozzle_liter'] ?? 0, 2, ',', '.') }} L | TP: {{ number_format($s['total_test_pump_liter'] ?? 0, 2, ',', '.') }} L
+            <td style="width: 41%; padding-right: 6px;">
+                <div class="hero-spotlight">
+                    <div class="hero-label">Laba Operasional Bersih (Sistem)</div>
+                    <div class="hero-number {{ $labaOpsRp < 0 ? 'ink-red' : 'ink-green' }}">
+                        Rp {{ number_format($labaOpsRp, 0, ',', '.') }}
+                    </div>
+                    <table class="ratio-bar">
+                        <tr>
+                            <td style="width: {{ max(1, $pctBersihDariKotor) }}%; background: #047857;"></td>
+                            <td style="width: {{ max(0, $pctBiayaDariKotor) }}%; background: #b45309;"></td>
+                        </tr>
+                    </table>
+                    <div class="ratio-caption">
+                        Porsi dari Laba Kotor (Rp {{ number_format($labaKotorRp, 0, ',', '.') }}): <strong>{{ $pctBersihDariKotor }}% Bersih</strong> | <strong>{{ $pctBiayaDariKotor }}% Biaya</strong> (Rp {{ number_format($totalBiayaRp, 0, ',', '.') }})
+                    </div>
+                    <div class="ratio-caption" style="margin-top: 4px; padding-top: 4px; border-top: 1px solid #cbd5e1;">
+                        Omset Penjualan: <strong>Rp {{ number_format($omsetRp, 0, ',', '.') }}</strong> (Margin Kotor: {{ $pctLabaKotor }}%)
+                    </div>
                 </div>
             </td>
-            <td>
-                <div class="kpi-label">Stok &amp; Losses/Gain</div>
-                <div class="kpi-val {{ $lgLiter < 0 ? 'ink-red' : 'ink-green' }}">{{ ($lgLiter > 0 ? '+' : '') . number_format($lgLiter, 2, ',', '.') }} L</div>
-                <div class="kpi-sub">
-                    Masuk: {{ number_format($s['total_bbm_datang_liter'] ?? 0, 0, ',', '.') }} L ({{ number_format($s['total_bbm_datang_kl'] ?? 0, 2, ',', '.') }} KL)<br>
-                    Valuasi: {{ ($lgRp < 0 ? '-Rp ' : '+Rp ') . number_format(abs($lgRp), 0, ',', '.') }}
-                </div>
-            </td>
-            <td>
-                <div class="kpi-label">Laba &amp; Beban Ops</div>
-                <div class="kpi-val ink-green">Rp {{ number_format($s['total_laba_kotor_rp'] ?? 0, 0, ',', '.') }}</div>
-                <div class="kpi-sub">
-                    Biaya: Rp {{ number_format($s['total_biaya_operasional_rp'] ?? 0, 0, ',', '.') }}<br>
-                    Laba Ops: Rp {{ number_format($s['laba_operasional_bersih_rp'] ?? 0, 0, ',', '.') }}
-                </div>
-            </td>
-            <td>
-                <div class="kpi-label">Audit vs Excel &amp; Setoran</div>
-                <div class="kpi-val">Rp {{ number_format($s['total_disetorkan_rp'] ?? 0, 0, ',', '.') }}</div>
-                <div class="kpi-sub">
-                    Excel: {{ number_format($s['total_liter_excel'] ?? 0, 2, ',', '.') }} L<br>
-                    Selisih Vol: {{ number_format($s['selisih_liter_hitung_vs_excel'] ?? 0, 2, ',', '.') }} L
-                </div>
+            <td style="width: 59%;">
+                <table class="telemetry-grid">
+                    <tr>
+                        <td>
+                            <div class="hero-label">Penjualan Bersih (Nozzle)</div>
+                            <div class="tel-val">{{ number_format($s['total_liter_terjual'] ?? 0, 2, ',', '.') }} L</div>
+                            <div class="tel-sub">
+                                Keluar Meter: {{ number_format($s['total_keluar_nozzle_liter'] ?? 0, 2, ',', '.') }} L<br>
+                                Test Pump: {{ number_format($s['total_test_pump_liter'] ?? 0, 2, ',', '.') }} L | Rata2: {{ number_format($s['rata_rata_harian_liter'] ?? 0, 1, ',', '.') }} L/hr
+                            </div>
+                        </td>
+                        <td>
+                            <div class="hero-label">Mutasi BBM &amp; Losses/Gain</div>
+                            <div class="tel-val {{ $lgLiter < 0 ? 'ink-red' : 'ink-green' }}">{{ ($lgLiter > 0 ? '+' : '') . number_format($lgLiter, 2, ',', '.') }} L</div>
+                            <div class="tel-sub">
+                                BBM Masuk: <strong>{{ number_format($s['total_bbm_datang_liter'] ?? 0, 0, ',', '.') }} L</strong> ({{ number_format($s['total_bbm_datang_kl'] ?? 0, 2, ',', '.') }} KL)<br>
+                                Valuasi: <strong>{{ ($lgRp < 0 ? '-Rp ' : '+Rp ') . number_format(abs($lgRp), 0, ',', '.') }}</strong> ({{ number_format($s['total_losses_gain_persen'] ?? 0, 2, ',', '.') }}%)
+                            </div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <div class="hero-label">Posisi Stok Tangki</div>
+                            <div class="tel-val">{{ number_format(($s['stok_akhir_aktual_liter'] ?? 0) > 0 ? $s['stok_akhir_aktual_liter'] : ($s['stok_akhir_teoritis_liter'] ?? 0), 2, ',', '.') }} L</div>
+                            <div class="tel-sub">
+                                Stok Awal: {{ number_format($s['stok_awal_liter'] ?? 0, 2, ',', '.') }} L<br>
+                                Teoritis Akhir: {{ number_format($s['stok_akhir_teoritis_liter'] ?? 0, 2, ',', '.') }} L | Stik: {{ number_format($s['stik_akhir_cm'] ?? 0, 1, ',', '.') }} cm
+                            </div>
+                        </td>
+                        <td>
+                            <div class="hero-label">Audit vs Excel &amp; Setoran</div>
+                            <div class="tel-val {{ abs($selisihVol) > 0.5 ? 'ink-amber' : 'ink-green' }}">{{ ($selisihVol > 0 ? '+' : '') . number_format($selisihVol, 2, ',', '.') }} L</div>
+                            <div class="tel-sub">
+                                Tercatat Excel: {{ number_format($s['total_liter_excel'] ?? 0, 2, ',', '.') }} L<br>
+                                Setoran Masuk: <strong>Rp {{ number_format($s['total_disetorkan_rp'] ?? 0, 0, ',', '.') }}</strong>
+                            </div>
+                        </td>
+                    </tr>
+                </table>
             </td>
         </tr>
     </table>
 
-    <div class="section-heading">1. Rekap Per Segmen Harga (Dihitung Mandiri)</div>
+    <div class="section-bar">
+        <table>
+            <tr>
+                <td class="section-title">1. Rekap Per Segmen Harga (Terdeteksi Otomatis Dari Data Harian)</td>
+                <td class="section-note">{{ count($segments) }} segmen harga</td>
+            </tr>
+        </table>
+    </div>
     <table class="ledger avoid-break">
         <thead>
             <tr>
-                <th class="text-left">Segmen &amp; Tanggal</th>
+                <th class="text-left">Segmen &amp; Periode</th>
                 <th class="text-right">Harga Beli</th>
                 <th class="text-right">Harga Jual</th>
-                <th class="text-right">Stok Awal</th>
+                <th class="text-right">Margin/L</th>
                 <th class="text-right">BBM Masuk</th>
                 <th class="text-right">Terjual (L)</th>
                 <th class="text-right">Omset (Rp)</th>
-                <th class="text-right">Losses/Gain</th>
+                <th class="text-right">L/G (L)</th>
                 <th class="text-right">Laba Kotor (Rp)</th>
             </tr>
         </thead>
         <tbody>
-            @forelse($segments as $seg)
-                <tr>
-                    <td class="nowrap"><strong>#{{ $seg['segmen_index'] }}</strong> {{ \Carbon\Carbon::parse($seg['start_date'])->format('d/m') }}–{{ \Carbon\Carbon::parse($seg['end_date'])->format('d/m') }} ({{ $seg['days_count'] }}h)</td>
+            @forelse($segments as $segIdx => $seg)
+                <tr class="{{ $segIdx % 2 === 1 ? 'zebra' : '' }}">
+                    <td class="nowrap"><strong>#{{ $seg['segmen_index'] }}</strong> {{ \Carbon\Carbon::parse($seg['start_date'])->format('d/m') }}-{{ \Carbon\Carbon::parse($seg['end_date'])->format('d/m') }} ({{ $seg['days_count'] }}h)</td>
                     <td class="text-right nowrap">Rp {{ number_format($seg['harga_beli'], 2, ',', '.') }}</td>
                     <td class="text-right nowrap">Rp {{ number_format($seg['harga_jual'], 0, ',', '.') }}</td>
-                    <td class="text-right nowrap">{{ number_format($seg['stok_awal_liter'], 2, ',', '.') }}</td>
+                    <td class="text-right nowrap ink-green">Rp {{ number_format($seg['margin_per_liter'] ?? ($seg['harga_jual'] - $seg['harga_beli']), 0, ',', '.') }}</td>
                     <td class="text-right nowrap">{{ number_format($seg['bbm_datang_liter'], 0, ',', '.') }}</td>
                     <td class="text-right font-bold nowrap">{{ number_format($seg['penjualan_liter'], 2, ',', '.') }}</td>
                     <td class="text-right nowrap">Rp {{ number_format($seg['penjualan_rp'], 0, ',', '.') }}</td>
                     <td class="text-right nowrap {{ $seg['losses_gain_liter'] < 0 ? 'ink-red' : 'ink-green' }}">{{ ($seg['losses_gain_liter'] > 0 ? '+' : '') . number_format($seg['losses_gain_liter'], 2, ',', '.') }}</td>
-                    <td class="text-right font-bold nowrap">Rp {{ number_format($seg['laba_kotor_rp'], 0, ',', '.') }}</td>
+                    <td class="text-right font-bold nowrap">
+                        Rp {{ number_format($seg['laba_kotor_rp'], 0, ',', '.') }}
+                        @if(($seg['revaluasi_stok_rp'] ?? 0) != 0)
+                            <span class="pill-warn" title="Selisih valuasi stok awal akibat perubahan HPP">Rev {{ number_format($seg['revaluasi_stok_rp'] / 1000, 0, ',', '.') }}rb</span>
+                        @endif
+                    </td>
                 </tr>
             @empty
                 <tr><td colspan="9" class="text-center ink-muted">Tidak ada segmen harga.</td></tr>
@@ -250,34 +408,45 @@
                 <td colspan="4">TOTAL PERIODE</td>
                 <td class="text-right nowrap">{{ number_format($s['total_bbm_datang_liter'] ?? 0, 0, ',', '.') }}</td>
                 <td class="text-right nowrap">{{ number_format($s['total_liter_terjual'] ?? 0, 2, ',', '.') }}</td>
-                <td class="text-right nowrap">Rp {{ number_format($s['total_omset_rp'] ?? 0, 0, ',', '.') }}</td>
+                <td class="text-right nowrap">Rp {{ number_format($omsetRp, 0, ',', '.') }}</td>
                 <td class="text-right nowrap {{ $lgLiter < 0 ? 'ink-red' : 'ink-green' }}">{{ ($lgLiter > 0 ? '+' : '') . number_format($lgLiter, 2, ',', '.') }}</td>
-                <td class="text-right nowrap">Rp {{ number_format($s['total_laba_kotor_rp'] ?? 0, 0, ',', '.') }}</td>
+                <td class="text-right nowrap">Rp {{ number_format($labaKotorRp, 0, ',', '.') }}</td>
             </tr>
         </tbody>
     </table>
 
     <table class="split-2 avoid-break">
         <tr>
-            <td style="width: 48%; padding-right: 6px;">
-                <div class="section-heading">2. Rincian Biaya &amp; Pembelian DO</div>
+            <td style="width: 47%; padding-right: 7px;">
+                <div class="section-bar">
+                    <table><tr><td class="section-title">2. Komposisi Biaya &amp; Pembelian DO</td></tr></table>
+                </div>
                 <table class="ledger">
-                    <tbody>
-                        <tr><td>Ongkos Bongkar / Curah</td><td class="text-right nowrap">Rp {{ number_format($rincianBiaya['ongkos_bongkar'] ?? 0, 0, ',', '.') }}</td></tr>
-                        <tr><td>Biaya Transfer Bank</td><td class="text-right nowrap">Rp {{ number_format($rincianBiaya['biaya_tf'] ?? 0, 0, ',', '.') }}</td></tr>
-                        <tr><td>Listrik &amp; Air</td><td class="text-right nowrap">Rp {{ number_format(($rincianBiaya['listrik'] ?? 0) + ($rincianBiaya['air'] ?? 0), 0, ',', '.') }}</td></tr>
-                        <tr><td>Internet &amp; ATK</td><td class="text-right nowrap">Rp {{ number_format(($rincianBiaya['internet'] ?? 0) + ($rincianBiaya['atk'] ?? 0), 0, ',', '.') }}</td></tr>
-                        <tr><td>Cashback &amp; Discount</td><td class="text-right nowrap">Rp {{ number_format(($rincianBiaya['cashback'] ?? 0) + ($rincianBiaya['discount'] ?? 0), 0, ',', '.') }}</td></tr>
-                        <tr><td>Lain-lain Harian</td><td class="text-right nowrap">Rp {{ number_format($rincianBiaya['lain_lain'] ?? 0, 0, ',', '.') }}</td></tr>
-                        <tr><td>Gaji Operator (Sheet Gaji/Rekap)</td><td class="text-right nowrap">Rp {{ number_format($s['gaji_operator_terdeteksi_rp'] ?? 0, 0, ',', '.') }}</td></tr>
-                        <tr><td>Gaji Admin (Sheet Gaji/Rekap)</td><td class="text-right nowrap">Rp {{ number_format($s['gaji_admin_terdeteksi_rp'] ?? 0, 0, ',', '.') }}</td></tr>
-                        <tr class="row-total">
-                            <td>Total Biaya Operasional</td>
-                            <td class="text-right ink-red nowrap">Rp {{ number_format($s['total_biaya_operasional_rp'] ?? 0, 0, ',', '.') }}</td>
-                        </tr>
+                    <thead>
                         <tr>
-                            <td class="font-bold">Laba Operasional Bersih</td>
-                            <td class="text-right font-bold ink-green nowrap">Rp {{ number_format($s['laba_operasional_bersih_rp'] ?? 0, 0, ',', '.') }}</td>
+                            <th>Pos Biaya</th>
+                            <th style="width: 56px;">Porsi</th>
+                            <th class="text-right">Nominal</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($expenseRows as $exIdx => $exp)
+                            @php $barPct = $exp['val'] > 0 ? max(4, round(($exp['val'] / $maxExpense) * 44)) : 0; @endphp
+                            <tr class="{{ $exIdx % 2 === 1 ? 'zebra' : '' }}">
+                                <td>{{ $exp['label'] }}</td>
+                                <td>
+                                    @if($barPct > 0)
+                                        <span class="exp-bar-track"><span class="exp-bar-fill" style="display: block; width: {{ $barPct }}px;"></span></span>
+                                    @else
+                                        <span class="ink-muted">-</span>
+                                    @endif
+                                </td>
+                                <td class="text-right nowrap">Rp {{ number_format($exp['val'], 0, ',', '.') }}</td>
+                            </tr>
+                        @endforeach
+                        <tr class="row-total">
+                            <td colspan="2">Total Biaya Operasional</td>
+                            <td class="text-right ink-red nowrap">Rp {{ number_format($totalBiayaRp, 0, ',', '.') }}</td>
                         </tr>
                     </tbody>
                 </table>
@@ -285,13 +454,13 @@
                 @if(!empty($doPurchases))
                     <table class="ledger">
                         <thead>
-                            <tr><th>Pembelian DO</th><th class="text-right">KL</th><th class="text-right">HPP/L</th></tr>
+                            <tr><th>Pembelian DO (Sheet DO)</th><th class="text-right">KL</th><th class="text-right">HPP/L</th></tr>
                         </thead>
                         <tbody>
                             @foreach($doPurchases as $do)
                                 <tr>
                                     <td>{{ $do['tanggal_raw'] ?: '-' }}</td>
-                                    <td class="text-right nowrap">{{ number_format($do['jumlah_kl'], 2, ',', '.') }}</td>
+                                    <td class="text-right nowrap font-bold">{{ number_format($do['jumlah_kl'], 2, ',', '.') }} KL</td>
                                     <td class="text-right nowrap">Rp {{ number_format($do['harga_beli_per_liter'], 2, ',', '.') }}</td>
                                 </tr>
                             @endforeach
@@ -299,24 +468,30 @@
                     </table>
                 @endif
             </td>
-            <td style="width: 52%; padding-left: 6px;">
-                <div class="section-heading">3. Audit Kelengkapan Input Mentah</div>
+            <td style="width: 53%; padding-left: 7px;">
+                <div class="section-bar">
+                    <table><tr><td class="section-title">3. Audit Sumber Input Mentah Excel</td></tr></table>
+                </div>
                 <table class="ledger">
                     <thead>
                         <tr>
-                            <th style="width: 38%;">Field Input</th>
+                            <th style="width: 36%;">Field Input</th>
                             <th style="width: 14%;" class="text-center">Status</th>
-                            <th style="width: 48%;">Sumber / Keterangan</th>
+                            <th style="width: 50%;">Sumber / Keterangan</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach($fieldAudit as $fa)
-                            <tr>
+                        @foreach($fieldAudit as $faIdx => $fa)
+                            <tr class="{{ $faIdx % 2 === 1 ? 'zebra' : '' }}">
                                 <td class="font-bold">{{ $fa['field'] }}</td>
-                                <td class="text-center font-bold {{ !empty($fa['found']) ? 'ink-green' : 'ink-amber' }}">
-                                    {{ !empty($fa['found']) ? 'ADA' : 'KOSONG' }}
+                                <td class="text-center">
+                                    @if(!empty($fa['found']))
+                                        <span class="pill-ok">ADA</span>
+                                    @else
+                                        <span class="pill-warn">KOSONG</span>
+                                    @endif
                                 </td>
-                                <td>{{ $fa['note'] }}</td>
+                                <td class="ink-muted">{{ $fa['note'] }}</td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -326,24 +501,27 @@
     </table>
 
     <div class="doc-footer">
-        Berkas Sumber: {{ $meta['source_filename'] ?? ($backdateExcelFile->original_filename ?? '-') }} | Dicetak {{ date('d/m/Y H:i') }} WIB | Halaman 1
+        PT. Serayu Agung Mandiri | {{ $outletName }} ({{ $outletCode }}) | Dicetak {{ date('d/m/Y H:i') }} WIB | Halaman 1
     </div>
 
     <div class="page-break"></div>
 
-    <div class="doc-kop">
+    <div class="masthead" style="padding: 7px 10px; margin-bottom: 6px;">
         <table>
             <tr>
                 <td class="text-left">
-                    <div class="company-title">PT. SERAYU AGUNG MANDIRI</div>
-                    <div class="report-title">Rincian Audit Operasional Harian (Input Mentah &amp; Hitung Sistem)</div>
-                    <div class="meta-line">{{ $outletName }} ({{ $outletCode }}) | Periode: {{ $periodLabel }}</div>
+                    <div class="masthead-kicker">{{ $outletName }} ({{ $outletCode }}) | {{ $periodLabel }}</div>
+                    <div class="masthead-title" style="font-size: 10.5pt;">Rincian Audit Operasional Harian (Input Mentah &amp; Hitung Sistem)</div>
                 </td>
                 <td class="text-right">
-                    <span class="tag">TABEL HARIAN</span>
+                    <span class="masthead-badge">TABEL HARIAN</span>
                 </td>
             </tr>
         </table>
+    </div>
+
+    <div class="ratio-caption" style="margin-bottom: 4px;">
+        Penanda baris: baris hijau menandakan hari penerimaan BBM/DO masuk tangki; baris merah menandakan susut (Losses) melebihi 10 liter.
     </div>
 
     <table class="ledger daily-table">
@@ -366,9 +544,16 @@
             </tr>
         </thead>
         <tbody>
-            @foreach($dailyRows as $row)
-                <tr>
-                    <td class="nowrap">{{ \Carbon\Carbon::parse($row['tanggal'])->format('d/m') }}</td>
+            @foreach($dailyRows as $rIdx => $row)
+                @php
+                    $rowClass = $row['bbm_datang_liter'] > 0
+                        ? 'row-delivery'
+                        : (($row['has_stok_aktual'] && $row['losses_gain_liter'] <= -10)
+                            ? 'row-alert'
+                            : ($rIdx % 2 === 1 ? 'zebra' : ''));
+                @endphp
+                <tr class="{{ $rowClass }}">
+                    <td class="nowrap font-bold">{{ \Carbon\Carbon::parse($row['tanggal'])->format('d/m') }}</td>
                     <td>{{ \Illuminate\Support\Str::limit($row['operator'], 14) }}</td>
                     <td class="text-right nowrap">{{ number_format($row['totalisator_awal'], 1, ',', '.') }}</td>
                     <td class="text-right nowrap">{{ number_format($row['totalisator_akhir'], 1, ',', '.') }}</td>
@@ -376,10 +561,10 @@
                     <td class="text-right font-bold nowrap">{{ number_format($row['penjualan_liter'], 2, ',', '.') }}</td>
                     <td class="text-right nowrap">{{ number_format($row['harga_jual'], 0, ',', '.') }}</td>
                     <td class="text-right nowrap">{{ number_format($row['penjualan_rp'], 0, ',', '.') }}</td>
-                    <td class="text-right nowrap">{{ $row['bbm_datang_liter'] > 0 ? number_format($row['bbm_datang_liter'], 0, ',', '.') : '-' }}</td>
+                    <td class="text-right nowrap font-bold ink-green">{{ $row['bbm_datang_liter'] > 0 ? number_format($row['bbm_datang_liter'], 0, ',', '.') : '-' }}</td>
                     <td class="text-right nowrap">{{ $row['has_stok_aktual'] ? number_format($row['stok_akhir_aktual_liter'], 1, ',', '.') : '-' }}</td>
                     <td class="text-right nowrap">{{ number_format($row['stok_akhir_teoritis_liter'], 1, ',', '.') }}</td>
-                    <td class="text-right nowrap {{ $row['losses_gain_liter'] < 0 ? 'ink-red' : 'ink-green' }}">
+                    <td class="text-right nowrap font-bold {{ $row['losses_gain_liter'] < 0 ? 'ink-red' : 'ink-green' }}">
                         {{ $row['has_stok_aktual'] ? (($row['losses_gain_liter'] > 0 ? '+' : '') . number_format($row['losses_gain_liter'], 2, ',', '.')) : '-' }}
                     </td>
                     <td class="text-right nowrap">{{ $row['pengeluaran_rp'] > 0 ? number_format($row['pengeluaran_rp'], 0, ',', '.') : '-' }}</td>
@@ -391,7 +576,7 @@
                 <td class="text-right nowrap">{{ number_format($s['total_test_pump_liter'] ?? 0, 1, ',', '.') }}</td>
                 <td class="text-right nowrap">{{ number_format($s['total_liter_terjual'] ?? 0, 2, ',', '.') }}</td>
                 <td></td>
-                <td class="text-right nowrap">{{ number_format($s['total_omset_rp'] ?? 0, 0, ',', '.') }}</td>
+                <td class="text-right nowrap">{{ number_format($omsetRp, 0, ',', '.') }}</td>
                 <td class="text-right nowrap">{{ number_format($s['total_bbm_datang_liter'] ?? 0, 0, ',', '.') }}</td>
                 <td class="text-right nowrap">{{ number_format($s['stok_akhir_aktual_liter'] ?? 0, 1, ',', '.') }}</td>
                 <td class="text-right nowrap">{{ number_format($s['stok_akhir_teoritis_liter'] ?? 0, 1, ',', '.') }}</td>
