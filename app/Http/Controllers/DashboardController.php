@@ -124,11 +124,12 @@ class DashboardController extends Controller
                 $ratePerLiter = $payrollSystem->ada_rate_per_liter ? floatval($payrollSystem->rate_per_liter) : 0.0;
                 $gajiVariable = round($totalVolAktual * $ratePerLiter, 2);
 
-                if ($payrollSystem->metode_split === 'flat_bulanan_prorata_hari') {
+                $hkBulanIni = $payrollSystem->hitungHariKerjaEfektif((int) $year, (int) $month);
+
+                if ($payrollSystem->isHibrid() || $payrollSystem->metode_split === 'flat_bulanan_prorata_hari') {
                     $hariKerjaAktual = $opDailyReports->count();
-                    $standar = $payrollSystem->standar_hari_kerja ?: 26;
                     $gajiPokokNominal = $payrollSystem->ada_gaji_pokok ? floatval($payrollSystem->nominal_gaji_pokok) : 0.0;
-                    $rateHarian = $standar > 0 ? ($gajiPokokNominal / $standar) : 0;
+                    $rateHarian = $hkBulanIni > 0 ? ($gajiPokokNominal / $hkBulanIni) : 0.0;
                     $gajiPokok = round($rateHarian * $hariKerjaAktual, 2);
                 } else {
                     $gajiPokok = $payrollSystem->ada_gaji_pokok ? floatval($payrollSystem->nominal_gaji_pokok) : 0.0;

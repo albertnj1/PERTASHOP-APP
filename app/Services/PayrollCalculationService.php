@@ -283,11 +283,10 @@ class PayrollCalculationService
                 } elseif ($tipeSkema === 'gaji_pokok_murni' && ($payrollSystem->ada_gaji_pokok ?? true)) {
                     $nominalGajiPokok = floatval($payrollSystem->nominal_gaji_pokok ?? 0);
                     if ($payrollSystem->metode_split === 'flat_bulanan_prorata_hari') {
-                        $standarHariKerja = $payrollSystem->standar_hari_kerja ?: 26;
-                        $rateHarian       = $standarHariKerja > 0 ? ($nominalGajiPokok / $standarHariKerja) : 0.0;
-                        $gajiPokok        = $rateHarian * $totals['hari'];
+                        $rateHarian = $hkBulanIni > 0 ? ($nominalGajiPokok / $hkBulanIni) : 0.0;
+                        $gajiPokok  = $rateHarian * $totals['hari'];
                     } else {
-                        $gajiPokok        = $nominalGajiPokok;
+                        $gajiPokok  = $nominalGajiPokok;
                     }
                 } else {
                     // Skema 'komisi_murni': Tanpa gaji pokok & tanpa lembur otomatis
@@ -312,12 +311,11 @@ class PayrollCalculationService
                     $metodePotonganAlpha = $payrollSystem->metode_potongan_alpha ?? 'nominal_tetap';
                     if ($metodePotonganAlpha === 'prorata_gaji_pokok') {
                         // Potongan Alpha Dinamis:
-                        // Rate_Harian = (Gaji_Pokok + Gaji_Variable) / Standar_Hari_Kerja
+                        // Rate_Harian = (Gaji_Pokok + Gaji_Variable) / HK_Bulan_Ini (Hari Bulan - Jatah Libur)
                         // Potongan_Alpha = Jumlah_Hari_Alpha × Rate_Harian
                         // Catatan: uang_transport TIDAK ikut ke basis prorata (komponen terpisah)
-                        $standarHariKerja  = $payrollSystem->standar_hari_kerja ?: 26;
                         $basisGaji         = $gajiPokok + $gajiVariable; // Tanpa transport
-                        $rateHarianDinamis = $standarHariKerja > 0 ? ($basisGaji / $standarHariKerja) : 0.0;
+                        $rateHarianDinamis = $hkBulanIni > 0 ? ($basisGaji / $hkBulanIni) : 0.0;
                         $potonganAlpha     = $jumlahAlpha * $rateHarianDinamis;
                     } else {
                         // Potongan Alpha Nominal Tetap (default, backward-compatible)

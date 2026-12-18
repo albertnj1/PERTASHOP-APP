@@ -673,5 +673,88 @@ class PayrollSchemeCalculationTest extends TestCase
         $this->assertEquals(0.0, (float) $detail->potongan_alpha);
         $this->assertEquals(150000.0, (float) $detail->take_home_pay);
     }
+
+    /**
+     * Uji bahwa metode prorata di luar Hibrid (flat_bulanan_prorata_hari & prorata_gaji_pokok)
+     * juga mengikuti HK kalender real-time bulan terkait (Desember 2026: 31 - 4 = 27 HK).
+     */
+    public function test_prorata_gaji_pokok_murni_follows_realtime_month_days_december_27_hk(): void
+    {
+        $shop = $this->createShop('Pertashop Prorata Des', 'PT-PRDES');
+
+        $opUser = User::create([
+            'name'     => 'Operator Prorata Des',
+            'email'    => 'op.prorata.des@pertashop.com',
+            'role'     => 'operator',
+            'password' => Hash::make('password123'),
+        ]);
+        $operator = Operator::create(['shop_id' => $shop->id, 'user_id' => $opUser->id]);
+
+        PayrollSystem::create([
+            'shop_id'               => $shop->id,
+            'nama_sistem'           => 'Prorata Des',
+            'tipe_skema'            => 'gaji_pokok_murni',
+            'nominal_gaji_pokok'    => 2700000,
+            'jatah_libur'           => 4,
+            'metode_potongan_alpha' => 'prorata_gaji_pokok',
+            'perlakuan_losses_gain' => 'abaikan_losses_gain',
+            'metode_split'          => 'flat_bulanan_prorata_hari',
+            'aktif'                 => true,
+        ]);
+
+        $price = \App\Models\Price::create([
+            'shop_id'      => $shop->id,
+            'harga_beli'   => 12000,
+            'harga_jual'   => 14000,
+            'effective_at' => '2026-01-01 00:00:00',
+        ]);
+
+        // 2 hari hadir di Des 2026 (31 - 4 = 27 HK -> rate harian = 2.700.000 / 27 = 100.000)
+        foreach (['2026-12-05', '2026-12-06'] as $tgl) {
+            DailyReport::create([
+                'shop_id'                   => $shop->id,
+                'operator_id'               => $operator->id,
+                'price_id'                  => $price->id,
+                'volume_penjualan_aktual'   => 500,
+                'volume_penjualan_teoritis' => 500,
+                'rupiah_penjualan'          => 7000000,
+                'disetorkan'                => 7000000,
+                'losses_gain'               => 0,
+                'selisih_setoran'           => 0,
+                'totalisator_awal'          => 100,
+                'totalisator_akhir'         => 600,
+                'stik_awal'                 => 2000,
+                'stok_awal'                 => 2000,
+                'stik_akhir'                => 1500,
+                'created_at'                => $tgl . ' 10:00:00',
+            ]);
+            \App\Models\ShiftSchedule::create([
+                'shop_id'     => $shop->id,
+                'operator_id' => $operator->id,
+                'tanggal'     => $tgl,
+                'shift_ke'    => 1,
+                'status'      => 'hadir',
+            ]);
+        }
+
+        // 1 hari alpha -> potongan = (gaji_pokok / 27)
+        \App\Models\ShiftSchedule::create([
+            'shop_id'     => $shop->id,
+            'operator_id' => $operator->id,
+            'tanggal'     => '2026-12-07',
+            'shift_ke'    => 1,
+            'status'      => 'alpha',
+        ]);
+
+        $period = app(PayrollCalculationService::class)->generate($shop->id, 12, 2026, $this->user->id);
+        $detail = $period->details->first();
+
+        $expectedPokok = (2700000 / 27) * 2; // 200.000
+        $expectedAlpha = ($expectedPokok / 27) * 1;
+        $this->assertEquals(2, (int) $detail->total_hari_kerja);
+        $this->assertEqualsWithDelta($expectedPokok, (float) $detail->gaji_pokok, 0.01);
+        $this->assertEqualsWithDelta($expectedAlpha, (float) $detail->potongan_alpha, 0.01);
+        $this->assertEqualsWithDelta($expectedPokok - $expectedAlpha, (float) $detail->take_home_pay, 0.01);
+    }
 }
 

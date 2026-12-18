@@ -206,15 +206,22 @@ class PayrollSystem extends Model
     }
 
     /**
-     * Hitung pembagi Hari Kerja (HK) bulanan untuk skema Hibrid:
-     * HK = jumlah hari pada bulan terkait dikurangi jatah libur (default 4).
+     * Hitung pembagi Hari Kerja (HK) bulanan secara dinamis untuk tahun & bulan tertentu:
+     * HK = jumlah hari kalender pada bulan terkait dikurangi jatah libur (default 4).
+     */
+    public static function hitungHariKerjaUntukBulan(int $tahun, int $bulan, int $jatahLibur = 4): int
+    {
+        $daysInMonth = \Carbon\Carbon::createFromDate($tahun, $bulan, 1)->daysInMonth;
+
+        return max(1, $daysInMonth - max(0, $jatahLibur));
+    }
+
+    /**
+     * Hitung pembagi Hari Kerja (HK) bulanan efektif untuk skema ini.
      */
     public function hitungHariKerjaEfektif(int $tahun, int $bulan): int
     {
-        $daysInMonth = \Carbon\Carbon::createFromDate($tahun, $bulan, 1)->daysInMonth;
-        $jatahLibur  = max(0, (int) ($this->jatah_libur ?? 4));
-
-        return max(1, $daysInMonth - $jatahLibur);
+        return static::hitungHariKerjaUntukBulan($tahun, $bulan, (int) ($this->jatah_libur ?? 4));
     }
 
     /**

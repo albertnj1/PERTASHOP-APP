@@ -308,7 +308,8 @@ class PayrollSystemController extends Controller
                 'rate_transport_per_hari' => (float) ($active->rate_transport_per_hari ?? 0),
                 'potongan_per_hari_alpha' => (float) ($active->potongan_per_hari_alpha ?? 0),
                 'metode_potongan_alpha'   => $active->metode_potongan_alpha ?? 'nominal_tetap',
-                'standar_hari_kerja'      => (int) ($active->standar_hari_kerja ?? 26),
+                'jatah_libur'             => (int) ($active->jatah_libur ?? 4),
+                'standar_hari_kerja'      => $active->hitungHariKerjaEfektif((int) now()->year, (int) now()->month),
                 'is_shift_based'          => $shop->isShiftBased(),
             ]);
         }
@@ -343,8 +344,9 @@ class PayrollSystemController extends Controller
         $validated['aktif']                   = $request->boolean('aktif', true);
         $validated['potongan_per_hari_alpha'] = $validated['potongan_per_hari_alpha'] ?? 0;
         $validated['rate_transport_per_hari'] = $validated['rate_transport_per_hari'] ?? 0;
-        $validated['standar_hari_kerja']      = $validated['standar_hari_kerja'] ?? 26;
         $validated['jatah_libur']             = $validated['jatah_libur'] ?? 4;
+        $validated['standar_hari_kerja']      = $validated['standar_hari_kerja']
+            ?? PayrollSystem::hitungHariKerjaUntukBulan((int) now()->year, (int) now()->month, (int) $validated['jatah_libur']);
 
         return PayrollSystem::normalizeSchemeFields($validated);
     }

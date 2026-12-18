@@ -216,13 +216,13 @@
                   </div>
                 </div>
 
-                {{-- Jatah Libur Hibrid --}}
+                {{-- Jatah Libur Bulanan (Untuk Hibrid & Prorata Real-time) --}}
                 <div class="form-group" id="wrap-jatah-libur">
-                  <label class="font-weight-bold" style="font-size: 12.5px;">Hak Libur Bulanan (Hibrid)</label>
+                  <label class="font-weight-bold" style="font-size: 12.5px;">Hak Libur Bulanan (Hari)</label>
                   <input type="number" name="jatah_libur" id="input_jatah_libur" class="form-control font-weight-bold"
                          value="{{ old('jatah_libur', 4) }}" min="0" max="15" step="1">
                   <small class="form-text text-muted">
-                    Pembagi HK Hibrid = (Hari pada bulan - Jatah Libur). Rate Harian = Pokok ÷ HK; Lembur = (Rate Harian ÷ 8) × jam lebih dari 8 jam/hari.
+                    Pembagi HK otomatis = (Jumlah Hari Bulan - Hak Libur). Dipakai untuk Hibrid (Rate Harian &amp; Lembur &gt;8j) maupun pembagi prorata real-time.
                   </small>
                 </div>
 
@@ -258,7 +258,7 @@
                       Nominal Tetap (Pakai input Potongan Alpha per Hari di atas)
                     </option>
                     <option value="prorata_gaji_pokok" {{ old('metode_potongan_alpha') === 'prorata_gaji_pokok' ? 'selected' : '' }}>
-                      Prorata Gaji Pokok Dinamis: (Gaji Pokok + Komisi) / Standar Hari Kerja
+                      Prorata Gaji Pokok Dinamis: (Gaji Pokok + Komisi) / HK Bulan Real-Time
                     </option>
                   </select>
                 </div>
@@ -305,11 +305,8 @@
                 </div>
               </div>
 
-              <div class="form-group" id="standar-hari-wrap" style="{{ (old('metode_split') === 'flat_bulanan_prorata_hari' || old('metode_potongan_alpha') === 'prorata_gaji_pokok') ? '' : 'display:none;' }}">
-                <label class="font-weight-bold" style="font-size: 12.5px;">Standar Hari Kerja per Bulan (Hari)</label>
-                <input type="number" name="standar_hari_kerja" class="form-control"
-                  value="{{ old('standar_hari_kerja', 26) }}" min="1" max="31">
-                <small class="form-text text-muted">Digunakan sebagai pembagi tarif harian prorata (default 26 hari).</small>
+              <div class="form-group" id="standar-hari-wrap" style="display:none;">
+                @include('payroll_systems._realtime_hk_info', ['curLiburValue' => old('jatah_libur', 4)])
               </div>
 
               <div class="form-group mb-4">
@@ -357,20 +354,20 @@ function selectScheme(scheme) {
   // Show / Hide Input Fields
   const wrapRate  = document.getElementById('wrap-rate-liter');
   const wrapGaji  = document.getElementById('wrap-gaji-pokok');
-  const wrapLibur = document.getElementById('wrap-jatah-libur');
 
   if (scheme === 'komisi_murni') {
     wrapRate.style.display = '';
     wrapGaji.style.display = 'none';
-    if (wrapLibur) wrapLibur.style.display = 'none';
   } else if (scheme === 'gaji_pokok_murni') {
     wrapRate.style.display = 'none';
     wrapGaji.style.display = '';
-    if (wrapLibur) wrapLibur.style.display = 'none';
   } else if (scheme === 'hibrid') {
     wrapRate.style.display = '';
     wrapGaji.style.display = '';
-    if (wrapLibur) wrapLibur.style.display = '';
+  }
+
+  if (typeof syncProrataAndLiburVisibility === 'function') {
+    syncProrataAndLiburVisibility();
   }
 }
 
@@ -405,23 +402,26 @@ function handleShopChange(shopId) {
           const shiftSel = document.getElementById('pakai_shift_select');
           if (shiftSel) shiftSel.value = data.is_shift_based ? '1' : '0';
         }
+        if (data.jatah_libur !== undefined) {
+          const liburInp = document.getElementById('input_jatah_libur');
+          if (liburInp) liburInp.value = data.jatah_libur;
+        }
         if (data.metode_split) {
           const splitSel = document.getElementById('metode_split_select');
           if (splitSel) {
             splitSel.value = data.metode_split;
-            toggleStandarHariKerja();
           }
         }
+        toggleStandarHariKerja();
       }
     })
     .catch(() => {});
 }
 
 function toggleStandarHariKerja() {
-  const wrap = document.getElementById('standar-hari-wrap');
-  const metodeSplit = document.getElementById('metode_split_select')?.value;
-  const metodeAlpha = document.getElementById('metode_potongan_alpha_select')?.value;
-  wrap.style.display = (metodeSplit === 'flat_bulanan_prorata_hari' || metodeAlpha === 'prorata_gaji_pokok') ? '' : 'none';
+  if (typeof syncProrataAndLiburVisibility === 'function') {
+    syncProrataAndLiburVisibility();
+  }
 }
 
 document.addEventListener('DOMContentLoaded', function() {
