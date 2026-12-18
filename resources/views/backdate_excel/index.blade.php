@@ -593,10 +593,14 @@ async function startMultiUpload() {
 
       const data = await response.json();
       if (!response.ok || !data.success) {
-        aggregatedErrors.push({
-          file: file.name,
-          error: (data && data.message) ? data.message : `HTTP ${response.status}`
-        });
+        if (Array.isArray(data && data.errors) && data.errors.length > 0) {
+          data.errors.forEach(e => aggregatedErrors.push(e));
+        } else {
+          aggregatedErrors.push({
+            file: file.name,
+            error: (data && data.message) ? data.message : `HTTP ${response.status}`
+          });
+        }
       } else {
         if (Array.isArray(data.outlets)) {
           data.outlets.forEach(o => aggregatedOutlets.push(o));
@@ -669,6 +673,15 @@ async function startMultiUpload() {
   }, 400);
 }
 
+function escapeBackdateHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function displayProcessingResults(data) {
   const container = document.getElementById('v2-results-container');
   const listContainer = document.getElementById('v2-results-list');
@@ -676,12 +689,14 @@ function displayProcessingResults(data) {
 
   container.style.display = 'block';
   listContainer.innerHTML = '';
+  errorsContainer.innerHTML = '';
+  errorsContainer.style.display = 'none';
 
   if (data.outlets && data.outlets.length > 0) {
     let html = `
       <div class="alert alert-success d-flex align-items-center justify-content-between mb-3" style="border-radius:8px;">
         <div>
-          <strong><i class="fas fa-check-double mr-2"></i>${data.message}</strong>
+          <strong><i class="fas fa-check-double mr-2"></i>${escapeBackdateHtml(data.message)}</strong>
           <div class="small mt-1 text-muted">Semua laporan otomatis disinkronkan ke Laporan Bulanan dan Rekapitulasi Modal. Silakan unduh PDF atau Master Excel di bawah.</div>
         </div>
         <button onclick="window.location.reload()" class="btn btn-sm btn-success font-weight-bold" style="border-radius:6px;">
@@ -701,15 +716,15 @@ function displayProcessingResults(data) {
           <div class="card h-100 shadow-sm" style="border-radius:10px; border:1px solid #cbd5e1; overflow:hidden;">
             <div class="card-header bg-dark text-white p-3 d-flex align-items-center justify-content-between">
               <div>
-                <h6 class="mb-0 font-weight-bold" style="font-size:15px; color:#fff;">${out.shop_nama}</h6>
-                <small style="color:#94a3b8;">${out.shop_kode} • Periode: <strong>${out.period_label}</strong></small>
+                <h6 class="mb-0 font-weight-bold" style="font-size:15px; color:#fff;">${escapeBackdateHtml(out.shop_nama)}</h6>
+                <small style="color:#94a3b8;">${escapeBackdateHtml(out.shop_kode)} | Periode: <strong>${escapeBackdateHtml(out.period_label)}</strong></small>
               </div>
-              <span class="badge badge-success">${ringkasan.segments_count || 1} Batch</span>
+              <span class="badge badge-success">${escapeBackdateHtml(ringkasan.segments_count || 1)} Batch</span>
             </div>
             <div class="card-body p-3" style="font-size:12.5px;">
               <div class="d-flex justify-content-between mb-1 pb-1 border-bottom">
                 <span class="text-muted">Volume Terjual:</span>
-                <span class="font-weight-bold">${formatNum(ringkasan.total_liter)} ℓ</span>
+                <span class="font-weight-bold">${formatNum(ringkasan.total_liter)} L</span>
               </div>
               <div class="d-flex justify-content-between mb-1 pb-1 border-bottom">
                 <span class="text-muted">Grand Laba Kotor:</span>
@@ -725,10 +740,10 @@ function displayProcessingResults(data) {
               </div>
 
               <div class="d-flex mt-3" style="gap:6px;">
-                <a href="/backdate-excel-files/${out.record_id}/download-pdf" class="btn btn-danger btn-sm flex-fill font-weight-bold" style="border-radius:6px; font-size:12px;">
+                <a href="/backdate-excel-files/${encodeURIComponent(out.record_id)}/download-pdf" class="btn btn-danger btn-sm flex-fill font-weight-bold" style="border-radius:6px; font-size:12px;">
                   <i class="fas fa-file-pdf mr-1"></i> Download PDF
                 </a>
-                <a href="/backdate-excel-files/${out.record_id}/download" class="btn btn-success btn-sm flex-fill font-weight-bold" style="border-radius:6px; font-size:12px;">
+                <a href="/backdate-excel-files/${encodeURIComponent(out.record_id)}/download" class="btn btn-success btn-sm flex-fill font-weight-bold" style="border-radius:6px; font-size:12px;">
                   <i class="fas fa-file-excel mr-1"></i> Excel Asli
                 </a>
               </div>
@@ -740,9 +755,29 @@ function displayProcessingResults(data) {
 
     html += `</div>`;
     listContainer.innerHTML = html;
+  } else {
+    listContainer.innerHTML = `
+      <div class="alert alert-warning mb-3" style="border-radius:8px; color:#78350f; background:#fef3c7; border:1px solid #fde68a;">
+        <strong>Tidak ada file yang berhasil diproses.</strong> ${escapeBackdateHtml(data.message || 'Periksa rincian kendala di bawah.')}
+      </div>
+    `;
   }
 
-  // Scroll to results
+  if (Array.isArray(data.errors) && data.errors.length > 0) {
+    errorsContainer.style.display = 'block';
+    const errorItemsHtml = data.errors.slice(0, 30).map(err => `
+      <li class="mb-1">
+        <strong>${escapeBackdateHtml(err.file || 'Berkas')}:</strong> ${escapeBackdateHtml(err.error || 'Gagal diproses')}
+      </li>
+    `).join('');
+    errorsContainer.innerHTML = `
+      <div class="alert alert-danger mb-0" style="border-radius:8px;">
+        <strong>Rincian Kendala (${data.errors.length} berkas):</strong>
+        <ul class="mb-0 mt-2 pl-3" style="font-size:12.5px;">${errorItemsHtml}</ul>
+      </div>
+    `;
+  }
+
   container.scrollIntoView({ behavior: 'smooth' });
 }
 

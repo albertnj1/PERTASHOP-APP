@@ -11,6 +11,7 @@ use App\Models\Investor;
 
 class BackdateExcelSummaryService
 {
+    public static array $lastBatchErrors = [];
     /**
      * Standardized & safe numeric sanitizer for Indonesian & Excel formats.
      */
@@ -184,7 +185,8 @@ class BackdateExcelSummaryService
             }
 
             // Determine Target Shop & Period
-            if (!$targetPeriod) {
+            if (empty($targetPeriod) || $targetPeriod === 'Multi-Periode') {
+                $targetPeriod = null;
                 foreach ($spreadsheet->getAllSheets() as $sh) {
                     $p = self::parsePeriodFromSheetName($sh->getTitle());
                     if ($p !== 'Multi-Periode') {
@@ -193,7 +195,9 @@ class BackdateExcelSummaryService
                     }
                 }
             }
-            $periodObj = $targetPeriod ? Carbon::parse($targetPeriod . '-01') : Carbon::now();
+            $periodObj = ($targetPeriod && $targetPeriod !== 'Multi-Periode')
+                ? Carbon::parse($targetPeriod . '-01')
+                : Carbon::now();
             $periodMonth = $periodObj->month;
             $periodYear = $periodObj->year;
 
@@ -1359,7 +1363,12 @@ class BackdateExcelSummaryService
             });
 
         } catch (\Throwable $e) {
-            Log::error("extractMultiShopFromFile Error: {$filePath} — " . $e->getMessage());
+            $errMsg = $e->getMessage() . ' [' . basename($e->getFile()) . ':' . $e->getLine() . ']';
+            self::$lastBatchErrors[] = [
+                'file'  => $originalFilename ?: basename($filePath),
+                'error' => $errMsg,
+            ];
+            Log::error("extractMultiShopFromFile Error: {$filePath} — " . $errMsg);
         } finally {
             if ($spreadsheet instanceof \PhpOffice\PhpSpreadsheet\Spreadsheet) {
                 $spreadsheet->disconnectWorksheets();
@@ -1392,6 +1401,7 @@ class BackdateExcelSummaryService
         }
 
         $allResults = [];
+        self::$lastBatchErrors = [];
         $totalFiles = count($fileItems);
 
         foreach ($fileItems as $fileIdx => $item) {
@@ -1415,7 +1425,12 @@ class BackdateExcelSummaryService
                     $allResults[] = $result;
                 }
             } catch (\Throwable $e) {
-                Log::error("processMultipleFiles item error on [{$originalFilename}]: " . $e->getMessage());
+                $errMsg = $e->getMessage() . ' [' . basename($e->getFile()) . ':' . $e->getLine() . ']';
+                self::$lastBatchErrors[] = [
+                    'file'  => $originalFilename,
+                    'error' => $errMsg,
+                ];
+                Log::error("processMultipleFiles item error on [{$originalFilename}]: " . $errMsg);
             }
         }
 

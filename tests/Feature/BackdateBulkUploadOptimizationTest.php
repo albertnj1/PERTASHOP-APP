@@ -223,6 +223,37 @@ class BackdateBulkUploadOptimizationTest extends TestCase
         $this->assertSame(0, $noisySpendingLogs);
     }
 
+    public function test_invalid_xlsx_returns_error_message_instead_of_silent_empty_success(): void
+    {
+        $badPath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . uniqid('bad_xlsx_', true) . '.xlsx';
+        file_put_contents($badPath, "PK\x03\x04corrupt_zip_payload");
+        $this->tempPathsToCleanup[] = $badPath;
+
+        $badFile = new UploadedFile(
+            $badPath,
+            'Laporan_Rusak_2021.xlsx',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            null,
+            true
+        );
+
+        $this->flushSession();
+        $resp = $this->actingAs($this->superAdmin)
+            ->postJson(route('backdate-excel-files.upload-multi'), [
+                'files'            => [$badFile],
+                'skip_recalculate' => '1',
+            ]);
+
+        $resp->assertOk()
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('total_outlets_processed', 0);
+
+        $errors = $resp->json('errors');
+        $this->assertIsArray($errors);
+        $this->assertNotEmpty($errors);
+        $this->assertSame('Laporan_Rusak_2021.xlsx', $errors[0]['file']);
+    }
+
     private function createRealisticMonthlyWorkbook(
         string $filename,
         string $sheetTitle,

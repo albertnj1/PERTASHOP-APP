@@ -187,6 +187,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::post('backdate-excel-files', [\App\Http\Controllers\BackdateExcelFileController::class, 'store'])->name('backdate-excel-files.store');
         Route::post('backdate-excel-files/upload-multi', [\App\Http\Controllers\BackdateExcelFileController::class, 'storeMulti'])->name('backdate-excel-files.upload-multi');
         Route::post('backdate-excel-files/recalculate-balances', [\App\Http\Controllers\BackdateExcelFileController::class, 'recalculateBalances'])->name('backdate-excel-files.recalculate-balances');
+        Route::get('backdate-excel-files/diag-log', [\App\Http\Controllers\BackdateExcelFileController::class, 'diagLog'])->name('backdate-excel-files.diag-log');
         Route::delete('backdate-excel-files/delete-all', [\App\Http\Controllers\BackdateExcelFileController::class, 'deleteAll'])->name('backdate-excel-files.delete-all');
         Route::post('backdate-excel-files/restore-all', [\App\Http\Controllers\BackdateExcelFileController::class, 'restoreAll'])->name('backdate-excel-files.restore-all');
         Route::delete('backdate-excel-files/empty-trash', [\App\Http\Controllers\BackdateExcelFileController::class, 'emptyTrash'])->name('backdate-excel-files.empty-trash');

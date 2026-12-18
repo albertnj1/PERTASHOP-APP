@@ -692,6 +692,9 @@ class BackdateExcelFileController extends Controller
 
         try {
             $processingResults = BackdateExcelSummaryService::processMultipleFiles($storedPaths, $shops);
+            if (!empty(BackdateExcelSummaryService::$lastBatchErrors)) {
+                $errors = array_merge($errors, BackdateExcelSummaryService::$lastBatchErrors);
+            }
         } catch (\Throwable $e) {
             \Log::error("storeMulti processing error: " . $e->getMessage());
             return response()->json([
@@ -807,14 +810,32 @@ class BackdateExcelFileController extends Controller
             }
         }
 
+        $processedCount = count($successOutlets);
+        if ($processedCount === 0) {
+            // Hapus file yatim agar tidak menumpuk di storage bila tidak ada satupun sheet yang berhasil diekstrak
+            foreach ($storedPaths as $sp) {
+                if (!empty($sp['fullPath']) && file_exists($sp['fullPath'])) {
+                    @unlink($sp['fullPath']);
+                }
+            }
+            if (empty($errors)) {
+                $errors[] = [
+                    'file'  => $storedPaths[0]['originalFilename'] ?? 'Berkas Excel',
+                    'error' => 'File tidak menghasilkan data outlet/periode yang valid saat diekstrak.',
+                ];
+            }
+        }
+
         return response()->json([
-            'success'                 => true,
-            'message'                 => count($successOutlets) . ' Pertashop berhasil diproses dari ' . $totalFiles . ' file.',
+            'success'                 => $processedCount > 0,
+            'message'                 => $processedCount > 0
+                ? ($processedCount . ' Pertashop berhasil diproses dari ' . $totalFiles . ' file.')
+                : ('Gagal memproses file Excel: ' . ($errors[0]['error'] ?? 'Tidak ada outlet/data yang cocok.')),
             'outlets'                 => $successOutlets,
             'affected_shop_ids'       => array_values($affectedShopIds),
             'errors'                  => $errors,
             'total_files_uploaded'    => $totalFiles,
-            'total_outlets_processed' => count($successOutlets),
+            'total_outlets_processed' => $processedCount,
         ]);
     }
 
@@ -846,6 +867,49 @@ class BackdateExcelFileController extends Controller
             'success'      => true,
             'shop_ids'     => $recalculated,
             'recalculated' => count($recalculated),
+        ]);
+    }
+
+    /**
+     * Endpoint diagnostik ringan (khusus Super Admin) membaca 16 KB terakhir laravel.log tanpa timeout.
+     */
+    public function diagLog()
+    {
+        $user = Auth::user();
+        if (!in_array($user?->role, ['super-admin', 'super_admin'], true)) {
+            abort(403);
+        }
+
+        $logFile = storage_path('logs/laravel.log');
+        $tail = '';
+        $size = 0;
+
+        if (file_exists($logFile) && is_readable($logFile)) {
+            $size = filesize($logFile) ?: 0;
+            $readBytes = min(16384, $size);
+            if ($readBytes > 0) {
+                $fp = fopen($logFile, 'rb');
+                if ($fp) {
+                    fseek($fp, -$readBytes, SEEK_END);
+                    $tail = fread($fp, $readBytes) ?: '';
+                    fclose($fp);
+                }
+            }
+        }
+
+        $multiFiles = [];
+        $multiDir = storage_path('app/public/backdate_excel/multi_upload');
+        if (is_dir($multiDir)) {
+            $multiFiles = array_slice(array_values(array_diff(scandir($multiDir) ?: [], ['.', '..'])), -10);
+        }
+
+        return response()->json([
+            'php_version'     => PHP_VERSION,
+            'zip_extension'   => class_exists(\ZipArchive::class),
+            'xml_extension'   => extension_loaded('xml') && extension_loaded('xmlreader'),
+            'log_size_bytes'  => $size,
+            'recent_multi'    => $multiFiles,
+            'tail_lines'      => array_slice(preg_split('/\r\n|\r|\n/', trim($tail)) ?: [], -35),
         ]);
     }
 
