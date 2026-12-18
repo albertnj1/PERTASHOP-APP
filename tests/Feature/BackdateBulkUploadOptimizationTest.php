@@ -187,51 +187,30 @@ class BackdateBulkUploadOptimizationTest extends TestCase
 
         $recalcResp->assertOk()
             ->assertJsonPath('success', true)
+            ->assertJsonPath('mode', 'pure_archive')
             ->assertJsonPath('recalculated', 1);
 
-        // Pastikan laporan bulanan & harian 2021 masuk ke database
-        $this->assertDatabaseHas('monthly_reports', [
-            'shop_id'     => $this->shop->id,
+        // Pastikan arsip Backdate tersimpan lengkap dengan hasil hitung mandiri,
+        // tanpa mencemari tabel operasional monthly_reports maupun daily_reports.
+        $this->assertDatabaseHas('backdate_excel_files', [
+            'shop_id' => $this->shop->id,
             'bulan_tahun' => '2021-01',
+            'processing_status' => 'completed',
         ]);
-        $this->assertDatabaseHas('monthly_reports', [
-            'shop_id'     => $this->shop->id,
+        $this->assertDatabaseHas('backdate_excel_files', [
+            'shop_id' => $this->shop->id,
             'bulan_tahun' => '2021-02',
+            'processing_status' => 'completed',
         ]);
 
-        $dailyCount = DailyReport::where('shop_id', $this->shop->id)
-            ->where('sumber_data', 'import_excel_arsip')
-            ->count();
-        $this->assertSame(5, $dailyCount);
+        $this->assertSame(0, MonthlyReport::where('shop_id', $this->shop->id)->count());
+        $this->assertSame(0, DailyReport::where('shop_id', $this->shop->id)->where('sumber_data', 'import_excel_arsip')->count());
+        $this->assertSame(0, Spending::where('shop_id', $this->shop->id)->count());
 
-        $this->assertDatabaseHas('daily_reports', [
-            'shop_id'     => $this->shop->id,
-            'report_date' => '2021-01-01',
-            'sumber_data' => 'import_excel_arsip',
-        ]);
-        $this->assertDatabaseHas('daily_reports', [
-            'shop_id'     => $this->shop->id,
-            'report_date' => '2021-02-01',
-            'sumber_data' => 'import_excel_arsip',
-        ]);
-
-        $spendingCount = Spending::where('shop_id', $this->shop->id)->count();
-        $this->assertSame(5, $spendingCount);
-
-        // Pastikan AuditLog mencatat file arsip BackdateExcelFile, BUKAN membanjiri log harian/pengeluaran
         $backdateLogs = AuditLog::where('model_type', BackdateExcelFile::class)
             ->where('shop_id', $this->shop->id)
             ->count();
         $this->assertSame(2, $backdateLogs);
-
-        $noisyDailyLogs = AuditLog::where('model_type', DailyReport::class)
-            ->where('shop_id', $this->shop->id)
-            ->count();
-        $noisySpendingLogs = AuditLog::where('model_type', Spending::class)
-            ->where('shop_id', $this->shop->id)
-            ->count();
-        $this->assertSame(0, $noisyDailyLogs);
-        $this->assertSame(0, $noisySpendingLogs);
     }
 
     public function test_invalid_xlsx_returns_error_message_instead_of_silent_empty_success(): void

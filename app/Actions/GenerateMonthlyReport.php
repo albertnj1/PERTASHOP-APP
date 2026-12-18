@@ -67,7 +67,7 @@ class GenerateMonthlyReport
         foreach ($dailyReports as $dr) {
             $vol = (float) $dr->volume_penjualan_teoritis;
             $rupiahPenjualan = (float) $dr->rupiah_penjualan;
-            $pengeluaran = (float) $dr->total_spendings;
+            $pengeluaran = (float) $dr->pengeluaran;
             $pendapatan = (float) $dr->pendapatan;
 
             $setorTunai = (float) $dr->setor_tunai;
@@ -141,30 +141,34 @@ class GenerateMonthlyReport
             'losses_gain'    => (float) $inc->losses_gain,
         ])->toArray();
 
-        // Capital Recap positions
+        // Capital Recap positions (gunakan kolom bulan/tahun yang benar)
         $capitalRecap = CapitalRecap::where('shop_id', $shopId)
-            ->whereYear('tanggal', $year)
-            ->whereMonth('tanggal', $month)
+            ->where('tahun', $year)
+            ->where('bulan', $month)
             ->first();
 
-        $saldoAwalModal = $capitalRecap ? (float) $capitalRecap->saldo_awal : (float) $shop->modal_awal;
-        $saldoAkhirModal = $capitalRecap ? (float) $capitalRecap->saldo_akhir : (float) $shop->modal_awal;
+        $saldoAwalModal = $capitalRecap ? (float) $capitalRecap->nilai_modal_awal : (float) $shop->modal_awal;
+        $saldoAkhirModal = $capitalRecap ? (float) $capitalRecap->posisi_akhir_modal : (float) $shop->modal_awal;
 
-        return MonthlyReport::updateOrCreate(
+        $report = MonthlyReport::updateOrCreate(
             [
                 'shop_id'     => $shopId,
-                'bulan_tahun' => $bulanTahunText,
+                'bulan_tahun' => $yearMonth,
             ],
             [
                 'totalisator_awal'  => (float) $firstReport->totalisator_awal,
                 'totalisator_akhir' => (float) $lastReport->totalisator_akhir,
                 'grand_totals'      => $grandTotals,
-                'data_parsed'       => $dataParsed,
+                'data_parsed'       => [
+                    'daily_data' => $dataParsed,
+                ],
                 'bbm_datang'        => $bbmDatang,
                 'saldo_awal_modal'  => $saldoAwalModal,
                 'saldo_akhir_modal' => $saldoAkhirModal,
                 'kas_kecil'         => $grandTotals['total_disetorkan'],
             ]
         );
+
+        return $report;
     }
 }

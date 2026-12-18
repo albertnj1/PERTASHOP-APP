@@ -25,27 +25,20 @@ class BackdateExcelExportService
     {
         $spreadsheet = new Spreadsheet();
 
-        // Sheet 1: Ringkasan Penjualan & Laba Kotor per Batch
-        self::buildSheet1($spreadsheet, $summary, $shop, $period);
-
-        // Sheet 2: Rincian Biaya Operasional & Profit Sharing
-        $sheet2 = $spreadsheet->createSheet();
-        self::buildSheet2($sheet2, $summary, $shop, $period);
-
-        // Sheet 3: Posisi Modal Kerja
-        $sheet3 = $spreadsheet->createSheet();
-        self::buildSheet3($sheet3, $summary, $shop, $period);
-
-        // Sheet 4: Rekapitulasi Historis Modal
-        $sheet4 = $spreadsheet->createSheet();
-        self::buildSheet4($sheet4, $summary, $shop, $period);
+        if (($summary['engine'] ?? null) === 'standalone_v1') {
+            self::buildStandaloneWorkbook($spreadsheet, $summary, $shop, $period);
+        } else {
+            self::buildSheet1($spreadsheet, $summary, $shop, $period);
+            self::buildSheet2($spreadsheet->createSheet(), $summary, $shop, $period);
+            self::buildSheet3($spreadsheet->createSheet(), $summary, $shop, $period);
+            self::buildSheet4($spreadsheet->createSheet(), $summary, $shop, $period);
+        }
 
         $spreadsheet->setActiveSheetIndex(0);
 
-        // Simpan ke temp file
         $shopSlug = \Illuminate\Support\Str::slug($shop->nama);
         $periodSlug = str_replace('-', '_', $period);
-        $filename = "Laporan_{$shopSlug}_{$periodSlug}_" . time() . ".xlsx";
+        $filename = "Laporan_Backdate_{$shopSlug}_{$periodSlug}_" . time() . ".xlsx";
         $tempPath = storage_path("app/public/backdate_exports/{$filename}");
 
         if (!is_dir(dirname($tempPath))) {
@@ -56,6 +49,64 @@ class BackdateExcelExportService
         $writer->save($tempPath);
 
         return $tempPath;
+    }
+
+    private static function buildStandaloneWorkbook(Spreadsheet $spreadsheet, array $summary, Shop $shop, string $period): void
+    {
+        $s = $summary['summary'] ?? [];
+        $segments = $summary['segments'] ?? [];
+        $dailyRows = $summary['daily_rows'] ?? [];
+
+        $sheet1 = $spreadsheet->getActiveSheet();
+        $sheet1->setTitle('Ringkasan Backdate');
+        $sheet1->setCellValue('A1', 'LAPORAN ARSIP BACKDATE MANDIRI (PERHITUNGAN SISTEM)');
+        $sheet1->setCellValue('A2', "Pertashop {$shop->nama} ({$shop->kode}) — Periode {$period}");
+        self::applyHeaderStyle($sheet1, 'A1:D1');
+        self::applySubHeaderStyle($sheet1, 'A2:D2');
+
+        $rows = [
+            ['Hari Aktif / Shift', ($s['total_hari_aktif'] ?? 0) . ' Hari / ' . ($s['total_shift'] ?? 0) . ' Shift'],
+            ['Keluar Nozzle (L)', $s['total_keluar_nozzle_liter'] ?? 0],
+            ['Test Pump (L)', $s['total_test_pump_liter'] ?? 0],
+            ['Penjualan Bersih Hitung Sistem (L)', $s['total_liter_terjual'] ?? 0],
+            ['Penjualan Tercatat Excel (L)', $s['total_liter_excel'] ?? 0],
+            ['Omset Hitung Sistem (Rp)', $s['total_omset_rp'] ?? 0],
+            ['BBM Masuk Tangki (L)', $s['total_bbm_datang_liter'] ?? 0],
+            ['Losses / Gain (L)', $s['total_losses_gain_liter'] ?? 0],
+            ['Losses / Gain (Rp)', $s['total_losses_gain_rp'] ?? 0],
+            ['Laba Kotor (Rp)', $s['total_laba_kotor_rp'] ?? 0],
+            ['Total Biaya Operasional (Rp)', $s['total_biaya_operasional_rp'] ?? 0],
+            ['Laba Operasional Bersih (Rp)', $s['laba_operasional_bersih_rp'] ?? 0],
+        ];
+        $r = 4;
+        foreach ($rows as [$k, $v]) {
+            $sheet1->setCellValue("A{$r}", $k);
+            $sheet1->setCellValue("C{$r}", $v);
+            $r++;
+        }
+
+        $sheet2 = $spreadsheet->createSheet();
+        $sheet2->setTitle('Audit Harian');
+        $headers = ['Tanggal', 'Operator', 'Tot Awal', 'Tot Akhir', 'Test Pump', 'Jual Sistem (L)', 'Jual Excel (L)', 'Harga Jual', 'Omset Sistem', 'BBM Masuk', 'Stok Aktual', 'Stok Teoritis', 'Losses/Gain (L)', 'Pengeluaran (Rp)', 'Setoran (Rp)'];
+        foreach ($headers as $idx => $h) {
+            $col = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($idx + 1);
+            $sheet2->setCellValue("{$col}1", $h);
+        }
+        $r = 2;
+        foreach ($dailyRows as $dr) {
+            $vals = [
+                $dr['tanggal'], $dr['operator'], $dr['totalisator_awal'], $dr['totalisator_akhir'],
+                $dr['test_pump_liter'], $dr['penjualan_liter'], $dr['penjualan_liter_excel'],
+                $dr['harga_jual'], $dr['penjualan_rp'], $dr['bbm_datang_liter'],
+                $dr['stok_akhir_aktual_liter'], $dr['stok_akhir_teoritis_liter'],
+                $dr['losses_gain_liter'], $dr['pengeluaran_rp'], $dr['total_setoran_rp'],
+            ];
+            foreach ($vals as $idx => $val) {
+                $col = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($idx + 1);
+                $sheet2->setCellValue("{$col}{$r}", $val);
+            }
+            $r++;
+        }
     }
 
     private static function buildSheet1(Spreadsheet $spreadsheet, array $summary, Shop $shop, string $period): void
@@ -363,8 +414,6 @@ class BackdateExcelExportService
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
     }
-
-    // ── Style Helpers ────────────────────────────────────────────────────────
 
     private static function applyHeaderStyle($sheet, string $range): void
     {

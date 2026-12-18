@@ -421,6 +421,11 @@ class DailyReport extends Model
         return round($this->spendings->sum('jumlah'), 0);
     }
 
+    public function getTotalSpendingsAttribute()
+    {
+        return $this->pengeluaran;
+    }
+
     public function getPendapatanAttribute()
     {
         return round($this->rupiah_penjualan_aktual - $this->pengeluaran, 0);

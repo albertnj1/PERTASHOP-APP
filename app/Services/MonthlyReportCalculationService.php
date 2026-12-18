@@ -125,8 +125,17 @@ class MonthlyReportCalculationService
         // Nett Cashflow = Omset_Gross - Biaya_Ops - Hutang_Bakulan + Pelunasan_Hutang
         // ─────────────────────────────────────────────────────────────────
         $monthDailyReports = DailyReport::where('shop_id', $shop->id)
-            ->whereMonth('report_date', $month)
-            ->whereYear('report_date', $year)
+            ->where(function ($q) use ($month, $year) {
+                $q->where(function ($q2) use ($month, $year) {
+                    $q2->whereNotNull('report_date')
+                        ->whereMonth('report_date', $month)
+                        ->whereYear('report_date', $year);
+                })->orWhere(function ($q2) use ($month, $year) {
+                    $q2->whereNull('report_date')
+                        ->whereMonth('created_at', $month)
+                        ->whereYear('created_at', $year);
+                });
+            })
             ->get();
 
         $totalHutangBakulan = floatval($monthDailyReports->sum('hutang_bakulan'));
@@ -234,6 +243,31 @@ class MonthlyReportCalculationService
     private static function buildPengeluaranDetails(Shop $shop, int $month, int $year, array $dataParsed, float $totalGajiOperator, MonthlyReport $report): array
     {
         $dailyData = $dataParsed['daily_data'] ?? [];
+        if (empty($dailyData) && !empty($dataParsed['pengeluaran_details']) && is_array($dataParsed['pengeluaran_details'])) {
+            $pd = $dataParsed['pengeluaran_details'];
+            $details = [
+                'gaji_operator'   => floatval($pd['gaji_operator'] ?? 0),
+                'gaji_admin'      => floatval($pd['gaji_admin'] ?? 0),
+                'biaya_curah'     => floatval($pd['biaya_curah'] ?? 0),
+                'biaya_tf'        => floatval($pd['biaya_tf'] ?? 0),
+                'listrik'         => floatval($pd['listrik'] ?? 0),
+                'air'             => floatval($pd['air'] ?? 0),
+                'cashback'        => floatval($pd['cashback'] ?? 0),
+                'internet'        => floatval($pd['internet'] ?? 0),
+                'atk'             => floatval($pd['atk'] ?? 0),
+                'lain_lain'       => floatval($pd['lain_lain'] ?? 0),
+                'lain_lain_notes' => (string) ($pd['lain_lain_notes'] ?? ''),
+            ];
+            $sumCategories = $details['gaji_operator'] + $details['gaji_admin'] + $details['biaya_curah']
+                + $details['biaya_tf'] + $details['listrik'] + $details['air'] + $details['cashback']
+                + $details['internet'] + $details['atk'] + $details['lain_lain'];
+            $details['total_biaya'] = floatval($pd['total_biaya'] ?? ($dataParsed['total_biaya'] ?? $sumCategories));
+            if ($details['total_biaya'] <= 0) {
+                $details['total_biaya'] = $sumCategories;
+            }
+            return $details;
+        }
+
         $extraList = $dataParsed['pengeluaran_extra'] ?? $report->pengeluaran_extra ?? [];
 
         $gajiOperator = $totalGajiOperator;

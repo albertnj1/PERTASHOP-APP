@@ -23,7 +23,7 @@ class BackdateExcelSummaryService
                 $value = reset($value);
             }
         }
-        if (is_numeric($value)) {
+        if (is_int($value) || is_float($value)) {
             return (float) $value;
         }
         if (empty($value) || $value === '-' || $value === '#DIV/0!' || $value === '#VALUE!' || $value === '#N/A' || $value === '#REF!' || $value === '#NAME?') {
@@ -59,7 +59,7 @@ class BackdateExcelSummaryService
                 $clean = str_replace(',', '.', $clean);
             }
         } elseif (strpos($clean, '.') !== false) {
-            if (preg_match('/^\d{1,3}(\.\d{3})+$/', $clean)) {
+            if (preg_match('/^[1-9]\d{0,2}(\.\d{3})+$/', $clean)) {
                 $clean = str_replace('.', '', $clean);
             } elseif (substr_count($clean, '.') > 1) {
                 $parts = explode('.', $clean);
@@ -401,10 +401,10 @@ class BackdateExcelSummaryService
                             if (preg_match('/\(([0-9\.,]+)\)\s*%/i', $rowStr, $m)) {
                                 $currentSegment['losses_gain_persen'] = self::cleanNumeric($m[1]);
                             }
-                            if (preg_match('/=\s*\(?([-\d\.,]+)\)?\s*ℓ/i', $rowStr, $m)) {
+                            if (preg_match('/=\s*(\(?[-\d\.,]+\)?)\s*ℓ/i', $rowStr, $m)) {
                                 $currentSegment['losses_gain'] = self::cleanNumeric($m[1]);
                             }
-                            if (preg_match('/(?:->|&rarr;|=)\s*Rp\s*\(?([-\d\.,]+)\)?/i', $rowStr, $m)) {
+                            if (preg_match('/(?:->|&rarr;|=)\s*Rp\s*(\(?[-\d\.,]+\)?)/i', $rowStr, $m)) {
                                 $currentSegment['losses_gain_rp'] = self::cleanNumeric($m[1]);
                             }
                         }
@@ -663,7 +663,7 @@ class BackdateExcelSummaryService
             $pajakBank = 0;
             $profitSharingHal3 = $totalSaldoLabaDibagi;
             $penambahanModalHal3 = $alokasiModal10;
-            $totalSaldoAkhirModal = $modalAwalOutlet;
+            $totalSaldoAkhirModal = 0;
 
             if ($modalSheet) {
                 $rowsModal = $modalSheet->toArray();
@@ -681,28 +681,28 @@ class BackdateExcelSummaryService
                         if (preg_match('/Rp\s*([0-9\.,]+)/i', $rowStr, $m)) $uangDiBank = self::cleanNumeric($m[1]);
                     }
                     if (str_contains($rowStrLow, 'kas kecil')) {
-                        if (preg_match('/Rp\s*\(?([-\d\.,]+)\)?/i', $rowStr, $m)) $kasKecil = self::cleanNumeric($m[1]);
+                        if (preg_match('/Rp\s*(\(?[-\d\.,]+\)?)/i', $rowStr, $m)) $kasKecil = self::cleanNumeric($m[1]);
                     }
                     if (str_contains($rowStrLow, 'sisa stok yang masih ada')) {
-                        if (preg_match('/Rp\s*\(?([-\d\.,]+)\)?/i', $rowStr, $m)) $sisaStokModalRp = self::cleanNumeric($m[1]);
+                        if (preg_match('/Rp\s*(\(?[-\d\.,]+\)?)/i', $rowStr, $m)) $sisaStokModalRp = self::cleanNumeric($m[1]);
                     }
                     if (str_contains($rowStrLow, 'belum disetor')) {
-                        if (preg_match('/Rp\s*\(?([-\d\.,]+)\)?/i', $rowStr, $m)) $hasilBelumDisetor = self::cleanNumeric($m[1]);
+                        if (preg_match('/Rp\s*(\(?[-\d\.,]+\)?)/i', $rowStr, $m)) $hasilBelumDisetor = self::cleanNumeric($m[1]);
                     }
                     if (str_contains($rowStrLow, 'piutang')) {
-                        if (preg_match('/Rp\s*\(?([-\d\.,]+)\)?/i', $rowStr, $m)) $piutang = self::cleanNumeric($m[1]);
+                        if (preg_match('/Rp\s*(\(?[-\d\.,]+\)?)/i', $rowStr, $m)) $piutang = self::cleanNumeric($m[1]);
                     }
                     if (str_contains($rowStrLow, 'bunga bank')) {
                         if (preg_match('/Rp\s*([0-9\.,]+)/i', $rowStr, $m)) $bungaBank = self::cleanNumeric($m[1]);
                     }
                     if (str_contains($rowStrLow, 'pajak bank')) {
-                        if (preg_match('/Rp\s*\(?([-\d\.,]+)\)?/i', $rowStr, $m)) $pajakBank = self::cleanNumeric($m[1]);
+                        if (preg_match('/Rp\s*(\(?[-\d\.,]+\)?)/i', $rowStr, $m)) $pajakBank = abs(self::cleanNumeric($m[1]));
                     }
                     if (str_contains($rowStrLow, 'profit sharing')) {
                         if (preg_match('/Rp\s*([0-9\.,]+)/i', $rowStr, $m)) $profitSharingHal3 = self::cleanNumeric($m[1]);
                     }
                     if (str_contains($rowStrLow, 'penambahan / pengurangan modal') || str_contains($rowStrLow, 'keuntungan bulan ini')) {
-                        if (preg_match('/Rp\s*([0-9\.,]+)/i', $rowStr, $m)) $penambahanModalHal3 = self::cleanNumeric($m[1]);
+                        if (preg_match('/Rp\s*(\(?[-\d\.,]+\)?)/i', $rowStr, $m)) $penambahanModalHal3 = self::cleanNumeric($m[1]);
                     }
                     if (str_contains($rowStrLow, 'total saldo akhir modal') || str_contains($rowStrLow, 'd. total')) {
                         if (preg_match('/Rp\s*([0-9\.,]+)/i', $rowStr, $m)) $totalSaldoAkhirModal = self::cleanNumeric($m[1]);
@@ -720,10 +720,10 @@ class BackdateExcelSummaryService
                 $subtotalA = $sisaStokModalRp > 0 ? $sisaStokModalRp : $saldoAwalModal;
             }
 
-            $subtotalB = $bungaBank - $pajakBank - $profitSharingHal3 + $penambahanModalHal3;
+            $subtotalB = $bungaBank - $pajakBank + $profitSharingHal3 + $penambahanModalHal3;
             $subtotalC = $subtotalA + $subtotalB;
             if ($totalSaldoAkhirModal <= 0) {
-                $totalSaldoAkhirModal = $subtotalC;
+                $totalSaldoAkhirModal = $subtotalC - $profitSharingHal3;
             }
 
             $summary['hal3'] = [
@@ -1794,8 +1794,8 @@ class BackdateExcelSummaryService
                 'pajak_bank'              => 0,
                 'profit_sharing_dibagi'   => $labaDibagi90,
                 'penambahan_keuntungan'   => $alokasiModal10,
-                'subtotal_b'              => $alokasiModal10 - $labaDibagi90,
-                'subtotal_c'              => $modalAwalDasar + $alokasiModal10,
+                'subtotal_b'              => $alokasiModal10 + $labaDibagi90,
+                'subtotal_c'              => $modalAwalDasar + $alokasiModal10 + $labaDibagi90,
                 'total_saldo_akhir_modal' => $modalAwalDasar + $alokasiModal10,
             ],
             'hal4' => [

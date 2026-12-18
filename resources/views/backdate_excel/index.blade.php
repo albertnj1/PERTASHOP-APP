@@ -612,7 +612,7 @@ async function startMultiUpload() {
 
   if (affectedShopIds.size > 0) {
     progressBar.style.width = '94%';
-    stepText.textContent = `Menyelaraskan saldo berjalan untuk ${affectedShopIds.size} Pertashop...`;
+    stepText.textContent = `Menyelesaikan arsip backdate untuk ${affectedShopIds.size} Pertashop...`;
     try {
       await fetch("{{ route('backdate-excel-files.recalculate-balances') }}", {
         method: 'POST',
@@ -625,8 +625,8 @@ async function startMultiUpload() {
       });
     } catch (err) {
       aggregatedErrors.push({
-        file: 'Recalculate Saldo Berjalan',
-        error: 'Gagal menghitung ulang saldo berjalan: ' + err.message
+        file: 'Finalisasi Arsip Backdate',
+        error: 'Gagal menyelesaikan antrean: ' + err.message
       });
     }
   }
@@ -687,7 +687,7 @@ function displayProcessingResults(data) {
       <div class="alert alert-success d-flex align-items-center justify-content-between mb-3" style="border-radius:8px;">
         <div>
           <strong><i class="fas fa-check-double mr-2"></i>${escapeBackdateHtml(data.message)}</strong>
-          <div class="small mt-1 text-muted">Semua laporan otomatis disinkronkan ke Laporan Bulanan dan Rekapitulasi Modal. Silakan unduh PDF atau Master Excel di bawah.</div>
+          <div class="small mt-1 text-muted">Berkas dihitung mandiri ke Arsip Backdate (tidak mengubah data Laporan Harian maupun Laporan Bulanan operasional).</div>
         </div>
         <button onclick="window.location.reload()" class="btn btn-sm btn-success font-weight-bold" style="border-radius:6px;">
           <i class="fas fa-sync-alt mr-1"></i> Refresh Tabel
@@ -730,11 +730,14 @@ function displayProcessingResults(data) {
               </div>
 
               <div class="d-flex mt-3" style="gap:6px;">
+                <a href="/backdate-excel-files/${encodeURIComponent(out.record_id)}" class="btn btn-info btn-sm flex-fill font-weight-bold" style="border-radius:6px; font-size:12px;">
+                  <i class="fas fa-eye mr-1"></i> Buka
+                </a>
                 <a href="/backdate-excel-files/${encodeURIComponent(out.record_id)}/download-pdf" class="btn btn-danger btn-sm flex-fill font-weight-bold" style="border-radius:6px; font-size:12px;">
-                  <i class="fas fa-file-pdf mr-1"></i> Download PDF
+                  <i class="fas fa-file-pdf mr-1"></i> PDF
                 </a>
                 <a href="/backdate-excel-files/${encodeURIComponent(out.record_id)}/download" class="btn btn-success btn-sm flex-fill font-weight-bold" style="border-radius:6px; font-size:12px;">
-                  <i class="fas fa-file-excel mr-1"></i> Excel Asli
+                  <i class="fas fa-file-excel mr-1"></i> Excel
                 </a>
               </div>
             </div>

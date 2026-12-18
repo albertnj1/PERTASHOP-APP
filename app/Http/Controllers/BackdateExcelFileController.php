@@ -5,8 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\BackdateExcelFile;
 use App\Models\Shop;
-use App\Services\BackdateDailyReportIngestionService;
 use App\Services\BackdateExcelSummaryService;
+use App\Services\BackdateRawExtractorService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -47,12 +47,10 @@ class BackdateExcelFileController extends Controller
             }
         }
 
-        // Load active files grouped by shop ordered chronologically (oldest to newest)
         $shops->load(['backdateExcelFiles' => function ($q) {
             $q->orderBy('bulan_tahun', 'asc')->orderBy('created_at', 'asc');
         }]);
 
-        // Load trashed files for accessible shops
         $trashedQuery = BackdateExcelFile::onlyTrashed()->with(['shop', 'user']);
 
         if (!in_array($user->role, ['super-admin', 'super_admin', 'superadmin'], true) && !empty($shopIds)) {
@@ -61,7 +59,6 @@ class BackdateExcelFileController extends Controller
         $trashedFiles = $trashedQuery->orderBy('deleted_at', 'desc')->get();
         $trashedCount = $trashedFiles->count();
 
-        // Total active files count across accessible shops
         $totalActiveFilesCount = $shops->sum(function ($shop) {
             return $shop->backdateExcelFiles->count();
         });
@@ -88,175 +85,67 @@ class BackdateExcelFileController extends Controller
 
         $file = $request->file('file_excel');
         $originalFilename = $file->getClientOriginalName();
-        $extension = $file->getClientOriginalExtension();
+        $extension = strtolower($file->getClientOriginalExtension());
         $accessibleShops = $this->getAccessibleShops();
 
-        // Read Sheet Names Fast
-        $sheetNames = [];
-        try {
-            $reader = \PhpOffice\PhpSpreadsheet\IOFactory::createReaderForFile($file->getPathname());
-            if (method_exists($reader, 'setReadDataOnly')) {
-                $reader->setReadDataOnly(true);
-            }
-            $ss = $reader->load($file->getPathname());
-            foreach ($ss->getAllSheets() as $sh) {
-                $sheetNames[] = $sh->getTitle();
-            }
-        } catch (\Throwable $e) {
-            // Sheet reading fallback
+        $targetShops = $request->shop_id === 'auto_multi'
+            ? $accessibleShops
+            : collect([Shop::findOrFail($request->shop_id)]);
+
+        $tmpDir = storage_path('app/public/backdate_excel/single_upload');
+        if (!file_exists($tmpDir)) {
+            @mkdir($tmpDir, 0777, true);
+        }
+        $savedName = 'single_' . time() . '.' . $extension;
+        $storedPath = 'backdate_excel/single_upload/' . $savedName;
+        $fullPath = $tmpDir . '/' . $savedName;
+        $file->move($tmpDir, $savedName);
+        $fileSize = file_exists($fullPath) ? filesize($fullPath) : 0;
+
+        $extracted = BackdateRawExtractorService::extractMultiShopFromFile($fullPath, $targetShops, $originalFilename);
+        if (empty($extracted)) {
+            @unlink($fullPath);
+            return redirect()->back()->with('error', "File '{$originalFilename}' tidak menghasilkan data operasional yang valid.");
         }
 
-        // Auto-detect distinct periods from sheet names if bulan_tahun is empty
-        $detectedPeriods = [];
-        if (empty($request->bulan_tahun) && !empty($sheetNames)) {
-            foreach ($sheetNames as $sName) {
-                $p = \App\Services\BackdateExcelSummaryService::parsePeriodFromSheetName($sName);
-                if ($p !== 'Multi-Periode' && !in_array($p, $detectedPeriods)) {
-                    $detectedPeriods[] = $p;
-                }
-            }
-            rsort($detectedPeriods); // Sort newest to oldest
-        }
+        $savedCount = 0;
+        $shopNames = [];
+        foreach ($extracted as $item) {
+            $itemShop = $item['shop'];
+            $period = ($request->filled('bulan_tahun') && $request->shop_id !== 'auto_multi')
+                ? $request->bulan_tahun
+                : ($item['period'] ?? 'Multi-Periode');
 
-        $periodsToSave = !empty($detectedPeriods) ? $detectedPeriods : [$request->bulan_tahun ?: $this->detectYearRangeFromFilename($originalFilename)];
-
-        // 1. OPSI OTOMATIS BANYAK PERTASHOP (MULTI-SHEET MASTER FILE)
-        if ($request->shop_id === 'auto_multi') {
-            $matchedShops = collect();
-            $genericStopwords = ['ps', 'ps.', 'pertashop', 'desa', 'kec', 'kecamatan', 'kab', 'kabupaten', 'toko', 'outlet', 'gaji', 'penjualan', 'laporan', 'daily'];
-
-            foreach ($accessibleShops as $shop) {
-                $shopAliases = \App\Services\BackdateExcelSummaryService::getShopAliases($shop);
-                $validShopAliases = array_filter($shopAliases, function($alias) use ($genericStopwords) {
-                    return strlen($alias) >= 2 && !in_array(strtolower($alias), $genericStopwords);
-                });
-
-                $isMatch = false;
-                if (!empty($sheetNames)) {
-                    foreach ($sheetNames as $sName) {
-                        $sNameLower = strtolower($sName);
-                        $sNameNoDot = str_replace(['.', ' ', '-'], '', $sNameLower);
-
-                        foreach ($validShopAliases as $alias) {
-                            if (str_contains($sNameLower, $alias) || str_contains($sNameNoDot, $alias)) {
-                                $isMatch = true;
-                                break 2;
-                            }
-                        }
-                    }
-                }
-
-                if ($isMatch) {
-                    $matchedShops->push($shop);
-                    $folderPath = 'backdate_excel/pertashop_' . $shop->id;
-                    $firstPeriod = $periodsToSave[0];
-                    $savedFilename = str_replace([' ', '/'], '_', $firstPeriod) . '_' . time() . '_' . $shop->id . '.' . $extension;
-                    $destinationDir = storage_path('app/public/' . $folderPath);
-                    if (!file_exists($destinationDir)) {
-                        @mkdir($destinationDir, 0777, true);
-                    }
-                    $file->move($destinationDir, $savedFilename);
-                    $storedPath = $folderPath . '/' . $savedFilename;
-
-                    foreach ($periodsToSave as $periodStr) {
-                        $bef = BackdateExcelFile::create([
-                            'shop_id'           => $shop->id,
-                            'bulan_tahun'       => $periodStr,
-                            'original_filename' => $originalFilename,
-                            'file_path'         => $storedPath,
-                            'file_size'         => filesize($destinationDir . '/' . $savedFilename),
-                            'keterangan'        => ($request->keterangan ? $request->keterangan . ' — ' : '') . '[Auto-Split Periode]',
-                            'user_id'           => Auth::id(),
-                        ]);
-
-                        // Auto-sync into MonthlyReport, CapitalRecap, and DailyReport
-                        try {
-                            \App\Services\MonthlyReportCalculationService::syncFromBackdateExcel($bef);
-                            \App\Services\BackdateDailyReportIngestionService::ingest($bef);
-                        } catch (\Throwable $e) {
-                            \Log::warning("Auto-sync backdate excel failed: " . $e->getMessage());
-                        }
-                    }
-                }
-            }
-
-            // Fallback if no specific shop matched
-            if ($matchedShops->isEmpty()) {
-                foreach ($accessibleShops as $shop) {
-                    $matchedShops->push($shop);
-                    $folderPath = 'backdate_excel/pertashop_' . $shop->id;
-                    $firstPeriod = $periodsToSave[0];
-                    $savedFilename = str_replace([' ', '/'], '_', $firstPeriod) . '_' . time() . '_' . $shop->id . '.' . $extension;
-                    $destinationDir = storage_path('app/public/' . $folderPath);
-                    if (!file_exists($destinationDir)) {
-                        @mkdir($destinationDir, 0777, true);
-                    }
-                    $file->move($destinationDir, $savedFilename);
-                    $storedPath = $folderPath . '/' . $savedFilename;
-
-                    foreach ($periodsToSave as $periodStr) {
-                        $bef = BackdateExcelFile::create([
-                            'shop_id'           => $shop->id,
-                            'bulan_tahun'       => $periodStr,
-                            'original_filename' => $originalFilename,
-                            'file_path'         => $storedPath,
-                            'file_size'         => filesize($destinationDir . '/' . $savedFilename),
-                            'keterangan'        => ($request->keterangan ? $request->keterangan . ' — ' : '') . '[Auto-Split Periode]',
-                            'user_id'           => Auth::id(),
-                        ]);
-
-                        // Auto-sync into MonthlyReport, CapitalRecap, and DailyReport
-                        try {
-                            \App\Services\MonthlyReportCalculationService::syncFromBackdateExcel($bef);
-                            \App\Services\BackdateDailyReportIngestionService::ingest($bef);
-                        } catch (\Throwable $e) {
-                            \Log::warning("Auto-sync backdate excel failed: " . $e->getMessage());
-                        }
-                    }
-                }
-            }
-
-            $shopNamesStr = $matchedShops->pluck('nama')->implode(', ');
-            return redirect()->route('backdate-excel-files.index')
-                ->with('success', "File Excel Master '{$originalFilename}' berhasil diuraikan, disimpan, dan disinkronkan ke Laporan Bulanan & Rekap Modal {$matchedShops->count()} Pertashop: {$shopNamesStr}.");
-        }
-
-        // 2. OPSI SINGLE PERTASHOP SPESIFIK
-        $shop = Shop::findOrFail($request->shop_id);
-        $folderPath = 'backdate_excel/pertashop_' . $shop->id;
-        $firstPeriod = $periodsToSave[0];
-        $savedFilename = str_replace([' ', '/'], '_', $firstPeriod) . '_' . time() . '.' . $extension;
-        $destinationDir = storage_path('app/public/' . $folderPath);
-        if (!file_exists($destinationDir)) {
-            @mkdir($destinationDir, 0777, true);
-        }
-        $file->move($destinationDir, $savedFilename);
-        $storedPath = $folderPath . '/' . $savedFilename;
-
-        foreach ($periodsToSave as $periodStr) {
-            $bef = BackdateExcelFile::create([
-                'shop_id'           => $shop->id,
-                'bulan_tahun'       => $periodStr,
+            $payload = [
+                'shop_id'           => $itemShop->id,
+                'bulan_tahun'       => $period,
                 'original_filename' => $originalFilename,
                 'file_path'         => $storedPath,
-                'file_size'         => filesize($destinationDir . '/' . $savedFilename),
-                'keterangan'        => $request->keterangan,
+                'file_size'         => $fileSize,
+                'keterangan'        => ($request->keterangan ? $request->keterangan . ' — ' : '') . '[Murni Arsip Backdate]',
                 'user_id'           => Auth::id(),
-            ]);
-
-            // Auto-sync into MonthlyReport, CapitalRecap, and DailyReport
-            $importedRows = 0;
-            try {
-                \App\Services\MonthlyReportCalculationService::syncFromBackdateExcel($bef);
-                $importedRows = \App\Services\BackdateDailyReportIngestionService::ingest($bef);
-            } catch (\Throwable $e) {
-                \Log::warning("Auto-sync backdate excel failed: " . $e->getMessage());
+            ];
+            if (\Illuminate\Support\Facades\Schema::hasColumn('backdate_excel_files', 'processing_status')) {
+                $payload['processing_status'] = 'completed';
+                $payload['processing_result'] = $item['summary'] ?? [];
+                $payload['processed_at'] = now();
             }
+
+            if ($period !== 'Multi-Periode') {
+                BackdateExcelFile::updateOrCreate(
+                    ['shop_id' => $itemShop->id, 'bulan_tahun' => $period],
+                    $payload
+                );
+            } else {
+                BackdateExcelFile::create($payload);
+            }
+            $savedCount++;
+            $shopNames[$itemShop->id] = $itemShop->nama;
         }
 
-        $rowMsg = $importedRows > 0 ? " serta {$importedRows} baris operasional harian berhasil dipetakan ke Laporan Harian." : ".";
+        $targetLabel = implode(', ', array_values($shopNames));
         return redirect()->route('backdate-excel-files.index')
-            ->with('success', "File Excel Backdate '{$originalFilename}' untuk toko {$shop->nama} berhasil disimpan dan disinkronkan ke Laporan Bulanan{$rowMsg}");
+            ->with('success', "File Excel Backdate '{$originalFilename}' berhasil diproses ke Arsip Backdate ({$savedCount} periode untuk {$targetLabel}).");
     }
 
     private function detectYearRangeFromFilename(string $filename): string
@@ -301,49 +190,62 @@ class BackdateExcelFileController extends Controller
     public function show(BackdateExcelFile $backdateExcelFile)
     {
         $this->authorizeShopAccess($backdateExcelFile->shop_id);
-
         $backdateExcelFile->load(['shop', 'user']);
-        
-        $fileBase64 = null;
-        $summary = null;
-        $fullPath = $this->resolvePhysicalPath($backdateExcelFile->file_path);
 
-        if (file_exists($fullPath) && is_file($fullPath)) {
-            $fileBase64 = base64_encode(file_get_contents($fullPath));
-            $summary = BackdateExcelSummaryService::extract($fullPath, $backdateExcelFile->shop, $backdateExcelFile->bulan_tahun);
+        $summary = $backdateExcelFile->processing_result;
+        if (empty($summary) || ($summary['engine'] ?? null) !== 'standalone_v1') {
+            $fullPath = $this->resolvePhysicalPath($backdateExcelFile->file_path);
+            if (file_exists($fullPath) && is_file($fullPath)) {
+                $summary = BackdateRawExtractorService::extractAndCalculateFromFile(
+                    $fullPath,
+                    $backdateExcelFile->shop,
+                    $backdateExcelFile->bulan_tahun,
+                    $backdateExcelFile->original_filename
+                );
+                if (!empty($summary) && \Illuminate\Support\Facades\Schema::hasColumn('backdate_excel_files', 'processing_status')) {
+                    $backdateExcelFile->update([
+                        'processing_result' => $summary,
+                        'processing_status' => 'completed',
+                        'processed_at' => now(),
+                    ]);
+                }
+            }
         }
 
-        $currentShopAliasesData = BackdateExcelSummaryService::getShopAliases($backdateExcelFile->shop);
-        $allOtherShopsData = Shop::where('id', '!=', $backdateExcelFile->shop_id)->get()->map(function ($s) {
-            return [
-                'id' => $s->id,
-                'nama' => $s->nama,
-                'kode' => $s->kode,
-                'aliases' => BackdateExcelSummaryService::getShopAliases($s),
-            ];
-        });
-
-        $monthlyReport = \App\Models\MonthlyReport::where('shop_id', $backdateExcelFile->shop_id)
-            ->where('bulan_tahun', $backdateExcelFile->bulan_tahun)
-            ->first();
-
-        return view('backdate_excel.show', compact('backdateExcelFile', 'fileBase64', 'summary', 'monthlyReport', 'currentShopAliasesData', 'allOtherShopsData'));
+        return view('backdate_excel.show', compact('backdateExcelFile', 'summary'));
     }
 
     /**
-     * Sinkronkan Berkas Backdate ke Laporan Bulanan & Rekapitulasi Modal
+     * Menghitung ulang laporan backdate langsung dari berkas Excel arsip tanpa mengubah tabel operasional.
      */
     public function sync(BackdateExcelFile $backdateExcelFile)
     {
         $this->authorizeShopAccess($backdateExcelFile->shop_id);
+        $backdateExcelFile->load('shop');
 
         try {
-            $report = \App\Services\MonthlyReportCalculationService::syncFromBackdateExcel($backdateExcelFile);
-            $importedRows = \App\Services\BackdateDailyReportIngestionService::ingest($backdateExcelFile);
-            $dailyMsg = $importedRows > 0 ? " dan {$importedRows} baris data operasional telah dipetakan ke Laporan Harian." : ".";
-            return redirect()->back()->with('success', "Berkas '{$backdateExcelFile->original_filename}' berhasil disinkronkan ke Laporan Bulanan (Periode: {$backdateExcelFile->formatted_period}){$dailyMsg}");
+            $fullPath = $this->resolvePhysicalPath($backdateExcelFile->file_path);
+            if (!file_exists($fullPath) || !is_file($fullPath)) {
+                return redirect()->back()->with('error', 'Berkas fisik Excel tidak ditemukan di server.');
+            }
+
+            $summary = BackdateRawExtractorService::extractAndCalculateFromFile(
+                $fullPath,
+                $backdateExcelFile->shop,
+                $backdateExcelFile->bulan_tahun,
+                $backdateExcelFile->original_filename
+            );
+
+            $backdateExcelFile->update([
+                'processing_result' => $summary,
+                'processing_status' => 'completed',
+                'processed_at' => now(),
+            ]);
+
+            $days = $summary['summary']['total_hari_aktif'] ?? 0;
+            return redirect()->back()->with('success', "Berkas '{$backdateExcelFile->original_filename}' berhasil dihitung ulang secara mandiri ({$days} hari aktif) dalam arsip Backdate.");
         } catch (\Throwable $e) {
-            return redirect()->back()->with('error', "Gagal melakukan sinkronisasi: " . $e->getMessage());
+            return redirect()->back()->with('error', 'Gagal menghitung ulang berkas: ' . $e->getMessage());
         }
     }
 
@@ -614,10 +516,6 @@ class BackdateExcelFileController extends Controller
             ->with('success', "Tempat Sampah berhasil dikosongkan ({$count} berkas dihapus permanen).");
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    //  BACKDATE V2: Multi-File Upload, Processing Engine & Dual Export
-    // ═══════════════════════════════════════════════════════════════════════
-
     /**
      * AJAX Multi-File Upload & Processing (1–12 files sekaligus).
      * Mengembalikan JSON response dengan status per-file dan per-outlet.
@@ -689,13 +587,12 @@ class BackdateExcelFileController extends Controller
             }
         }
 
-        // Fase 2: Jalankan extraction engine pada semua file (beserta metadata nama file)
         $processingResults = [];
 
         try {
-            $processingResults = BackdateExcelSummaryService::processMultipleFiles($storedPaths, $shops);
-            if (!empty(BackdateExcelSummaryService::$lastBatchErrors)) {
-                $errors = array_merge($errors, BackdateExcelSummaryService::$lastBatchErrors);
+            $processingResults = BackdateRawExtractorService::processMultipleFiles($storedPaths, $shops);
+            if (!empty(BackdateRawExtractorService::$lastBatchErrors)) {
+                $errors = array_merge($errors, BackdateRawExtractorService::$lastBatchErrors);
             }
         } catch (\Throwable $e) {
             \Log::error("storeMulti processing error: " . $e->getMessage());
@@ -706,11 +603,8 @@ class BackdateExcelFileController extends Controller
             ], 500);
         }
 
-        // Fase 3: Simpan hasil ke database per file/outlet dengan caching workbook 1x per file fisik
         $successOutlets = [];
         $affectedShopIds = [];
-        $skipRecalculate = $request->boolean('skip_recalculate', false);
-        $loadedWorkbooks = [];
 
         foreach ($processingResults as $result) {
             $shop = $result['shop'] ?? null;
@@ -719,11 +613,10 @@ class BackdateExcelFileController extends Controller
             if ($shop instanceof Shop) {
                 $shopId = $shop->id;
             } elseif (is_numeric($result['shop_id'] ?? null)) {
-                $shopId = (int)$result['shop_id'];
+                $shopId = (int) $result['shop_id'];
                 $shop = Shop::find($shopId);
             }
 
-            // Fallback shop_id jika tidak terdeteksi (jangan sampai null)
             if (empty($shopId)) {
                 $fallbackShop = $shops->first() ?? Shop::first();
                 if ($fallbackShop) {
@@ -744,19 +637,19 @@ class BackdateExcelFileController extends Controller
             $outletFileSize = $result['file_size'] ?? ($storedPaths[0]['fileSize'] ?? 0);
 
             $dataToInsert = [
-                'shop_id'            => $shopId,
-                'bulan_tahun'        => $period,
-                'original_filename'  => $outletOriginalFilename,
-                'file_path'          => $outletStoredPath,
-                'file_size'          => $outletFileSize,
-                'keterangan'         => '[Backdate v2 Multi-Upload] Berkas diproses otomatis',
-                'user_id'            => Auth::id() ?? 1,
+                'shop_id' => $shopId,
+                'bulan_tahun' => $period,
+                'original_filename' => $outletOriginalFilename,
+                'file_path' => $outletStoredPath,
+                'file_size' => $outletFileSize,
+                'keterangan' => '[Murni Arsip Backdate] Dihitung mandiri oleh sistem',
+                'user_id' => Auth::id() ?? 1,
             ];
 
             if (\Illuminate\Support\Facades\Schema::hasColumn('backdate_excel_files', 'processing_status')) {
                 $dataToInsert['processing_status'] = 'completed';
                 $dataToInsert['processing_result'] = $summary;
-                $dataToInsert['processed_at']      = now();
+                $dataToInsert['processed_at'] = now();
             }
 
             try {
@@ -770,41 +663,25 @@ class BackdateExcelFileController extends Controller
                 }
                 $affectedShopIds[$shopId] = $shopId;
 
-                // Auto-sync ke MonthlyReport, CapitalRecap, & DailyReport menggunakan summary & workbook yang sudah dimuat
-                try {
-                    $physicalPath = storage_path('app/public/' . $outletStoredPath);
-                    if (!isset($loadedWorkbooks[$physicalPath]) && file_exists($physicalPath)) {
-                        $loadedWorkbooks[$physicalPath] = \PhpOffice\PhpSpreadsheet\IOFactory::load($physicalPath);
-                    }
-                    $cachedSpreadsheet = $loadedWorkbooks[$physicalPath] ?? null;
-
-                    AuditLog::withoutAuditing(function () use ($bef, $summary, $cachedSpreadsheet) {
-                        \App\Services\MonthlyReportCalculationService::syncFromBackdateExcel($bef, $summary);
-                        BackdateDailyReportIngestionService::ingest($bef, recalculateBalance: false, preloadedSpreadsheet: $cachedSpreadsheet);
-                    });
-                } catch (\Throwable $e) {
-                    \Log::warning("Auto-sync backdate v2 failed for shop {$shopId}: " . $e->getMessage());
-                }
-
-                $hal1 = $summary['hal1'] ?? [];
-                $hal2 = $summary['hal2'] ?? [];
+                $calcSummary = $summary['summary'] ?? [];
 
                 $successOutlets[] = [
-                    'shop_id'       => $shopId,
-                    'shop_nama'     => $shopNama,
-                    'shop_kode'     => $shopKode,
-                    'period'        => $period,
-                    'period_label'  => $this->formatPeriodLabel($period),
-                    'record_id'     => $bef->id,
+                    'shop_id' => $shopId,
+                    'shop_nama' => $shopNama,
+                    'shop_kode' => $shopKode,
+                    'period' => $period,
+                    'period_label' => $this->formatPeriodLabel($period),
+                    'record_id' => $bef->id,
                     'original_filename' => $outletOriginalFilename,
                     'matched_sheets' => $result['matched_sheets'] ?? [],
-                    'source_files'  => $result['source_files'] ?? [$outletOriginalFilename],
-                    'ringkasan'     => [
-                        'total_liter'      => $hal1['total_liter_terjual'] ?? 0,
-                        'laba_kotor'       => $hal1['grand_total_laba_kotor'] ?? 0,
-                        'total_biaya'      => $hal2['total_biaya'] ?? 0,
-                        'laba_bersih'      => $hal2['laba_bersih'] ?? 0,
-                        'segments_count'   => count($hal1['segments'] ?? []),
+                    'source_files' => $result['source_files'] ?? [$outletOriginalFilename],
+                    'ringkasan' => [
+                        'total_liter' => $calcSummary['total_liter_terjual'] ?? 0,
+                        'laba_kotor' => $calcSummary['total_laba_kotor_rp'] ?? 0,
+                        'total_biaya' => $calcSummary['total_biaya_operasional_rp'] ?? 0,
+                        'laba_bersih' => $calcSummary['laba_operasional_bersih_rp'] ?? 0,
+                        'segments_count' => count($summary['segments'] ?? []),
+                        'days_count' => $calcSummary['total_hari_aktif'] ?? 0,
                     ],
                 ];
             } catch (\Throwable $e) {
@@ -813,25 +690,6 @@ class BackdateExcelFileController extends Controller
                     'file' => $shopNama . ' (' . $outletOriginalFilename . ')',
                     'error' => 'Gagal menyimpan hasil: ' . $e->getMessage(),
                 ];
-            }
-        }
-
-        foreach ($loadedWorkbooks as $wb) {
-            if ($wb instanceof \PhpOffice\PhpSpreadsheet\Spreadsheet) {
-                $wb->disconnectWorksheets();
-                unset($wb);
-            }
-        }
-        unset($loadedWorkbooks);
-        gc_collect_cycles();
-
-        if (!$skipRecalculate) {
-            foreach (array_values($affectedShopIds) as $affectedShopId) {
-                try {
-                    BackdateDailyReportIngestionService::recalculateRunningBalance((int) $affectedShopId);
-                } catch (\Throwable $e) {
-                    \Log::warning("recalculateRunningBalance failed for shop {$affectedShopId}: " . $e->getMessage());
-                }
             }
         }
 
@@ -865,33 +723,20 @@ class BackdateExcelFileController extends Controller
     }
 
     /**
-     * Hitung ulang saldo berjalan kumulatif sekali di akhir batch antrean upload 1-per-1.
+     * Endpoint kompatibilitas antrean upload v2; mode murni arsip backdate tidak mengubah tabel operasional.
      */
     public function recalculateBalances(Request $request)
     {
-        set_time_limit(0);
-        ini_set('memory_limit', '1024M');
-
         $validated = $request->validate([
             'shop_ids'   => 'required|array|min:1',
             'shop_ids.*' => 'integer|exists:shops,id',
         ]);
 
-        $accessibleIds = $this->getAccessibleShops()->pluck('id')->map(fn($id) => (int) $id)->all();
-        $recalculated = [];
-
-        foreach (array_unique(array_map('intval', $validated['shop_ids'])) as $shopId) {
-            if (!empty($accessibleIds) && !in_array($shopId, $accessibleIds, true)) {
-                continue;
-            }
-            BackdateDailyReportIngestionService::recalculateRunningBalance($shopId);
-            $recalculated[] = $shopId;
-        }
-
         return response()->json([
             'success'      => true,
-            'shop_ids'     => $recalculated,
-            'recalculated' => count($recalculated),
+            'mode'         => 'pure_archive',
+            'shop_ids'     => array_values(array_unique(array_map('intval', $validated['shop_ids']))),
+            'recalculated' => count($validated['shop_ids']),
         ]);
     }
 
@@ -972,7 +817,7 @@ class BackdateExcelFileController extends Controller
     }
 
     /**
-     * Download Laporan PDF Resmi (5 halaman A4) dari data processing result.
+     * Download laporan PDF Backdate mandiri (di luar template 4 halaman Laporan Bulanan).
      */
     public function downloadPdf(BackdateExcelFile $backdateExcelFile)
     {
@@ -983,13 +828,16 @@ class BackdateExcelFileController extends Controller
         $period = $backdateExcelFile->bulan_tahun;
         $summary = $backdateExcelFile->processing_result;
 
-        // Fallback: jika processing_result kosong, re-parse dari file
-        if (empty($summary)) {
+        if (empty($summary) || ($summary['engine'] ?? null) !== 'standalone_v1') {
             $fullPath = $this->resolvePhysicalPath($backdateExcelFile->file_path);
             if (file_exists($fullPath) && is_file($fullPath)) {
-                $summary = BackdateExcelSummaryService::extract($fullPath, $shop, $period);
+                $summary = BackdateRawExtractorService::extractAndCalculateFromFile(
+                    $fullPath,
+                    $shop,
+                    $period,
+                    $backdateExcelFile->original_filename
+                );
 
-                // Simpan untuk next time
                 $backdateExcelFile->update([
                     'processing_result' => $summary,
                     'processing_status' => 'completed',
@@ -999,15 +847,15 @@ class BackdateExcelFileController extends Controller
         }
 
         if (empty($summary)) {
-            return redirect()->back()->with('error', 'Data laporan belum tersedia. Silakan upload ulang atau sinkronkan file.');
+            return redirect()->back()->with('error', 'Data laporan belum tersedia. Silakan upload ulang atau hitung ulang berkas.');
         }
 
-        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.backdate_report', compact('shop', 'period', 'summary'))
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.backdate_report', compact('shop', 'period', 'summary', 'backdateExcelFile'))
             ->setPaper('a4', 'portrait');
 
         $shopSlug = \Illuminate\Support\Str::slug($shop->nama ?? 'pertashop');
         $dateSlug = \Illuminate\Support\Str::slug($period);
-        $filename = "Laporan_Resmi_{$shopSlug}_{$dateSlug}.pdf";
+        $filename = "Laporan_Backdate_{$shopSlug}_{$dateSlug}.pdf";
 
         return $pdf->download($filename);
     }
