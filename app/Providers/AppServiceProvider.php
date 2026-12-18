@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\AuditLog;
+use App\Models\BackdateExcelFile;
 use App\Models\DailyReport;
 use App\Models\DailyReportDeposit;
 use App\Models\EmployeeLoan;
@@ -97,6 +98,7 @@ class AppServiceProvider extends ServiceProvider
             Shop::class,
             SoOrder::class,
             TestPump::class,
+            BackdateExcelFile::class,
         ];
 
         foreach ($auditedModels as $modelClass) {

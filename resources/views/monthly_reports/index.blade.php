@@ -5,7 +5,10 @@
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h1 class="h3 mb-0 text-gray-800">Laporan Bulanan</h1>
         @if(Auth::user()->role !== 'investor')
-        <div>
+        <div class="d-flex flex-wrap" style="gap: 8px;">
+            <a href="{{ route('backdate-excel-files.index') }}" class="btn btn-outline-success">
+                <i class="fas fa-cloud-upload-alt mr-1"></i> UPLOAD MASSAL BACKDATE
+            </a>
             <button type="button" class="btn btn-success" data-toggle="modal" data-target="#generateModal">
                 <i class="fas fa-bolt mr-1"></i> GENERATE LAPORAN BULANAN
             </button>

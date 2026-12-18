@@ -620,9 +620,9 @@ class MonthlyReportCalculationService
 
             foreach ($recaps as $index => $recap) {
                 // Cari MonthlyReport terkait untuk sinkronisasi nilai laba, bunga, dan pajak
+                $targetYm = sprintf('%04d-%02d', (int) $recap->tahun, (int) $recap->bulan);
                 $mReport = MonthlyReport::where('shop_id', $shop->id)
-                    ->whereYear('bulan_tahun', $recap->tahun)
-                    ->whereMonth('bulan_tahun', $recap->bulan)
+                    ->where('bulan_tahun', $targetYm)
                     ->first();
 
                 if ($mReport) {

@@ -80,6 +80,10 @@ class ActivityAuditObserver
 
     private function record(string $action, Model $model, ?array $oldValues, ?array $newValues): void
     {
+        if (AuditLog::isPaused()) {
+            return;
+        }
+
         try {
             $moduleName = $this->resolveModuleName($model);
             $verb = match ($action) {
@@ -123,6 +127,7 @@ class ActivityAuditObserver
         $label = $model->getAttribute('nama')
             ?? $model->getAttribute('name')
             ?? $model->getAttribute('nama_sistem')
+            ?? $model->getAttribute('original_filename')
             ?? $model->getAttribute('no_so')
             ?? $model->getAttribute('tanggal')
             ?? $model->getAttribute('date');

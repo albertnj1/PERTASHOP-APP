@@ -63,9 +63,9 @@ class CapitalRecap extends Model
             $recap->saveQuietly();
 
             // Synchronize with MonthlyReport if exists
+            $targetYm = sprintf('%04d-%02d', (int) $recap->tahun, (int) $recap->bulan);
             $monthlyReport = \App\Models\MonthlyReport::where('shop_id', $shopId)
-                ->whereYear('bulan_tahun', $recap->tahun)
-                ->whereMonth('bulan_tahun', $recap->bulan)
+                ->where('bulan_tahun', $targetYm)
                 ->first();
 
             if ($monthlyReport) {

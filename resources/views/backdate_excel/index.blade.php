@@ -46,7 +46,7 @@
         <h5 class="font-weight-bold mb-1" style="font-size: 16px; color: #0f172a;">
           <i class="fas fa-cloud-upload-alt text-success mr-2"></i>Upload File Excel Backdate
         </h5>
-        <small class="text-muted" style="font-size: 12px;">Upload 1–12 file Excel sekaligus. Sistem akan membaca, mengklasifikasi outlet, dan menghitung laporan secara otomatis.</small>
+        <small class="text-muted" style="font-size: 12px;">Upload hingga 120 file Excel dalam antrean (diproses 1 per 1 secara berurutan agar aman dari timeout server).</small>
       </div>
       <span class="badge badge-success" style="font-size: 11px; padding: 5px 10px; border-radius: 12px; font-weight: 700;">v2 ENGINE</span>
     </div>
@@ -54,7 +54,7 @@
     <div id="v2-upload-area" style="border: 2px dashed #94a3b8; border-radius: 10px; padding: 24px; text-align: center; background: #f8fafc; transition: all 0.3s ease; cursor: pointer;" onclick="document.getElementById('v2-files-input').click()">
       <div style="font-size: 34px; color: #475569; margin-bottom: 8px;"><i class="fas fa-folder-open" aria-hidden="true"></i></div>
       <div style="font-size: 14px; font-weight: 600; color: #334155;">Klik di sini atau drag & drop file Excel</div>
-      <div class="text-muted" style="font-size: 12px; margin-top: 4px;">Maksimal 12 file • Format .xlsx atau .xls • Maks 20MB per file</div>
+      <div class="text-muted" style="font-size: 12px; margin-top: 4px;">Maksimal 120 file dalam antrean (proses berurutan 1-per-1) • Format .xlsx atau .xls • Maks 25MB per file</div>
       <input type="file" id="v2-files-input" name="files[]" multiple accept=".xlsx,.xls" style="display:none;" onchange="onFilesSelected(this)">
     </div>
 
@@ -486,10 +486,11 @@ function handleFilesList(files) {
     return;
   }
 
-  // Gabungkan ke array selectedFiles (max 12)
+  // Gabungkan ke array selectedFiles (max 120 file per antrean)
+  const maxQueueFiles = 120;
   for (let f of newFiles) {
-    if (selectedFiles.length >= 12) {
-      alert('Maksimal 12 file dalam satu kali upload.');
+    if (selectedFiles.length >= maxQueueFiles) {
+      alert('Maksimal 120 file dalam satu kali antrean upload.');
       break;
     }
     // Cek duplikasi nama
@@ -512,7 +513,7 @@ function renderFileList() {
   }
 
   fileListContainer.style.display = 'block';
-  countBadge.textContent = `${selectedFiles.length} / 12 File`;
+  countBadge.textContent = `${selectedFiles.length} / 120 File`;
 
   let html = '';
   selectedFiles.forEach((file, idx) => {
@@ -552,7 +553,7 @@ function hideResults() {
   document.getElementById('v2-results-container').style.display = 'none';
 }
 
-function startMultiUpload() {
+async function startMultiUpload() {
   if (selectedFiles.length === 0) {
     alert('Silakan pilih minimal 1 file Excel terlebih dahulu.');
     return;
@@ -561,78 +562,111 @@ function startMultiUpload() {
   const overlay = document.getElementById('v2-loading-overlay');
   const progressBar = document.getElementById('v2-progress-bar');
   const stepText = document.getElementById('v2-loading-step');
-  const titleText = document.getElementById('v2-loading-title');
-  const subtitleText = document.getElementById('v2-loading-subtitle');
+
+  const totalFiles = selectedFiles.length;
+  const affectedShopIds = new Set();
+  const aggregatedOutlets = [];
+  const aggregatedErrors = [];
 
   overlay.style.display = 'flex';
-  progressBar.style.width = '15%';
-  stepText.textContent = `Mengunggah ${selectedFiles.length} berkas ke server...`;
+  progressBar.style.width = '5%';
 
-  const formData = new FormData();
-  selectedFiles.forEach((file) => {
+  for (let idx = 0; idx < totalFiles; idx++) {
+    const file = selectedFiles[idx];
+    const pct = Math.max(8, Math.round((idx / totalFiles) * 90));
+    progressBar.style.width = pct + '%';
+    stepText.textContent = `Memproses file ${idx + 1} dari ${totalFiles}: ${file.name}`;
+
+    const formData = new FormData();
     formData.append('files[]', file);
-  });
+    formData.append('skip_recalculate', '1');
 
-  // Animated step simulator
-  let progress = 15;
-  const progressTimer = setInterval(() => {
-    if (progress < 85) {
-      progress += Math.floor(Math.random() * 8) + 4;
-      if (progress > 85) progress = 85;
-      progressBar.style.width = progress + '%';
+    try {
+      const response = await fetch("{{ route('backdate-excel-files.upload-multi') }}", {
+        method: 'POST',
+        headers: {
+          'X-CSRF-TOKEN': '{{ csrf_token() }}',
+          'Accept': 'application/json'
+        },
+        body: formData
+      });
 
-      if (progress > 30 && progress <= 50) {
-        stepText.textContent = 'Membaca struktur sheet & mendeteksi outlet Pertashop...';
-      } else if (progress > 50 && progress <= 70) {
-        stepText.textContent = 'Memvalidasi totalisator, DO Pertamina & menghitung laba...';
-      } else if (progress > 70) {
-        stepText.textContent = 'Menyusun alokasi profit sharing & rekonsiliasi modal kerja...';
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        aggregatedErrors.push({
+          file: file.name,
+          error: (data && data.message) ? data.message : `HTTP ${response.status}`
+        });
+      } else {
+        if (Array.isArray(data.outlets)) {
+          data.outlets.forEach(o => aggregatedOutlets.push(o));
+        }
+        if (Array.isArray(data.affected_shop_ids)) {
+          data.affected_shop_ids.forEach(id => affectedShopIds.add(id));
+        }
+        if (Array.isArray(data.errors)) {
+          data.errors.forEach(e => aggregatedErrors.push(e));
+        }
+      }
+    } catch (err) {
+      aggregatedErrors.push({
+        file: file.name,
+        error: 'Koneksi gagal / timeout: ' + err.message
+      });
+    }
+  }
+
+  if (affectedShopIds.size > 0) {
+    progressBar.style.width = '94%';
+    stepText.textContent = `Menyelaraskan saldo berjalan untuk ${affectedShopIds.size} Pertashop...`;
+    try {
+      await fetch("{{ route('backdate-excel-files.recalculate-balances') }}", {
+        method: 'POST',
+        headers: {
+          'X-CSRF-TOKEN': '{{ csrf_token() }}',
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify({ shop_ids: Array.from(affectedShopIds) })
+      });
+    } catch (err) {
+      aggregatedErrors.push({
+        file: 'Recalculate Saldo Berjalan',
+        error: 'Gagal menghitung ulang saldo berjalan: ' + err.message
+      });
+    }
+  }
+
+  progressBar.style.width = '100%';
+  stepText.textContent = 'Selesai! Menyusun hasil laporan...';
+
+  const summaryMessage = `${aggregatedOutlets.length} Pertashop diproses dari ${totalFiles} file (${aggregatedErrors.length} kendala).`;
+
+  setTimeout(() => {
+    overlay.style.display = 'none';
+    displayProcessingResults({
+      message: summaryMessage,
+      outlets: aggregatedOutlets,
+      errors: aggregatedErrors
+    });
+
+    if (aggregatedErrors.length === 0 && aggregatedOutlets.length > 0) {
+      if (typeof Swal !== 'undefined') {
+        Swal.fire({
+          title: 'Berhasil Diproses!',
+          text: `${summaryMessage} Halaman akan diperbarui untuk menampilkan tabel berkas.`,
+          icon: 'success',
+          timer: 2200,
+          showConfirmButton: false
+        }).then(() => {
+          window.location.reload();
+        });
+      } else {
+        alert(summaryMessage + ' Klik OK untuk memperbarui tabel.');
+        window.location.reload();
       }
     }
-  }, 1200);
-
-  fetch("{{ route('backdate-excel-files.upload-multi') }}", {
-    method: 'POST',
-    headers: {
-      'X-CSRF-TOKEN': '{{ csrf_token() }}',
-      'Accept': 'application/json'
-    },
-    body: formData
-  })
-  .then(response => {
-    clearInterval(progressTimer);
-    progressBar.style.width = '100%';
-    stepText.textContent = 'Selesai! Menyusun hasil laporan...';
-    return response.json();
-  })
-  .then(data => {
-    setTimeout(() => {
-      overlay.style.display = 'none';
-      if (data.success) {
-        if (typeof Swal !== 'undefined') {
-          Swal.fire({
-            title: 'Berhasil Diproses!',
-            text: `${data.message} Halaman akan diperbarui untuk menampilkan tabel berkas.`,
-            icon: 'success',
-            timer: 2000,
-            showConfirmButton: false
-          }).then(() => {
-            window.location.reload();
-          });
-        } else {
-          alert(data.message + ' Klik OK untuk memperbarui tabel.');
-          window.location.reload();
-        }
-      } else {
-        alert(data.message || 'Terjadi kesalahan pemrosesan.');
-      }
-    }, 600);
-  })
-  .catch(err => {
-    clearInterval(progressTimer);
-    overlay.style.display = 'none';
-    alert('Terjadi kesalahan jaringan atau server timeout: ' + err.message);
-  });
+  }, 400);
 }
 
 function displayProcessingResults(data) {

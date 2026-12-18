@@ -19,6 +19,27 @@ class AuditLog extends Model
     ];
 
     protected static bool $schemaChecked = false;
+    protected static bool $paused = false;
+
+    /**
+     * Menjalankan callback tanpa menulis baris log ke audit_logs (berguna saat bulk backdate import).
+     */
+    public static function withoutAuditing(callable $callback): mixed
+    {
+        $previous = static::$paused;
+        static::$paused = true;
+
+        try {
+            return $callback();
+        } finally {
+            static::$paused = $previous;
+        }
+    }
+
+    public static function isPaused(): bool
+    {
+        return static::$paused;
+    }
 
     /**
      * Memastikan kolom shop_id tersedia pada tabel audit_logs secara otomatis.
@@ -62,6 +83,10 @@ class AuditLog extends Model
         ?int $shopId = null,
         ?int $userId = null
     ): ?static {
+        if (static::$paused) {
+            return null;
+        }
+
         try {
             if (! Schema::hasTable('audit_logs')) {
                 return null;
@@ -142,6 +167,7 @@ class AuditLog extends Model
             Shop::class               => 'Data Pertashop',
             SoOrder::class            => 'Order SO',
             TestPump::class           => 'Test Pump',
+            BackdateExcelFile::class  => 'Arsip Excel Backdate',
         ];
     }
 

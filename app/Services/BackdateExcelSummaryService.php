@@ -167,11 +167,14 @@ class BackdateExcelSummaryService
             'matched_sheet_name'     => null,
         ];
 
+        $spreadsheet = null;
+        $ownsSpreadsheet = !($filePathOrSpreadsheet instanceof \PhpOffice\PhpSpreadsheet\Spreadsheet);
+        $filePath = is_string($filePathOrSpreadsheet) ? $filePathOrSpreadsheet : 'SpreadsheetObject';
+
         try {
             if ($filePathOrSpreadsheet instanceof \PhpOffice\PhpSpreadsheet\Spreadsheet) {
                 $spreadsheet = $filePathOrSpreadsheet;
             } else {
-                $filePath = (string)$filePathOrSpreadsheet;
                 if (!file_exists($filePath)) {
                     return $summary;
                 }
@@ -869,6 +872,12 @@ class BackdateExcelSummaryService
 
         } catch (\Throwable $e) {
             Log::error("BackdateExcelSummaryService Error parsing {$filePath}: " . $e->getMessage() . "\n" . $e->getTraceAsString());
+        } finally {
+            if ($ownsSpreadsheet && $spreadsheet instanceof \PhpOffice\PhpSpreadsheet\Spreadsheet) {
+                $spreadsheet->disconnectWorksheets();
+                unset($spreadsheet);
+                gc_collect_cycles();
+            }
         }
 
         return $summary;
@@ -1228,6 +1237,7 @@ class BackdateExcelSummaryService
         }
 
         $results = [];
+        $spreadsheet = null;
 
         try {
             $reader = IOFactory::createReaderForFile($filePath);
@@ -1350,6 +1360,12 @@ class BackdateExcelSummaryService
 
         } catch (\Throwable $e) {
             Log::error("extractMultiShopFromFile Error: {$filePath} — " . $e->getMessage());
+        } finally {
+            if ($spreadsheet instanceof \PhpOffice\PhpSpreadsheet\Spreadsheet) {
+                $spreadsheet->disconnectWorksheets();
+                unset($spreadsheet);
+            }
+            gc_collect_cycles();
         }
 
         return $results;
@@ -1369,6 +1385,7 @@ class BackdateExcelSummaryService
         set_time_limit(0);
         ini_set('max_execution_time', '0');
         ini_set('memory_limit', '1024M');
+        \Illuminate\Support\Facades\DB::disableQueryLog();
 
         if ($shops === null) {
             $shops = Shop::all();

@@ -66,6 +66,7 @@
   <a href="{{ route('modal.index') }}" class="nav-item {{ request()->routeIs('modal.*') ? 'active' : '' }}">REKAP MODAL</a>
   <a href="{{ route('profit-sharing.index') }}" class="nav-item {{ request()->routeIs('profit-sharing.*') ? 'active' : '' }}">PROFIT SHARING</a>
   <a href="{{ route('monthly-reports.index') }}" class="nav-item {{ request()->routeIs('monthly-reports.*') ? 'active' : '' }}">LAPORAN BULANAN</a>
+  <a href="{{ route('backdate-excel-files.index') }}" class="nav-item {{ request()->routeIs('backdate-excel-files.*') ? 'active' : '' }}">UPLOAD FILE BACKDATE</a>
 
   <div class="nav-group-label">MASTER DATA</div>
   <a href="{{ route('operators.index') }}" class="nav-item {{ request()->routeIs('operators.*') ? 'active' : '' }}">OPERATOR</a>

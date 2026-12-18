@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\BackdateExcelFile;
 use App\Models\Shop;
+use App\Services\BackdateDailyReportIngestionService;
 use App\Services\BackdateExcelSummaryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -51,7 +53,7 @@ class BackdateExcelFileController extends Controller
         // Load trashed files for accessible shops
         $trashedQuery = BackdateExcelFile::onlyTrashed()->with(['shop', 'user']);
 
-        if ($user->role !== 'superadmin' && !empty($shopIds)) {
+        if (!in_array($user->role, ['super-admin', 'super_admin', 'superadmin'], true) && !empty($shopIds)) {
             $trashedQuery->whereIn('shop_id', $shopIds);
         }
         $trashedFiles = $trashedQuery->orderBy('deleted_at', 'desc')->get();
@@ -701,6 +703,8 @@ class BackdateExcelFileController extends Controller
 
         // Fase 3: Simpan hasil ke database per file/outlet
         $successOutlets = [];
+        $affectedShopIds = [];
+        $skipRecalculate = $request->boolean('skip_recalculate', false);
 
         foreach ($processingResults as $result) {
             $shop = $result['shop'] ?? null;
@@ -751,11 +755,14 @@ class BackdateExcelFileController extends Controller
 
             try {
                 $bef = BackdateExcelFile::create($dataToInsert);
+                $affectedShopIds[$shopId] = $shopId;
 
-                // Auto-sync ke MonthlyReport & CapitalRecap
+                // Auto-sync ke MonthlyReport, CapitalRecap, & DailyReport tanpa membanjiri audit_logs
                 try {
-                    \App\Services\MonthlyReportCalculationService::syncFromBackdateExcel($bef);
-                    \App\Services\BackdateDailyReportIngestionService::ingest($bef);
+                    AuditLog::withoutAuditing(function () use ($bef) {
+                        \App\Services\MonthlyReportCalculationService::syncFromBackdateExcel($bef);
+                        BackdateDailyReportIngestionService::ingest($bef, recalculateBalance: false);
+                    });
                 } catch (\Throwable $e) {
                     \Log::warning("Auto-sync backdate v2 failed for shop {$shopId}: " . $e->getMessage());
                 }
@@ -790,13 +797,55 @@ class BackdateExcelFileController extends Controller
             }
         }
 
+        if (!$skipRecalculate) {
+            foreach (array_values($affectedShopIds) as $affectedShopId) {
+                try {
+                    BackdateDailyReportIngestionService::recalculateRunningBalance((int) $affectedShopId);
+                } catch (\Throwable $e) {
+                    \Log::warning("recalculateRunningBalance failed for shop {$affectedShopId}: " . $e->getMessage());
+                }
+            }
+        }
+
         return response()->json([
-            'success'    => true,
-            'message'    => count($successOutlets) . ' Pertashop berhasil diproses dari ' . $totalFiles . ' file.',
-            'outlets'    => $successOutlets,
-            'errors'     => $errors,
-            'total_files_uploaded' => $totalFiles,
+            'success'                 => true,
+            'message'                 => count($successOutlets) . ' Pertashop berhasil diproses dari ' . $totalFiles . ' file.',
+            'outlets'                 => $successOutlets,
+            'affected_shop_ids'       => array_values($affectedShopIds),
+            'errors'                  => $errors,
+            'total_files_uploaded'    => $totalFiles,
             'total_outlets_processed' => count($successOutlets),
+        ]);
+    }
+
+    /**
+     * Hitung ulang saldo berjalan kumulatif sekali di akhir batch antrean upload 1-per-1.
+     */
+    public function recalculateBalances(Request $request)
+    {
+        set_time_limit(0);
+        ini_set('memory_limit', '1024M');
+
+        $validated = $request->validate([
+            'shop_ids'   => 'required|array|min:1',
+            'shop_ids.*' => 'integer|exists:shops,id',
+        ]);
+
+        $accessibleIds = $this->getAccessibleShops()->pluck('id')->map(fn($id) => (int) $id)->all();
+        $recalculated = [];
+
+        foreach (array_unique(array_map('intval', $validated['shop_ids'])) as $shopId) {
+            if (!empty($accessibleIds) && !in_array($shopId, $accessibleIds, true)) {
+                continue;
+            }
+            BackdateDailyReportIngestionService::recalculateRunningBalance($shopId);
+            $recalculated[] = $shopId;
+        }
+
+        return response()->json([
+            'success'      => true,
+            'shop_ids'     => $recalculated,
+            'recalculated' => count($recalculated),
         ]);
     }
 

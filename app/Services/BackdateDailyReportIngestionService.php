@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AuditLog;
 use App\Models\BackdateExcelFile;
 use App\Models\DailyReport;
 use App\Models\Operator;
@@ -22,9 +23,10 @@ class BackdateDailyReportIngestionService
      * Memproses dan memetakan 1 file Excel Backdate ke baris-baris tabel daily_reports.
      *
      * @param BackdateExcelFile $backdateFile
+     * @param bool $recalculateBalance Hitung ulang saldo berjalan di akhir impor
      * @return int Jumlah baris daily_reports yang berhasil diparsing dan disimpan
      */
-    public static function ingest(BackdateExcelFile $backdateFile): int
+    public static function ingest(BackdateExcelFile $backdateFile, bool $recalculateBalance = true): int
     {
         $shop = $backdateFile->shop ?? Shop::find($backdateFile->shop_id);
         if (!$shop) {
@@ -38,32 +40,46 @@ class BackdateDailyReportIngestionService
             return 0;
         }
 
+        $spreadsheet = null;
+        $savedCount = 0;
+
         try {
             $spreadsheet = IOFactory::load($fullPath);
+
+            // Cari lembar kerja (worksheet) harian yang sesuai
+            $dailySheet = self::findDailySheet($spreadsheet, $shop, $backdateFile->bulan_tahun);
+            if (!$dailySheet) {
+                Log::warning("BackdateDailyReportIngestionService: Lembar kerja harian tidak terdeteksi untuk file [{$backdateFile->original_filename}] toko [{$shop->nama}].");
+                return 0;
+            }
+
+            // Ekstraksi data harian per tanggal dari sheet
+            $dailyData = self::parseWorksheetRows($dailySheet, $shop, $backdateFile->bulan_tahun);
+            if (empty($dailyData)) {
+                Log::warning("BackdateDailyReportIngestionService: Tidak ada baris data harian yang valid pada sheet [{$dailySheet->getTitle()}].");
+                return 0;
+            }
+
+            // Simpan baris-baris data ke database dalam 1 transaksi tanpa membanjiri audit_logs
+            $savedCount = AuditLog::withoutAuditing(function () use ($dailyData, $shop, $backdateFile) {
+                return DB::transaction(function () use ($dailyData, $shop, $backdateFile) {
+                    return self::saveDailyReportsToDatabase($dailyData, $shop, $backdateFile);
+                });
+            });
         } catch (\Throwable $e) {
-            Log::error("BackdateDailyReportIngestionService: Gagal memuat spreadsheet: " . $e->getMessage());
+            Log::error("BackdateDailyReportIngestionService: Gagal memproses spreadsheet: " . $e->getMessage());
             return 0;
+        } finally {
+            if ($spreadsheet instanceof \PhpOffice\PhpSpreadsheet\Spreadsheet) {
+                $spreadsheet->disconnectWorksheets();
+                unset($spreadsheet);
+            }
+            gc_collect_cycles();
         }
 
-        // Cari lembar kerja (worksheet) harian yang sesuai
-        $dailySheet = self::findDailySheet($spreadsheet, $shop, $backdateFile->bulan_tahun);
-        if (!$dailySheet) {
-            Log::warning("BackdateDailyReportIngestionService: Lembar kerja harian tidak terdeteksi untuk file [{$backdateFile->original_filename}] toko [{$shop->nama}].");
-            return 0;
+        if ($recalculateBalance && $savedCount > 0) {
+            self::recalculateRunningBalance($shop->id);
         }
-
-        // Ekstraksi data harian per tanggal dari sheet
-        $dailyData = self::parseWorksheetRows($dailySheet, $shop, $backdateFile->bulan_tahun);
-        if (empty($dailyData)) {
-            Log::warning("BackdateDailyReportIngestionService: Tidak ada baris data harian yang valid pada sheet [{$dailySheet->getTitle()}].");
-            return 0;
-        }
-
-        // Simpan baris-baris data ke database
-        $savedCount = self::saveDailyReportsToDatabase($dailyData, $shop, $backdateFile);
-
-        // Update saldo berjalan setoran kumulatif
-        self::recalculateRunningBalance($shop->id);
 
         Log::info("BackdateDailyReportIngestionService: Berhasil mengimpor {$savedCount} baris laporan harian untuk toko {$shop->nama} dari file [{$backdateFile->original_filename}].");
 
@@ -609,11 +625,14 @@ class BackdateDailyReportIngestionService
             ->get();
         $fallbackPrice = $prices->first() ?? Price::first();
 
-        // Kategori spending umum
-        $spendingCat = SpendingCategory::firstOrCreate(
-            ['nama' => 'Biaya Operasional'],
-            ['id'   => 99]
-        );
+        // Kategori spending umum (pastikan sequence PostgreSQL sinkron sebelum firstOrCreate)
+        $spendingCat = SpendingCategory::where('nama', 'Biaya Operasional')->first();
+        if (!$spendingCat) {
+            if (DB::getDriverName() === 'pgsql') {
+                DB::statement("SELECT setval(pg_get_serial_sequence('spending_categories', 'id'), COALESCE((SELECT MAX(id) FROM spending_categories), 1))");
+            }
+            $spendingCat = SpendingCategory::firstOrCreate(['nama' => 'Biaya Operasional']);
+        }
 
         foreach ($dailyData as $date => $row) {
             $reportDateTime = $date . ' 17:00:00';
@@ -726,22 +745,26 @@ class BackdateDailyReportIngestionService
      */
     public static function recalculateRunningBalance(int $shopId): void
     {
-        $reports = DailyReport::where('shop_id', $shopId)
-            ->orderBy('created_at', 'asc')
-            ->get();
-
         $runningBalance = 0;
-        foreach ($reports as $r) {
-            $pendapatan = $r->pendapatan;
-            $disetorkan = $r->disetorkan;
-            $runningBalance += ($pendapatan - $disetorkan);
 
-            if ($r->running_balance_setoran != $runningBalance) {
-                DB::table('daily_reports')
-                    ->where('id', $r->id)
-                    ->update(['running_balance_setoran' => $runningBalance]);
-            }
-        }
+        DailyReport::with(['price', 'spendings', 'deposits.category'])
+            ->where('shop_id', $shopId)
+            ->orderBy('created_at', 'asc')
+            ->chunk(300, function ($reports) use (&$runningBalance) {
+                DB::transaction(function () use ($reports, &$runningBalance) {
+                    foreach ($reports as $r) {
+                        $pendapatan = $r->pendapatan;
+                        $disetorkan = $r->disetorkan;
+                        $runningBalance += ($pendapatan - $disetorkan);
+
+                        if ((float) $r->running_balance_setoran !== (float) $runningBalance) {
+                            DB::table('daily_reports')
+                                ->where('id', $r->id)
+                                ->update(['running_balance_setoran' => $runningBalance]);
+                        }
+                    }
+                });
+            });
     }
 
     /**
