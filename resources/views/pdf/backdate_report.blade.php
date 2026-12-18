@@ -19,6 +19,9 @@
         $omset_harian = $omset_harian ?? ($hal1['rata_rata_omset_harian'] ?? 0);
         $laba_kotor = $laba_kotor ?? ($hal1['grand_total_laba_kotor'] ?? 0);
 
+        $margin_history = $margin_history ?? ($hal1['margin_history'] ?? []);
+        $sisa_do_mees = $sisa_do_mees ?? ($hal1['sisa_do_mees'] ?? []);
+
         if (!isset($batches) && !empty($segments)) {
             $batches = [];
             foreach ($segments as $s) {
@@ -27,8 +30,15 @@
                     'jual' => $s['harga_jual'] ?? $harga_jual,
                     'stok_awal' => $s['stok_awal'] ?? 0,
                     'do_masuk' => $s['bbm_datang'] ?? 0,
+                    'totalisator_awal' => $s['totalisator_awal'] ?? 0,
+                    'totalisator_akhir' => $s['totalisator_akhir'] ?? 0,
+                    'test_pump' => $s['test_pump'] ?? 0,
                     'liter_terjual' => $s['jumlah_penjualan'] ?? 0,
+                    'stok_teoretis' => $s['sisa_stok_teoretis'] ?? 0,
                     'stok_akhir' => $s['stok_akhir_fisik'] ?? 0,
+                    'stok_akhir_cm' => $s['stok_akhir_cm'] ?? 0,
+                    'losses_gain' => $s['losses_gain'] ?? 0,
+                    'losses_gain_rp' => $s['losses_gain_rp'] ?? 0,
                     'laba_kotor' => $s['laba_kotor'] ?? 0,
                 ];
             }
@@ -126,7 +136,7 @@
     <title>Laporan Resmi - {{ $outlet_name ?? ($data['outlet_name'] ?? 'Pertashop') }}</title>
     <style>
         @page {
-            margin: 13mm 14mm;
+            margin: 11mm 13mm;
             size: A4 portrait;
         }
 
@@ -136,9 +146,9 @@
         }
 
         body {
-            font-size: 8.2pt;
+            font-size: 8pt;
             color: #0f172a;
-            line-height: 1.38;
+            line-height: 1.32;
             margin: 0;
             padding: 0;
             font-variant-numeric: tabular-nums;
@@ -158,8 +168,8 @@
         /* Kop Dokumen Ledger Resmi */
         .doc-kop {
             border-bottom: 2px solid #14261b;
-            padding-bottom: 7px;
-            margin-bottom: 11px;
+            padding-bottom: 5px;
+            margin-bottom: 8px;
         }
         .doc-kop table {
             width: 100%;
@@ -173,29 +183,29 @@
             vertical-align: bottom;
         }
         .company-title {
-            font-size: 12.5pt;
+            font-size: 12pt;
             font-weight: bold;
             color: #14261b;
             margin: 0;
             letter-spacing: 0.2px;
         }
         .report-title {
-            font-size: 9.5pt;
+            font-size: 9pt;
             font-weight: bold;
             color: #0f172a;
-            margin: 2px 0 0 0;
+            margin: 1px 0 0 0;
         }
         .outlet-meta {
-            font-size: 8pt;
+            font-size: 7.6pt;
             color: #334155;
             margin-top: 2px;
         }
         .section-code {
-            font-size: 7.5pt;
+            font-size: 7.2pt;
             font-weight: bold;
             color: #14261b;
             border: 1px solid #cbd5e1;
-            padding: 3px 8px;
+            padding: 2.5px 7px;
             display: inline-block;
             background: #f8fafc;
         }
@@ -204,12 +214,12 @@
         .kpi-strip {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 12px;
+            margin-bottom: 9px;
             border: 1px solid #cbd5e1;
         }
         .kpi-strip td {
             border: 1px solid #e2e8f0;
-            padding: 6px 9px;
+            padding: 5px 8px;
             background: #ffffff;
             vertical-align: top;
         }
@@ -219,16 +229,16 @@
             border-color: #14261b;
         }
         .kpi-label {
-            font-size: 7pt;
+            font-size: 6.8pt;
             color: #475569;
-            margin-bottom: 2px;
+            margin-bottom: 1px;
             text-transform: uppercase;
         }
         .kpi-focal .kpi-label {
             color: #d1fae5;
         }
         .kpi-val {
-            font-size: 10pt;
+            font-size: 9.5pt;
             font-weight: bold;
             color: #0f172a;
             white-space: nowrap;
@@ -237,19 +247,19 @@
             color: #ffffff;
         }
         .kpi-sub {
-            font-size: 7pt;
+            font-size: 6.8pt;
             color: #475569;
             margin-top: 1px;
         }
 
-        /* Judul Seksi Ledger Tanpa Garis Dekoratif */
+        /* Judul Seksi Ledger */
         .ledger-heading {
-            font-size: 8.5pt;
+            font-size: 8pt;
             font-weight: bold;
             color: #14261b;
             border-bottom: 1.5px solid #cbd5e1;
-            padding-bottom: 3px;
-            margin: 11px 0 6px 0;
+            padding-bottom: 2px;
+            margin: 8px 0 4px 0;
             text-transform: uppercase;
         }
 
@@ -257,8 +267,11 @@
         table.ledger {
             width: 100%;
             border-collapse: collapse;
-            font-size: 7.8pt;
-            margin-bottom: 10px;
+            font-size: 7.4pt;
+            margin-bottom: 7px;
+        }
+        table.ledger.compact {
+            font-size: 7.1pt;
         }
         table.ledger thead {
             display: table-header-group;
@@ -270,16 +283,19 @@
             background-color: #14261b;
             color: #ffffff;
             font-weight: bold;
-            padding: 5px 6px;
+            padding: 4px 5px;
             border: 1px solid #14261b;
-            font-size: 7.1pt;
+            font-size: 6.9pt;
             text-transform: uppercase;
         }
         table.ledger td {
-            padding: 4.5px 6px;
+            padding: 3.5px 5px;
             border: 1px solid #cbd5e1;
             vertical-align: middle;
             color: #0f172a;
+        }
+        table.ledger.compact td {
+            padding: 2.8px 5px;
         }
         table.ledger tbody tr:nth-child(even) td {
             background-color: #f8fafc;
@@ -291,15 +307,15 @@
             background-color: #e2e8f0 !important;
             color: #14261b;
             font-weight: bold;
-            font-size: 7.5pt;
-            padding: 3.5px 6px;
+            font-size: 7.2pt;
+            padding: 3px 5px;
         }
         table.ledger tr.row-total td {
             background-color: #f1f5f9 !important;
             font-weight: bold;
             border-top: 1.5px solid #14261b;
             border-bottom: 1.5px solid #14261b;
-            font-size: 8pt;
+            font-size: 7.6pt;
         }
         table.ledger tr.row-emphasis td {
             background-color: #ecfdf5 !important;
@@ -313,7 +329,7 @@
         table.split-2 {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 10px;
+            margin-bottom: 6px;
         }
         table.split-2 > tbody > tr > td {
             border: none;
@@ -325,60 +341,32 @@
         /* Checklist Box Bersih */
         .check-box {
             display: inline-block;
-            width: 9px;
-            height: 9px;
+            width: 8px;
+            height: 8px;
             border: 1px solid #334155;
             vertical-align: middle;
             margin-right: 4px;
         }
 
-        /* Area Tanda Tangan Resmi */
-        .signature-table {
-            width: 100%;
-            margin-top: 16px;
-            border-collapse: collapse;
-            page-break-inside: avoid;
-        }
-        .signature-table td {
-            border: none;
-            background: transparent !important;
-            text-align: center;
-            vertical-align: top;
-            padding: 0 10px;
-            font-size: 8pt;
-            color: #334155;
-        }
-        .sign-space {
-            height: 44px;
-        }
-        .sign-line {
-            border-bottom: 1px solid #334155;
-            font-weight: bold;
-            color: #0f172a;
-            padding-bottom: 2px;
-            display: inline-block;
-            min-width: 145px;
-        }
-
         /* Footer Tajam WCAG AA */
         .doc-footer {
-            font-size: 7.2pt;
+            font-size: 7pt;
             color: #475569;
             border-top: 1px solid #cbd5e1;
-            padding-top: 4px;
-            margin-top: 12px;
+            padding-top: 3px;
+            margin-top: 6px;
         }
     </style>
 </head>
 <body>
 
-    {{-- BAGIAN 1: LAPORAN OPERASIONAL STOK, PENJUALAN & LABA KOTOR --}}
+    {{-- BAGIAN 1: LAPORAN OPERASIONAL STOK, METERAN NOZZLE & LABA KOTOR --}}
     <div class="doc-kop">
         <table>
             <tr>
                 <td class="text-left">
                     <h1 class="company-title">PT. SERAYU AGUNG MANDIRI</h1>
-                    <div class="report-title">Laporan Operasional Stok, Penjualan &amp; Laba Kotor</div>
+                    <div class="report-title">Laporan Operasional Stok, Meteran &amp; Laba Kotor</div>
                     <div class="outlet-meta">{{ $outlet_name ?? 'Pertashop' }} (Kode: {{ $outlet_code ?? '-' }}) | Periode: {{ $period ?? 'Bulan Berjalan' }}</div>
                 </td>
                 <td class="text-right">
@@ -394,20 +382,37 @@
             'jual' => $harga_jual ?? 12200,
             'stok_awal' => $stok_awal ?? 0,
             'do_masuk' => $do_masuk ?? 0,
+            'totalisator_awal' => 0,
+            'totalisator_akhir' => 0,
+            'test_pump' => 0,
             'liter_terjual' => $total_liter ?? 0,
+            'stok_teoretis' => 0,
             'stok_akhir' => $stok_akhir ?? 0,
+            'stok_akhir_cm' => 0,
+            'losses_gain' => 0,
+            'losses_gain_rp' => 0,
             'laba_kotor' => $laba_kotor ?? 0,
         ]];
         $sumDoMasuk = 0;
         $sumLiterTerjual = 0;
         $sumOmsetRp = 0;
         $sumLabaKotor = 0;
+        $sumTestPump = 0;
+        $sumLossesLiter = 0;
+        $sumLossesRp = 0;
         foreach ($batchRows as $bRow) {
             $sumDoMasuk += floatval($bRow['do_masuk'] ?? 0);
             $sumLiterTerjual += floatval($bRow['liter_terjual'] ?? 0);
             $sumOmsetRp += floatval($bRow['liter_terjual'] ?? 0) * floatval($bRow['jual'] ?? 0);
             $sumLabaKotor += floatval($bRow['laba_kotor'] ?? 0);
+            $sumTestPump += floatval($bRow['test_pump'] ?? 0);
+            $sumLossesLiter += floatval($bRow['losses_gain'] ?? 0);
+            $sumLossesRp += floatval($bRow['losses_gain_rp'] ?? 0);
         }
+        $lastBatch = end($batchRows);
+        $lastFisik = floatval($lastBatch['stok_akhir'] ?? 0);
+        $lastHpp = floatval($lastBatch['hpp'] ?? ($hpp ?? 0));
+        $marginRows = array_slice(is_array($margin_history ?? null) ? $margin_history : [], -5);
     @endphp
 
     <table class="kpi-strip avoid-break">
@@ -417,12 +422,12 @@
                 <div class="kpi-val">{{ number_format($total_liter ?? 0, 2, ',', '.') }} L</div>
                 <div class="kpi-sub">Rata-rata {{ number_format($omset_harian ?? 0, 2, ',', '.') }} L/hari</div>
             </td>
-            <td style="width: 24%;">
-                <div class="kpi-label">Total Pembelian (DO)</div>
+            <td style="width: 23%;">
+                <div class="kpi-label">Pembelian (DO)</div>
                 <div class="kpi-val">{{ number_format($sumDoMasuk, 0, ',', '.') }} L</div>
                 <div class="kpi-sub">{{ count($batchRows) }} batch operasional</div>
             </td>
-            <td style="width: 26%;">
+            <td style="width: 27%;">
                 <div class="kpi-label">Harga &amp; Margin Terakhir</div>
                 <div class="kpi-val nowrap">Rp {{ number_format($harga_jual ?? 0, 0, ',', '.') }} / L</div>
                 <div class="kpi-sub">HPP Rp {{ number_format($hpp ?? 0, 2, ',', '.') }} (Margin Rp {{ number_format(($harga_jual ?? 0) - ($hpp ?? 0), 2, ',', '.') }})</div>
@@ -435,7 +440,7 @@
         </tr>
     </table>
 
-    <div class="ledger-heading">Rincian Perhitungan Laba Kotor per Batch Harga</div>
+    <div class="ledger-heading">1. Rincian Perhitungan Laba Kotor per Batch Harga</div>
     <table class="ledger">
         <thead>
             <tr>
@@ -462,7 +467,7 @@
                     <td class="text-center font-bold">#{{ $bIdx + 1 }}</td>
                     <td class="text-right nowrap">
                         <div>HPP: {{ number_format($bHpp, 0, ',', '.') }}</div>
-                        <div class="ink-muted" style="font-size: 7pt;">Jual: {{ number_format($bJual, 0, ',', '.') }}</div>
+                        <div class="ink-muted" style="font-size: 6.8pt;">Jual: {{ number_format($bJual, 0, ',', '.') }}</div>
                     </td>
                     <td class="text-right nowrap">{{ number_format($batch['stok_awal'] ?? 0, 2, ',', '.') }}</td>
                     <td class="text-right nowrap">{{ number_format($batch['do_masuk'] ?? 0, 2, ',', '.') }}</td>
@@ -476,36 +481,122 @@
                 <td colspan="3" class="text-right">TOTAL PERIODE {{ strtoupper($period ?? '') }}</td>
                 <td class="text-right nowrap">{{ number_format($sumDoMasuk, 2, ',', '.') }}</td>
                 <td class="text-right nowrap">{{ number_format($sumLiterTerjual, 2, ',', '.') }}</td>
-                <td class="text-right nowrap">{{ number_format(end($batchRows)['stok_akhir'] ?? 0, 2, ',', '.') }}</td>
+                <td class="text-right nowrap">{{ number_format($lastFisik, 2, ',', '.') }}</td>
                 <td class="text-right nowrap">Rp {{ number_format($sumOmsetRp, 0, ',', '.') }}</td>
                 <td class="text-right ink-emerald nowrap">Rp {{ number_format($laba_kotor ?? $sumLabaKotor, 0, ',', '.') }}</td>
             </tr>
         </tbody>
     </table>
 
-    <div class="ledger-heading">Valuasi Persediaan Akhir Tangki &amp; Ringkasan Margin</div>
-    <table class="ledger avoid-break">
+    <div class="ledger-heading">2. Kontrol Meteran Totalisator, Test Pump &amp; Losses / Gain Tangki</div>
+    <table class="ledger">
         <thead>
             <tr>
-                <th style="width: 34%;">Batch Terakhir</th>
-                <th style="width: 22%;" class="text-right">Sisa Fisik Tangki (L)</th>
-                <th style="width: 22%;" class="text-right">HPP Valuasi (Rp/L)</th>
-                <th style="width: 22%;" class="text-right">Nilai Persediaan Akhir (Rp)</th>
+                <th style="width: 7%;" class="text-center">Batch</th>
+                <th style="width: 15%;" class="text-right">Totalisator Awal</th>
+                <th style="width: 15%;" class="text-right">Totalisator Akhir</th>
+                <th style="width: 11%;" class="text-right">Test Pump (L)</th>
+                <th style="width: 13%;" class="text-right">Stok Teoretis (L)</th>
+                <th style="width: 14%;" class="text-right">Stok Fisik (L)</th>
+                <th style="width: 11%;" class="text-right">Selisih (L)</th>
+                <th style="width: 14%;" class="text-right">Losses / Gain (Rp)</th>
             </tr>
         </thead>
         <tbody>
-            @php
-                $lastBatch = end($batchRows);
-                $lastFisik = floatval($lastBatch['stok_akhir'] ?? 0);
-                $lastHpp = floatval($lastBatch['hpp'] ?? ($hpp ?? 0));
-            @endphp
-            <tr>
-                <td>Sisa stok penutup periode {{ $period ?? '' }}</td>
-                <td class="text-right nowrap">{{ number_format($lastFisik, 2, ',', '.') }} L</td>
-                <td class="text-right nowrap">Rp {{ number_format($lastHpp, 2, ',', '.') }}</td>
-                <td class="text-right font-bold nowrap">Rp {{ number_format($lastFisik * $lastHpp, 0, ',', '.') }}</td>
+            @foreach($batchRows as $bIdx => $batch)
+                @php
+                    $lgLiter = floatval($batch['losses_gain'] ?? 0);
+                    $lgRp = floatval($batch['losses_gain_rp'] ?? 0);
+                    $lgTone = $lgRp < 0 ? 'ink-red' : ($lgRp > 0 ? 'ink-emerald' : 'ink-muted');
+                @endphp
+                <tr>
+                    <td class="text-center font-bold">#{{ $bIdx + 1 }}</td>
+                    <td class="text-right nowrap">{{ number_format($batch['totalisator_awal'] ?? 0, 2, ',', '.') }}</td>
+                    <td class="text-right nowrap">{{ number_format($batch['totalisator_akhir'] ?? 0, 2, ',', '.') }}</td>
+                    <td class="text-right nowrap">{{ number_format($batch['test_pump'] ?? 0, 2, ',', '.') }}</td>
+                    <td class="text-right nowrap">{{ number_format($batch['stok_teoretis'] ?? 0, 2, ',', '.') }}</td>
+                    <td class="text-right nowrap">
+                        {{ number_format($batch['stok_akhir'] ?? 0, 2, ',', '.') }}
+                        @if(($batch['stok_akhir_cm'] ?? 0) > 0)
+                            <span class="ink-muted">({{ number_format($batch['stok_akhir_cm'], 1, ',', '.') }} cm)</span>
+                        @endif
+                    </td>
+                    <td class="text-right nowrap {{ $lgTone }}">{{ ($lgLiter > 0 ? '+' : '') . number_format($lgLiter, 2, ',', '.') }}</td>
+                    <td class="text-right font-bold nowrap {{ $lgTone }}">{{ ($lgRp < 0 ? '-Rp ' : ($lgRp > 0 ? '+Rp ' : 'Rp ')) . number_format(abs($lgRp), 0, ',', '.') }}</td>
+                </tr>
+            @endforeach
+            <tr class="row-total">
+                <td colspan="3" class="text-right">AKUMULASI KONTROL METERAN</td>
+                <td class="text-right nowrap">{{ number_format($sumTestPump, 2, ',', '.') }}</td>
+                <td colspan="2" class="text-right ink-muted">Total Selisih Losses / Gain Periode</td>
+                <td class="text-right nowrap {{ $sumLossesRp < 0 ? 'ink-red' : 'ink-emerald' }}">{{ ($sumLossesLiter > 0 ? '+' : '') . number_format($sumLossesLiter, 2, ',', '.') }}</td>
+                <td class="text-right nowrap {{ $sumLossesRp < 0 ? 'ink-red' : 'ink-emerald' }}">{{ ($sumLossesRp < 0 ? '-Rp ' : ($sumLossesRp > 0 ? '+Rp ' : 'Rp ')) . number_format(abs($sumLossesRp), 0, ',', '.') }}</td>
             </tr>
         </tbody>
+    </table>
+
+    <table class="split-2 avoid-break">
+        <tr>
+            <td style="width: 48%; padding-right: 8px;">
+                <div class="ledger-heading">3. Valuasi Stok Akhir &amp; Sisa DO</div>
+                <table class="ledger compact">
+                    <thead>
+                        <tr>
+                            <th style="width: 58%;">Keterangan</th>
+                            <th style="width: 42%;" class="text-right">Nilai</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Sisa Fisik Tangki Akhir</td>
+                            <td class="text-right font-bold nowrap">{{ number_format($lastFisik, 2, ',', '.') }} L</td>
+                        </tr>
+                        <tr>
+                            <td>HPP Valuasi Penutup</td>
+                            <td class="text-right nowrap">Rp {{ number_format($lastHpp, 2, ',', '.') }} / L</td>
+                        </tr>
+                        <tr class="row-total">
+                            <td>Nilai Persediaan Akhir</td>
+                            <td class="text-right nowrap">Rp {{ number_format($lastFisik * $lastHpp, 0, ',', '.') }}</td>
+                        </tr>
+                        <tr>
+                            <td>DO Disetor / Datang / Sisa</td>
+                            <td class="text-right nowrap">{{ number_format($sisa_do_mees['setor_kl'] ?? 0, 1, ',', '.') }} / {{ number_format($sisa_do_mees['datang_kl'] ?? 0, 1, ',', '.') }} / <strong>{{ number_format($sisa_do_mees['sisa_kl'] ?? 0, 1, ',', '.') }} KL</strong></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </td>
+            <td style="width: 52%; padding-left: 8px;">
+                <div class="ledger-heading">4. Riwayat Fluktuasi Margin Harga Pertamax</div>
+                <table class="ledger compact">
+                    <thead>
+                        <tr>
+                            <th style="width: 30%;">Berlaku Sejak</th>
+                            <th style="width: 22%;" class="text-right">HPP</th>
+                            <th style="width: 22%;" class="text-right">Jual</th>
+                            <th style="width: 26%;" class="text-right">Margin</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($marginRows as $mh)
+                            <tr>
+                                <td class="nowrap">{{ $mh['tanggal'] ?? '-' }}</td>
+                                <td class="text-right nowrap">{{ number_format($mh['harga_beli'] ?? 0, 0, ',', '.') }}</td>
+                                <td class="text-right nowrap">{{ number_format($mh['harga_jual'] ?? 0, 0, ',', '.') }}</td>
+                                <td class="text-right font-bold ink-emerald nowrap">Rp {{ number_format($mh['margin'] ?? 0, 2, ',', '.') }}</td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td>{{ $period ?? '-' }}</td>
+                                <td class="text-right nowrap">{{ number_format($hpp ?? 0, 0, ',', '.') }}</td>
+                                <td class="text-right nowrap">{{ number_format($harga_jual ?? 0, 0, ',', '.') }}</td>
+                                <td class="text-right font-bold ink-emerald nowrap">Rp {{ number_format(($harga_jual ?? 0) - ($hpp ?? 0), 2, ',', '.') }}</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </td>
+        </tr>
     </table>
 
     <div class="doc-footer">
@@ -514,13 +605,13 @@
 
     <div class="page-break"></div>
 
-    {{-- BAGIAN 2: BEBAN OPERASIONAL, LABA BERSIH & PROFIT SHARING --}}
+    {{-- BAGIAN 2: LABA BERSIH, BEBAN USAHA, BAGI HASIL & POSISI MODAL KERJA --}}
     <div class="doc-kop">
         <table>
             <tr>
                 <td class="text-left">
                     <h1 class="company-title">PT. SERAYU AGUNG MANDIRI</h1>
-                    <div class="report-title">Laporan Beban Operasional &amp; Distribusi Profit Sharing</div>
+                    <div class="report-title">Laporan Laba Bersih, Bagi Hasil Investor &amp; Posisi Modal Kerja</div>
                     <div class="outlet-meta">{{ $outlet_name ?? 'Pertashop' }} (Kode: {{ $outlet_code ?? '-' }}) | Periode: {{ $period ?? 'Bulan Berjalan' }}</div>
                 </td>
                 <td class="text-right">
@@ -566,13 +657,13 @@
 
     <table class="split-2 avoid-break">
         <tr>
-            <td style="width: 56%; padding-right: 10px;">
-                <div class="ledger-heading" style="margin-top: 0;">Rincian 10 Pos Beban Operasional</div>
-                <table class="ledger">
+            <td style="width: 56%; padding-right: 8px;">
+                <div class="ledger-heading" style="margin-top: 0;">1. Rincian 10 Pos Beban Operasional</div>
+                <table class="ledger compact">
                     <thead>
                         <tr>
-                            <th style="width: 10%;" class="text-center">No</th>
-                            <th style="width: 58%;">Pos Pengeluaran</th>
+                            <th style="width: 9%;" class="text-center">No</th>
+                            <th style="width: 59%;">Pos Pengeluaran</th>
                             <th style="width: 32%;" class="text-right">Nominal (Rp)</th>
                         </tr>
                     </thead>
@@ -591,9 +682,9 @@
                     </tbody>
                 </table>
             </td>
-            <td style="width: 44%; padding-left: 10px;">
-                <div class="ledger-heading" style="margin-top: 0;">Alokasi Laba Bersih</div>
-                <table class="ledger">
+            <td style="width: 44%; padding-left: 8px;">
+                <div class="ledger-heading" style="margin-top: 0;">2. Alokasi Laba Bersih</div>
+                <table class="ledger compact">
                     <thead>
                         <tr>
                             <th style="width: 60%;">Pos Alokasi</th>
@@ -619,8 +710,8 @@
         </tr>
     </table>
 
-    <div class="ledger-heading">Daftar Distribusi Pemegang Saham</div>
-    <table class="ledger avoid-break">
+    <div class="ledger-heading">3. Daftar Distribusi Pemegang Saham</div>
+    <table class="ledger compact avoid-break">
         <thead>
             <tr>
                 <th style="width: 6%;" class="text-center">No</th>
@@ -662,48 +753,11 @@
         </tbody>
     </table>
 
-    <table class="signature-table">
-        <tr>
-            <td style="width: 50%;">
-                <div>Disusun oleh Pengelola,</div>
-                <div class="sign-space"></div>
-                <div class="sign-line">Admin / Operasional Pertashop</div>
-            </td>
-            <td style="width: 50%;">
-                <div>Disetujui oleh Manajemen,</div>
-                <div class="sign-space"></div>
-                <div class="sign-line">PT. Serayu Agung Mandiri</div>
-            </td>
-        </tr>
-    </table>
-
-    <div class="doc-footer">
-        PT. Serayu Agung Mandiri | {{ $outlet_name ?? 'Pertashop' }} ({{ $outlet_code ?? '-' }}) | Dicetak {{ date('d/m/Y H:i') }} WIB
-    </div>
-
-    <div class="page-break"></div>
-
-    {{-- BAGIAN 3: POSISI MODAL KERJA & HISTORI PERTUMBUHAN --}}
-    <div class="doc-kop">
-        <table>
-            <tr>
-                <td class="text-left">
-                    <h1 class="company-title">PT. SERAYU AGUNG MANDIRI</h1>
-                    <div class="report-title">Posisi Modal Kerja &amp; Histori Pertumbuhan Modal</div>
-                    <div class="outlet-meta">{{ $outlet_name ?? 'Pertashop' }} (Kode: {{ $outlet_code ?? '-' }}) | Posisi Periode: {{ $period ?? 'Bulan Berjalan' }}</div>
-                </td>
-                <td class="text-right">
-                    <span class="section-code">BAGIAN III / III</span>
-                </td>
-            </tr>
-        </table>
-    </div>
-
     <table class="split-2 avoid-break">
         <tr>
-            <td style="width: 49%; padding-right: 10px;">
-                <div class="ledger-heading" style="margin-top: 0;">A. Posisi Aset Lancar (Likuiditas)</div>
-                <table class="ledger">
+            <td style="width: 49%; padding-right: 8px;">
+                <div class="ledger-heading">4. Posisi Aset Lancar (Likuiditas)</div>
+                <table class="ledger compact">
                     <thead>
                         <tr>
                             <th style="width: 62%;">Komponen Aset</th>
@@ -724,9 +778,9 @@
                     </tbody>
                 </table>
             </td>
-            <td style="width: 51%; padding-left: 10px;">
-                <div class="ledger-heading" style="margin-top: 0;">B. Rekonsiliasi Saldo Modal</div>
-                <table class="ledger">
+            <td style="width: 51%; padding-left: 8px;">
+                <div class="ledger-heading">5. Rekonsiliasi Saldo Modal</div>
+                <table class="ledger compact">
                     <thead>
                         <tr>
                             <th style="width: 62%;">Penyesuaian Modal</th>
@@ -749,8 +803,60 @@
         </tr>
     </table>
 
-    <div class="ledger-heading">Histori Akumulasi Pertumbuhan Modal Dasar</div>
-    <table class="ledger">
+    <div class="doc-footer">
+        PT. Serayu Agung Mandiri | {{ $outlet_name ?? 'Pertashop' }} ({{ $outlet_code ?? '-' }}) | Dicetak {{ date('d/m/Y H:i') }} WIB
+    </div>
+
+    <div class="page-break"></div>
+
+    {{-- BAGIAN 3: HISTORI PERTUMBUHAN MODAL DASAR KUMULATIF --}}
+    <div class="doc-kop">
+        <table>
+            <tr>
+                <td class="text-left">
+                    <h1 class="company-title">PT. SERAYU AGUNG MANDIRI</h1>
+                    <div class="report-title">Histori Akumulasi Pertumbuhan Modal Dasar</div>
+                    <div class="outlet-meta">{{ $outlet_name ?? 'Pertashop' }} (Kode: {{ $outlet_code ?? '-' }}) | Posisi Periode: {{ $period ?? 'Bulan Berjalan' }}</div>
+                </td>
+                <td class="text-right">
+                    <span class="section-code">BAGIAN III / III</span>
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    @php
+        $histList = (isset($modal_history) && count($modal_history) > 0) ? $modal_history : [];
+        $firstHistModal = !empty($histList) ? floatval($histList[0]['modal_awal'] ?? 60000000) : floatval($modal_awal ?? 60000000);
+        $lastHistItem = !empty($histList) ? end($histList) : null;
+        $lastHistModal = $lastHistItem ? floatval($lastHistItem['modal_akhir'] ?? $firstHistModal) : floatval($modal_akhir ?? $firstHistModal);
+        $totalSumProfit10 = !empty($histList) ? collect($histList)->sum('profit_10') : $alokasiModalVal;
+        $growthPct = $firstHistModal > 0 ? (($lastHistModal - $firstHistModal) / $firstHistModal) * 100 : 0;
+    @endphp
+
+    <table class="kpi-strip avoid-break">
+        <tr>
+            <td style="width: 24%;">
+                <div class="kpi-label">Modal Awal Dasar</div>
+                <div class="kpi-val nowrap">Rp {{ number_format($firstHistModal, 0, ',', '.') }}</div>
+            </td>
+            <td style="width: 24%;">
+                <div class="kpi-label">Akumulasi Laba Ditahan 10%</div>
+                <div class="kpi-val ink-emerald nowrap">+Rp {{ number_format($totalSumProfit10, 0, ',', '.') }}</div>
+            </td>
+            <td style="width: 24%;">
+                <div class="kpi-label">Pertumbuhan Bersih</div>
+                <div class="kpi-val nowrap">{{ ($growthPct >= 0 ? '+' : '') . number_format($growthPct, 2, ',', '.') }}%</div>
+                <div class="kpi-sub">{{ count($histList) > 0 ? count($histList) : 1 }} bulan tercatat</div>
+            </td>
+            <td class="kpi-focal" style="width: 28%;">
+                <div class="kpi-label">Posisi Modal Akhir Terkini</div>
+                <div class="kpi-val nowrap">Rp {{ number_format($lastHistModal, 0, ',', '.') }}</div>
+            </td>
+        </tr>
+    </table>
+
+    <table class="ledger compact">
         <thead>
             <tr>
                 <th style="width: 6%;" class="text-center">No</th>
@@ -763,9 +869,9 @@
             </tr>
         </thead>
         <tbody>
-            @if(isset($modal_history) && count($modal_history) > 0)
+            @if(!empty($histList))
                 @php $lastRenderedYear = null; @endphp
-                @foreach($modal_history as $idx => $hist)
+                @foreach($histList as $idx => $hist)
                     @php
                         $periodLabel = (string) ($hist['period'] ?? '');
                         preg_match('/(20\d{2})/', $periodLabel, $ym);
