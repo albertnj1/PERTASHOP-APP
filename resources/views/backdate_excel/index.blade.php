@@ -22,6 +22,7 @@
     color: #334155;
     font-size: 13px;
     font-weight: 700;
+    min-height: 44px;
     padding: 8px 16px;
     border-radius: 7px;
     cursor: pointer;
@@ -88,13 +89,13 @@
   <div class="d-flex flex-wrap align-items-center justify-content-between mb-3" style="gap: 12px;">
     <div>
       <h1 class="page-title mb-1" style="font-size: 22px; font-weight: 800; color: #14261b;">ARSIP BACKDATE PERTASHOP</h1>
-      <p class="text-muted mb-0" style="font-size: 13px;">Input Template Grid (Copy-Paste Excel) &amp; Daftar Arsip Laporan Backdate Mandiri</p>
+      <p class="mb-0" style="font-size: 13px; color: #334155;">Input Data Wajib (Komputasi 5 Sheet Excel Otomatis) &amp; Daftar Arsip Laporan Backdate</p>
     </div>
 
     <div class="bd-nav-tabs" role="tablist" aria-label="Mode Arsip Backdate">
       @if(!$isInvestor)
         <button type="button" id="bd-tab-btn-grid" class="bd-nav-tab {{ $defaultTab === 'grid' ? 'active' : '' }}" role="tab" aria-selected="{{ $defaultTab === 'grid' ? 'true' : 'false' }}" onclick="switchBackdateTab('grid')">
-          <i class="fas fa-table" aria-hidden="true"></i> Input Grid Template
+          <i class="fas fa-table" aria-hidden="true"></i> Buat / Edit Backdate
         </button>
       @endif
       <button type="button" id="bd-tab-btn-archive" class="bd-nav-tab {{ $defaultTab === 'archive' ? 'active' : '' }}" role="tab" aria-selected="{{ $defaultTab === 'archive' ? 'true' : 'false' }}" onclick="switchBackdateTab('archive')">
@@ -252,9 +253,9 @@
                     <a href="{{ route('backdate-excel-files.show', $file->id) }}" class="btn btn-sm btn-info" style="font-size: 11px; font-weight: 600; border-radius: 4px; padding: 3px 8px;" title="Buka Detail Laporan">
                       Buka
                     </a>
-                    @if(!$isInvestor && $isGridSource)
-                      <button type="button" onclick="openArchiveInGrid({{ $file->shop_id }}, '{{ $file->bulan_tahun }}', {{ $file->id }})" class="btn btn-sm btn-warning" style="font-size: 11px; font-weight: 600; border-radius: 4px; padding: 3px 8px;" title="Edit Ulang di Grid Template">
-                        <i class="fas fa-edit"></i> Grid
+                    @if(!$isInvestor && preg_match('/^\d{4}-\d{2}$/', (string) $file->bulan_tahun))
+                      <button type="button" onclick="openArchiveInGrid({{ $file->shop_id }}, '{{ $file->bulan_tahun }}', {{ $file->id }})" class="btn btn-sm btn-warning" style="font-size: 11px; font-weight: 600; border-radius: 4px; padding: 3px 8px;" title="Edit Data Wajib di Grid">
+                        <i class="fas fa-edit" aria-hidden="true"></i> Grid
                       </button>
                     @endif
                     <a href="{{ route('backdate-excel-files.download-pdf', $file->id) }}" class="btn btn-sm btn-danger" style="font-size: 11px; font-weight: 600; border-radius: 4px; padding: 3px 8px;" title="Unduh PDF Backdate">
@@ -267,8 +268,8 @@
                       <form id="delete-form-{{ $file->id }}" action="{{ route('backdate-excel-files.destroy', $file->id) }}" method="POST" class="d-inline">
                         @csrf
                         @method('DELETE')
-                        <button type="button" onclick="confirmDeleteBackdateFile(event, '{{ $file->id }}', '{{ addslashes($file->original_filename) }}')" class="btn btn-sm btn-outline-danger" style="font-size: 11px; font-weight: 600; border-radius: 4px; padding: 3px 7px;" title="Hapus Berkas">
-                          <i class="fas fa-trash"></i>
+                        <button type="button" onclick="confirmDeleteBackdateFile(event, '{{ $file->id }}', '{{ addslashes($file->original_filename) }}')" class="btn btn-sm btn-outline-danger" style="font-size: 11px; font-weight: 600; border-radius: 4px; padding: 3px 7px;" aria-label="Hapus berkas {{ $file->original_filename }}" title="Hapus Berkas">
+                          <i class="fas fa-trash" aria-hidden="true"></i>
                         </button>
                       </form>
                     @endif

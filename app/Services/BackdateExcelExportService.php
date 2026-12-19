@@ -329,6 +329,96 @@ class BackdateExcelExportService
         foreach (range('A', 'Q') as $col) {
             $sheet2->getColumnDimension($col)->setAutoSize(true);
         }
+
+        self::buildStandaloneOfficialSheets($spreadsheet, $summary, $shop, $period);
+    }
+
+    private static function buildStandaloneOfficialSheets(Spreadsheet $spreadsheet, array $summary, Shop $shop, string $period): void
+    {
+        $s = $summary['summary'] ?? [];
+        $ps = $summary['profit_sharing'] ?? null;
+        $mk = $summary['modal_kerja'] ?? null;
+        $rb = $s['pengeluaran_harian_rincian'] ?? [];
+        $label = strtoupper($summary['meta']['period_label'] ?? $period);
+
+        $writeRows = function ($sheet, array $rows, int $start) {
+            $r = $start;
+            foreach ($rows as [$a, $b, $bold]) {
+                $sheet->setCellValue("A{$r}", $a);
+                $sheet->setCellValue("C{$r}", $b);
+                $sheet->getStyle("C{$r}")->getNumberFormat()->setFormatCode('#,##0');
+                if ($bold) {
+                    $sheet->getStyle("A{$r}:C{$r}")->getFont()->setBold(true);
+                    $sheet->getStyle("A{$r}:C{$r}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('E2E8F0');
+                }
+                self::applyGridBorder($sheet, "A{$r}:C{$r}");
+                $r++;
+            }
+            $sheet->getColumnDimension('A')->setWidth(62);
+            $sheet->getColumnDimension('C')->setWidth(20);
+            return $r;
+        };
+
+        $lb = $spreadsheet->createSheet();
+        $lb->setTitle('Laba Bersih');
+        $lb->setCellValue('A1', "PERHITUNGAN LABA BERSIH PERIODE {$label}");
+        self::applyHeaderStyle($lb, 'A1:C1');
+        $lb->setCellValue('A2', "PERTASHOP {$shop->kode} {$shop->nama} | PT SERAYU AGUNG MANDIRI");
+        self::applySubHeaderStyle($lb, 'A2:C2');
+
+        $laba = (float) ($s['laba_operasional_bersih_rp'] ?? 0);
+        $rows = [
+            ['A. TOTAL LABA KOTOR', (float) ($s['total_laba_kotor_rp'] ?? 0), true],
+            ['1. Gaji Operator (+THR)', (float) ($s['gaji_operator_terdeteksi_rp'] ?? 0), false],
+            ['2. Gaji Admin', (float) ($s['gaji_admin_terdeteksi_rp'] ?? 0), false],
+            ['3. Biaya Curah / Ongkos Bongkar', (float) ($rb['ongkos_bongkar'] ?? 0), false],
+            ['4. Biaya Transfer Bank', (float) ($rb['biaya_tf'] ?? 0), false],
+            ['5. Listrik', (float) ($rb['listrik'] ?? 0), false],
+            ['6. Air Bersih', (float) ($rb['air'] ?? 0), false],
+            ['7. Fotocopy & ATK', (float) ($rb['atk'] ?? 0), false],
+            ['8. Cashback & Discount', (float) (($rb['cashback'] ?? 0) + ($rb['discount'] ?? 0)), false],
+            ['9. Internet', (float) ($rb['internet'] ?? 0), false],
+            ['10. Lain-lain', (float) ($rb['lain_lain'] ?? 0), false],
+            ['B. TOTAL BIAYA', (float) ($s['total_biaya_operasional_rp'] ?? 0), true],
+            ['LABA BERSIH (A - B)', $laba, true],
+        ];
+        if ($ps) {
+            $rows[] = ['Alokasi Penambahan Modal (' . ($ps['alokasi_modal_persen'] ?? 10) . '%)', (float) ($ps['alokasi_modal_rp'] ?? 0), false];
+            $rows[] = ['Saldo Laba Bersih Dibagi', (float) ($ps['saldo_laba_90_rp'] ?? 0), false];
+            $rows[] = ['Saldo Laba Bulan Sebelumnya Belum Dibagi', (float) ($ps['saldo_laba_belum_dibagi_lalu_rp'] ?? 0), false];
+            $rows[] = ['TOTAL SALDO LABA BERSIH YANG DIBAGI', (float) ($ps['saldo_laba_dibagi_rp'] ?? 0), true];
+            foreach (($ps['investors'] ?? []) as $i => $inv) {
+                $rows[] = [($i + 1) . '. ' . ($inv['nama'] ?? '-') . ' (' . ($inv['persentase'] ?? 0) . '%)', (float) ($inv['nominal_rp'] ?? 0), false];
+            }
+        }
+        $writeRows($lb, $rows, 4);
+
+        if ($mk) {
+            $md = $spreadsheet->createSheet();
+            $md->setTitle('MODAL');
+            $md->setCellValue('A1', "POSISI MODAL KERJA PERIODE {$label}");
+            self::applyHeaderStyle($md, 'A1:C1');
+            $md->setCellValue('A2', "PERTASHOP {$shop->kode} {$shop->nama} | PT SERAYU AGUNG MANDIRI");
+            self::applySubHeaderStyle($md, 'A2:C2');
+            $writeRows($md, [
+                ['Saldo Awal Modal Periode Bulan Sebelumnya', (float) ($mk['saldo_awal_modal_rp'] ?? 0), true],
+                ['1. DO yang Masih Ada di Pertamina (' . ($mk['sisa_do_maos_kl'] ?? 0) . ' KL)', (float) ($mk['sisa_do_maos_rp'] ?? 0), false],
+                ['2. Uang di Bank', (float) ($mk['uang_di_bank_komponen_a_rp'] ?? 0), false],
+                ['3. Kas Kecil', (float) ($mk['kas_kecil_rp'] ?? 0), false],
+                ['4. Sisa Stok di Pertashop', (float) ($mk['sisa_stok_akhir_rp'] ?? 0), false],
+                ['5. Hasil Penjualan Belum Disetor', (float) ($mk['kas_belum_disetor_diluar_bank_rp'] ?? 0), false],
+                ['6. Piutang', (float) ($mk['piutang_akhir_rp'] ?? 0), false],
+                ['A. Sub Total Saldo Akhir Modal', (float) ($mk['subtotal_a_rp'] ?? ($mk['saldo_awal_modal_rp'] ?? 0)), true],
+                ['7. Bunga Bank', (float) ($mk['bunga_bank_rp'] ?? 0), false],
+                ['8. Pajak Bank', -(float) ($mk['pajak_bank_rp'] ?? 0), false],
+                ['9. Profit Sharing Dibagi ke Investor', (float) ($mk['profit_sharing_dibagi_rp'] ?? 0), false],
+                ['10. Penambahan / Pengurangan Modal', (float) ($mk['penambahan_modal_dari_laba_rp'] ?? 0), false],
+                ['B. Sub Total Penambahan Modal', (float) ($mk['subtotal_b_rp'] ?? 0), true],
+                ['C. Sub Total Saldo Akhir Modal (A+B)', (float) ($mk['subtotal_c_rp'] ?? 0), true],
+                ['D. TOTAL SALDO AKHIR MODAL (C-9)', (float) ($mk['saldo_akhir_modal_rp'] ?? 0), true],
+                ['Konversi Modal ke Liter', (float) ($mk['konversi_modal_liter'] ?? 0), false],
+            ], 4);
+        }
     }
 
     private static function buildSheet1(Spreadsheet $spreadsheet, array $summary, Shop $shop, string $period): void

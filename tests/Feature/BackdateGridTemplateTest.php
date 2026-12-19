@@ -333,4 +333,89 @@ class BackdateGridTemplateTest extends TestCase
             $res->assertSee('Operasional Web')->assertSee('Arsip Backdate');
         }
     }
+
+    public function test_arithmetic_formula_transfer_air_and_four_sheet_excel_export(): void
+    {
+        $payload = [
+            'bulan_tahun' => '2026-06',
+            'skala' => 21.0,
+            'opening' => [
+                'totalisator_awal' => 558103.33,
+                'stok_awal' => 1751.40,
+                'harga_beli_stok_awal' => 11376.293,
+                'saldo_awal_modal' => 60000000,
+                'sisa_do_awal_kl' => 0,
+                'belum_disetor_awal' => 0,
+            ],
+            'price_segments_input' => [
+                ['start_date' => '2026-06-01', 'harga_beli' => 11376.293, 'harga_jual' => 12200],
+            ],
+            'rows' => [
+                [
+                    'tanggal' => '2026-06-01',
+                    'shift_ke' => 1,
+                    'totalisator_akhir' => 558754.62,
+                    'stik_akhir_cm' => 51.9,
+                    'air' => 50000,
+                    'cashback' => '=65.57*200+30*200',
+                    'setor_tunai' => 5000000,
+                    'setor_transfer' => 1137000,
+                    'setor_qris' => 500000,
+                ],
+            ],
+            'monthly' => [
+                'gaji_operator_mode' => 'auto',
+                'gaji_admin' => 500000,
+                'alokasi_modal_persen' => 10,
+                'saldo_laba_belum_dibagi_lalu' => 100000,
+            ],
+        ];
+
+        $result = BackdateGridTemplateService::calculateFromGrid($payload, $this->shop);
+        $s = $result['summary'];
+
+        $this->assertEqualsWithDelta(19114, $s['pengeluaran_harian_rincian']['cashback'], 1);
+        $this->assertEquals(50000, $s['pengeluaran_harian_rincian']['air']);
+        $this->assertEquals(1137000, $s['total_setor_transfer_rp']);
+        $this->assertEquals(6637000, $s['total_disetorkan_rp']);
+        $this->assertEquals(100000, $result['profit_sharing']['saldo_laba_belum_dibagi_lalu_rp']);
+
+        $exportPath = \App\Services\BackdateExcelExportService::generate($result, $this->shop, '2026-06');
+        $this->assertFileExists($exportPath);
+
+        $ss = \PhpOffice\PhpSpreadsheet\IOFactory::load($exportPath);
+        $sheetNames = $ss->getSheetNames();
+        $ss->disconnectWorksheets();
+        @unlink($exportPath);
+
+        $this->assertContains('Ringkasan & Segmen', $sheetNames);
+        $this->assertContains('Audit Harian', $sheetNames);
+        $this->assertContains('Laba Bersih', $sheetNames);
+        $this->assertContains('MODAL', $sheetNames);
+    }
+
+    public function test_import_real_pertashop_workbook_into_grid_input(): void
+    {
+        $sampleFile = storage_path('app/public/monthly_reports/1783185321_06. Sales Report Kalibenda 01 - 30 Juni 2026.xlsx');
+        if (!file_exists($sampleFile)) {
+            $this->markTestSkipped('Sample Kalibenda Excel file not found in local storage.');
+        }
+
+        $tmpCopy = tempnam(sys_get_temp_dir(), 'klb_imp_') . '.xlsx';
+        copy($sampleFile, $tmpCopy);
+        $uploaded = new UploadedFile($tmpCopy, '06. Sales Report Kalibenda 01 - 30 Juni 2026.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
+
+        $res = $this->actingAs($this->superAdmin)
+            ->post(route('backdate-excel-files.import-template'), [
+                'shop_id' => $this->shop->id,
+                'bulan_tahun' => '2026-06',
+                'template_file' => $uploaded,
+            ], ['Accept' => 'application/json']);
+
+        @unlink($tmpCopy);
+
+        $res->assertOk()->assertJson(['status' => 'ok']);
+        $this->assertGreaterThanOrEqual(25, $res->json('row_count'));
+        $this->assertNotEmpty($res->json('grid_input.price_segments_input'));
+    }
 }

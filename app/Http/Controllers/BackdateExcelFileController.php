@@ -968,15 +968,19 @@ class BackdateExcelFileController extends Controller
         if (!$record) {
             $record = BackdateExcelFile::where('shop_id', $shop->id)
                 ->where('bulan_tahun', $period)
-                ->where('file_path', 'grid_template')
+                ->latest('id')
                 ->first();
         }
+
+        $keepFilePath = ($record && !empty($record->file_path) && $record->file_path !== 'grid_template')
+            ? $record->file_path
+            : 'grid_template';
 
         $payload = [
             'shop_id' => $shop->id,
             'bulan_tahun' => $period,
             'original_filename' => $filename,
-            'file_path' => 'grid_template',
+            'file_path' => $keepFilePath,
             'file_size' => strlen(json_encode($result)),
             'keterangan' => $validated['keterangan'] ?? 'Input via Template Grid Backdate',
             'user_id' => Auth::id(),
@@ -1077,6 +1081,17 @@ class BackdateExcelFileController extends Controller
             $query->where('bulan_tahun', 'like', $year . '%');
         }
 
+        $years = BackdateExcelFile::whereIn('shop_id', $allowedIds)
+            ->pluck('bulan_tahun')
+            ->map(function ($bt) {
+                return preg_match('/^(\d{4})/', (string) $bt, $m) ? $m[1] : null;
+            })
+            ->filter()
+            ->unique()
+            ->sortDesc()
+            ->values()
+            ->all();
+
         $files = $query->get();
 
         $items = $files->map(function (BackdateExcelFile $file) {
@@ -1090,17 +1105,29 @@ class BackdateExcelFileController extends Controller
                 : ($labaBersih > 0 ? round($labaBersih * 0.10, 0) : 0.0);
             $saldoDibagi = isset($ps['saldo_laba_dibagi_rp'])
                 ? floatval($ps['saldo_laba_dibagi_rp'])
-                : round($labaBersih - $alokasiModal, 0);
+                : ($labaBersih > 0 ? round($labaBersih - $alokasiModal, 0) : 0.0);
+
+            if (empty($ps)) {
+                $ps = [
+                    'laba_bersih_rp' => $labaBersih,
+                    'alokasi_modal_persen' => 10,
+                    'alokasi_modal_rp' => $alokasiModal,
+                    'saldo_laba_dibagi_rp' => $saldoDibagi,
+                    'investors' => [],
+                ];
+            }
 
             return [
                 'id' => $file->id,
                 'shop_id' => $file->shop_id,
                 'shop_nama' => $file->shop?->nama ?? '-',
+                'shop_kode' => $file->shop?->kode ?? '-',
                 'bulan_tahun' => $file->bulan_tahun,
                 'periode_label' => $file->formatted_period,
+                'formatted_period' => $file->formatted_period,
                 'original_filename' => $file->original_filename,
                 'source_type' => ($res['source_type'] ?? null) === 'grid_template' ? 'grid_template' : 'excel_upload',
-                'penjualan_liter' => floatval($sum['total_penjualan_liter'] ?? 0),
+                'penjualan_liter' => floatval($sum['total_penjualan_liter'] ?? $sum['total_liter_terjual'] ?? 0),
                 'omset_rp' => floatval($sum['total_omset_rp'] ?? 0),
                 'losses_gain_liter' => floatval($sum['total_losses_gain_liter'] ?? 0),
                 'losses_gain_rp' => floatval($sum['total_losses_gain_rp'] ?? 0),
@@ -1109,12 +1136,15 @@ class BackdateExcelFileController extends Controller
                 'laba_bersih_rp' => $labaBersih,
                 'alokasi_modal_rp' => $alokasiModal,
                 'saldo_dibagi_rp' => $saldoDibagi,
-                'total_setoran_rp' => floatval($sum['total_setoran_rp'] ?? 0),
+                'total_setoran_rp' => floatval($sum['total_setoran_rp'] ?? $sum['total_disetorkan_rp'] ?? 0),
                 'saldo_awal_modal_rp' => floatval($mk['saldo_awal_modal_rp'] ?? 0),
                 'penambahan_modal_rp' => floatval($mk['penambahan_modal_bersih_rp'] ?? $alokasiModal),
                 'saldo_akhir_modal_rp' => floatval($mk['saldo_akhir_modal_rp'] ?? 0),
                 'sisa_do_maos_kl' => floatval($mk['sisa_do_maos_kl'] ?? $sum['sisa_do_maos_kl'] ?? 0),
                 'investors' => $ps['investors'] ?? [],
+                'summary' => $sum,
+                'profit_sharing' => $ps,
+                'modal_kerja' => $mk,
                 'show_url' => route('backdate-excel-files.show', $file->id),
                 'pdf_url' => route('backdate-excel-files.download-pdf', $file->id),
                 'excel_url' => route('backdate-excel-files.download', $file->id),
@@ -1129,6 +1159,7 @@ class BackdateExcelFileController extends Controller
 
         return response()->json([
             'items' => $items,
+            'years' => $years,
             'count' => $items->count(),
         ]);
     }

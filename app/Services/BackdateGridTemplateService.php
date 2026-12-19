@@ -6,6 +6,7 @@ use App\Models\BackdateExcelFile;
 use App\Models\Price;
 use App\Models\Shop;
 use Carbon\Carbon;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
@@ -19,16 +20,13 @@ class BackdateGridTemplateService
         'biaya_tf',
         'atk',
         'listrik',
+        'air',
         'internet',
         'cashback',
         'discount',
         'lain_lain',
     ];
 
-    /**
-     * Build context for initializing the Backdate Grid UI:
-     * shop metadata, shift mode, investor shares, payroll scheme, and auto-chained opening balances.
-     */
     public static function getTemplateContext(Shop $shop, string $bulanTahun, ?int $editFileId = null): array
     {
         $shop->loadMissing(['investors.user', 'payrollSystems']);
@@ -53,7 +51,7 @@ class BackdateGridTemplateService
         $investors = $shop->investors->map(function ($inv) {
             return [
                 'id' => $inv->id,
-                'nama' => $inv->user?->name ?? $inv->nama_lengkap_gelar ?? 'Investor',
+                'nama' => $inv->user?->name ?? $inv->nama_lengkap_gelar ?? $inv->nama ?? 'Investor',
                 'persentase' => floatval($inv->pivot->persentase ?? 0),
                 'nominal_investasi' => floatval($inv->pivot->nominal ?? 0),
                 'rekening' => trim(($inv->nama_bank ?? '') . ' ' . ($inv->no_rekening ?? '')),
@@ -72,10 +70,10 @@ class BackdateGridTemplateService
                 ->first();
         }
 
-        // Pull opening balances from the latest archived month strictly before this period
+        // Pull opening balances only from the latest archived month strictly before this period.
         $prevFile = BackdateExcelFile::where('shop_id', $shop->id)
             ->where('bulan_tahun', '<', $normalizedPeriod)
-            ->whereRaw("LENGTH(bulan_tahun) = 7")
+            ->whereRaw('LENGTH(bulan_tahun) = 7')
             ->orderBy('bulan_tahun', 'desc')
             ->orderBy('id', 'desc')
             ->first();
@@ -107,7 +105,7 @@ class BackdateGridTemplateService
             $prevHargaBeli = floatval($lastSeg['harga_beli'] ?? 0);
             $prevHargaJual = floatval($lastSeg['harga_jual'] ?? 0);
             $prevModalAkhir = floatval($prevModal['saldo_akhir_modal_rp'] ?? 0);
-            $prevSisaDo = floatval($prevModal['sisa_do_maos_kl'] ?? 0);
+            $prevSisaDo = floatval($prevModal['sisa_do_maos_kl'] ?? $prevSum['sisa_do_maos_kl'] ?? 0);
             $prevBelumDisetor = floatval($prevModal['belum_disetor_akhir_rp'] ?? 0);
 
             if ($prevHargaBeli > 0) {
@@ -142,6 +140,13 @@ class BackdateGridTemplateService
         $savedGridInput = null;
         if ($existingFile && is_array($existingFile->processing_result)) {
             $savedGridInput = $existingFile->processing_result['grid_input'] ?? null;
+            if (!$savedGridInput && !empty($existingFile->processing_result['daily_rows'])) {
+                $savedGridInput = self::convertProcessedResultToGridInput(
+                    $existingFile->processing_result,
+                    $normalizedPeriod,
+                    $skala
+                );
+            }
         }
 
         return [
@@ -172,10 +177,6 @@ class BackdateGridTemplateService
         ];
     }
 
-    /**
-     * Calculate all standalone backdate metrics (Daily, Price Segments, Laba Kotor,
-     * Laba Bersih, Profit Sharing, and Modal Kerja) directly from the standardized grid payload.
-     */
     public static function calculateFromGrid(array $input, Shop $shop): array
     {
         $shop->loadMissing(['investors.user', 'payrollSystems']);
@@ -184,18 +185,18 @@ class BackdateGridTemplateService
         $period = $periodCarbon->format('Y-m');
         $periodLabel = $periodCarbon->locale('id')->translatedFormat('F Y');
 
-        $skala = floatval($input['skala'] ?? ($shop->skala > 0 ? $shop->skala : 21.49));
+        $skala = self::parseNumeric($input['skala'] ?? ($shop->skala > 0 ? $shop->skala : 21.49));
         if ($skala <= 0) {
             $skala = 21.49;
         }
 
         $opening = $input['opening'] ?? [];
-        $openingTot = floatval($opening['totalisator_awal'] ?? 0);
-        $openingStok = floatval($opening['stok_awal'] ?? 0);
-        $openingStockBuyPrice = floatval($opening['harga_beli_stok_awal'] ?? 0);
-        $saldoAwalModal = floatval($opening['saldo_awal_modal'] ?? 0);
-        $sisaDoAwalKl = floatval($opening['sisa_do_awal_kl'] ?? 0);
-        $belumDisetorAwal = floatval($opening['belum_disetor_awal'] ?? 0);
+        $openingTot = self::parseNumeric($opening['totalisator_awal'] ?? 0);
+        $openingStok = self::parseNumeric($opening['stok_awal'] ?? 0);
+        $openingStockBuyPrice = self::parseNumeric($opening['harga_beli_stok_awal'] ?? 0);
+        $saldoAwalModal = self::parseNumeric($opening['saldo_awal_modal'] ?? 0);
+        $sisaDoAwalKl = self::parseNumeric($opening['sisa_do_awal_kl'] ?? 0);
+        $belumDisetorAwal = self::parseNumeric($opening['belum_disetor_awal'] ?? 0);
 
         $priceRules = self::normalizePriceRules($input['price_segments_input'] ?? [], $periodCarbon, $shop);
         $monthly = $input['monthly'] ?? [];
@@ -208,20 +209,43 @@ class BackdateGridTemplateService
         $perlakuanLg = (string) ($activePayroll->perlakuan_losses_gain ?? 'losses_only');
 
         $inputRows = $input['rows'] ?? [];
+        $normalizedInputRows = [];
         $rowsByDate = [];
-        foreach ($inputRows as $idx => $r) {
+
+        foreach ($inputRows as $r) {
             $date = trim((string) ($r['tanggal'] ?? ''));
             if ($date === '') {
                 continue;
             }
-            $rowsByDate[$date][] = $r;
+            $cleanRow = [
+                'tanggal' => $date,
+                'shift_ke' => max(1, (int) self::parseNumeric($r['shift_ke'] ?? 1)),
+                'operator' => trim((string) ($r['operator'] ?? '')),
+                'totalisator_awal' => self::parseNumeric($r['totalisator_awal'] ?? 0),
+                'totalisator_akhir' => self::parseNumeric($r['totalisator_akhir'] ?? 0),
+                'test_pump' => self::parseNumeric($r['test_pump'] ?? 0),
+                'bbm_keluar_lain' => self::parseNumeric($r['bbm_keluar_lain'] ?? ($r['keluar_lain'] ?? 0)),
+                'pembelian_do' => self::parseNumeric($r['pembelian_do'] ?? 0),
+                'bbm_datang' => self::parseNumeric($r['bbm_datang'] ?? 0),
+                'stik_akhir_cm' => self::parseNumeric($r['stik_akhir_cm'] ?? 0),
+                'ket_pengeluaran' => trim((string) ($r['ket_pengeluaran'] ?? '')),
+                'hutang_bakulan' => self::parseNumeric($r['hutang_bakulan'] ?? 0),
+                'setor_tunai' => self::parseNumeric($r['setor_tunai'] ?? 0),
+                'piutang' => self::parseNumeric($r['piutang'] ?? 0),
+                'setor_qris' => self::parseNumeric($r['setor_qris'] ?? 0),
+                'setor_transfer' => self::parseNumeric($r['setor_transfer'] ?? 0),
+            ];
+            foreach (self::EXPENSE_KEYS as $ek) {
+                $cleanRow[$ek] = self::parseNumeric($r[$ek] ?? 0);
+            }
+            $normalizedInputRows[] = $cleanRow;
+            $rowsByDate[$date][] = $cleanRow;
         }
         ksort($rowsByDate);
 
         $dailyRows = [];
         $dailyDoPurchases = [];
         $expenseTotals = array_fill_keys(self::EXPENSE_KEYS, 0.0);
-        $expenseTotals['air'] = 0.0;
 
         $prevTotAkhir = $openingTot;
         $prevStokAkhir = $openingStok;
@@ -249,6 +273,7 @@ class BackdateGridTemplateService
             $bbmDatang = 0.0;
             $stikCm = 0.0;
             $pengeluaranHarian = 0.0;
+            $dayExpenses = array_fill_keys(self::EXPENSE_KEYS, 0.0);
             $hutangBakulan = 0.0;
             $setorTunai = 0.0;
             $piutangHarian = 0.0;
@@ -258,7 +283,7 @@ class BackdateGridTemplateService
             $notes = [];
 
             $runningShiftTot = $dayTotAwal;
-            foreach ($shifts as $sIdx => $s) {
+            foreach ($shifts as $s) {
                 $sTotAwal = floatval($s['totalisator_awal'] ?? 0);
                 if ($sTotAwal <= 0) {
                     $sTotAwal = $runningShiftTot;
@@ -284,6 +309,7 @@ class BackdateGridTemplateService
 
                 foreach (self::EXPENSE_KEYS as $ek) {
                     $val = floatval($s[$ek] ?? 0);
+                    $dayExpenses[$ek] += $val;
                     $expenseTotals[$ek] += $val;
                     $pengeluaranHarian += $val;
                 }
@@ -317,9 +343,9 @@ class BackdateGridTemplateService
             $stokAktual = $hasStokAktual ? round($stikCm * $skala, 3) : $stokTeoritis;
             $lossesGainLiter = $hasStokAktual ? round($stokAktual - $stokTeoritis, 3) : 0.0;
             $lossesGainRp = round($lossesGainLiter * $hargaBeli, 0);
-            $lossesGainStatus = abs($lossesGainLiter) < 0.005
+            $lossesGainStatus = !$hasStokAktual
                 ? 'Pas'
-                : ($lossesGainLiter < 0 ? 'Losses' : 'Gain');
+                : (abs($lossesGainLiter) < 0.005 ? 'Pas' : ($lossesGainLiter < 0 ? 'Losses' : 'Gain'));
 
             $prevStokAkhir = $stokAktual;
 
@@ -335,6 +361,7 @@ class BackdateGridTemplateService
                 default => $lossesGainLiter < 0 ? max(0.0, round($penjualanLiter + $lossesGainLiter, 3)) : $penjualanLiter,
             };
             $totalPenjualanPlusLosses += $dayPenjualanPlusLosses;
+            $dayKomisiRp = round($dayPenjualanPlusLosses * $ratePerLiter, 0);
 
             if ($pembelianDo > 0) {
                 $dailyDoPurchases[] = [
@@ -344,6 +371,8 @@ class BackdateGridTemplateService
                     'volume_kl' => round($pembelianDo / 1000, 3),
                 ];
             }
+
+            $noteJoined = !empty($notes) ? implode('; ', array_unique($notes)) : '';
 
             $dailyRows[] = [
                 'tanggal' => $date,
@@ -374,10 +403,12 @@ class BackdateGridTemplateService
                 'losses_gain_liter' => $lossesGainLiter,
                 'losses_gain_rp' => $lossesGainRp,
                 'losses_gain_status' => $lossesGainStatus,
+                'pengeluaran_rincian' => array_map(fn($v) => round($v, 0), $dayExpenses),
                 'pengeluaran_rp' => round($pengeluaranHarian, 0),
                 'pengeluaran_harian_rp' => round($pengeluaranHarian, 0),
-                'pengeluaran_note' => !empty($notes) ? implode('; ', array_unique($notes)) : '',
-                'ket_pengeluaran' => !empty($notes) ? implode('; ', array_unique($notes)) : '',
+                'pengeluaran_note' => $noteJoined,
+                'ket_pengeluaran' => $noteJoined,
+                'keterangan_pengeluaran' => $noteJoined,
                 'pendapatan_bersih_harian_rp' => $pendapatanHarian,
                 'hutang_bakulan_rp' => round($hutangBakulan, 0),
                 'wajib_setor_harian_rp' => $wajibSetorHarian,
@@ -390,10 +421,10 @@ class BackdateGridTemplateService
                 'selisih_setoran_rp' => $selisihSetoranHarian,
                 'akumulasi_belum_disetor_rp' => $runningBelumDisetor,
                 'penjualan_plus_losses_liter' => round($dayPenjualanPlusLosses, 3),
+                'komisi_harian_rp' => $dayKomisiRp,
             ];
         }
 
-        // Build multi-price segments (exact Stok-Penjualan-Laba Ktr formula)
         $segments = self::buildSegments($dailyRows, $openingStockBuyPrice);
 
         $totalKeluarNozzle = round(array_sum(array_column($dailyRows, 'keluar_nozzle_liter')), 3);
@@ -406,14 +437,15 @@ class BackdateGridTemplateService
         $totalLossesGainLiter = round(array_sum(array_column($dailyRows, 'losses_gain_liter')), 3);
         $totalLossesGainRp = round(array_sum(array_column($dailyRows, 'losses_gain_rp')), 0);
         $totalLabaKotorRp = round(array_sum(array_column($segments, 'laba_kotor_rp')), 0);
+        $totalRevaluasiStokRp = round(array_sum(array_column($segments, 'revaluasi_stok_rp')), 0);
         $totalPengeluaranHarianRp = round(array_sum(array_column($dailyRows, 'pengeluaran_harian_rp')), 0);
         $totalSetorTunaiRp = round(array_sum(array_column($dailyRows, 'setor_tunai_rp')), 0);
         $totalSetorQrisRp = round(array_sum(array_column($dailyRows, 'setor_qris_rp')), 0);
         $totalSetorTransferRp = round(array_sum(array_column($dailyRows, 'setor_transfer_rp')), 0);
         $totalPiutangHarianRp = round(array_sum(array_column($dailyRows, 'piutang_harian_rp')), 0);
+        $totalHutangBakulanRp = round(array_sum(array_column($dailyRows, 'hutang_bakulan_rp')), 0);
         $totalSetoranRp = round($totalSetorTunaiRp + $totalSetorQrisRp + $totalSetorTransferRp + $totalPiutangHarianRp, 0);
 
-        // Operator salary estimation + optional manual override & THR
         $estimatedGajiOperator = match ($tipeSkema) {
             'gaji_pokok_murni' => round($gajiPokokCabang, 0),
             'hibrid' => round($gajiPokokCabang + ($totalPenjualanPlusLosses * $ratePerLiter), 0),
@@ -422,28 +454,28 @@ class BackdateGridTemplateService
 
         $gajiMode = (string) ($monthly['gaji_operator_mode'] ?? 'auto');
         $gajiOperatorBase = $gajiMode === 'manual'
-            ? round(floatval($monthly['gaji_operator_manual'] ?? 0), 0)
+            ? round(self::parseNumeric($monthly['gaji_operator_manual'] ?? 0), 0)
             : $estimatedGajiOperator;
-        $thrOperator = round(floatval($monthly['thr_operator'] ?? 0), 0);
+        $thrOperator = round(self::parseNumeric($monthly['thr_operator'] ?? 0), 0);
         $gajiOperatorTotal = round($gajiOperatorBase + $thrOperator, 0);
-        $gajiAdmin = round(floatval($monthly['gaji_admin'] ?? 0), 0);
+        $gajiAdmin = round(self::parseNumeric($monthly['gaji_admin'] ?? 0), 0);
 
         $totalBiayaOperasionalRp = round($totalPengeluaranHarianRp + $gajiOperatorTotal + $gajiAdmin, 0);
         $labaBersihRp = round($totalLabaKotorRp - $totalBiayaOperasionalRp, 0);
 
-        $alokasiModalPersen = floatval($monthly['alokasi_modal_persen'] ?? 10);
+        $alokasiModalPersen = self::parseNumeric($monthly['alokasi_modal_persen'] ?? 10);
         $alokasiModalRp = $labaBersihRp > 0 ? round($labaBersihRp * ($alokasiModalPersen / 100), 0) : 0.0;
-        $saldoLabaBelumDibagiLalu = round(floatval($monthly['saldo_laba_belum_dibagi_lalu'] ?? 0), 0);
-        $saldoLabaDibagiRp = round(($labaBersihRp - $alokasiModalRp) + $saldoLabaBelumDibagiLalu, 0);
+        $saldoLabaBelumDibagiLalu = round(self::parseNumeric($monthly['saldo_laba_belum_dibagi_lalu'] ?? 0), 0);
+        $saldoLabaBersih90Rp = $labaBersihRp > 0 ? round($labaBersihRp - $alokasiModalRp, 0) : 0.0;
+        $saldoLabaDibagiRp = round($saldoLabaBersih90Rp + $saldoLabaBelumDibagiLalu, 0);
 
-        // Profit sharing breakdown per investor
         $investorBreakdown = [];
         foreach ($shop->investors as $inv) {
             $pct = floatval($inv->pivot->persentase ?? 0);
             $shareRp = round($saldoLabaDibagiRp * ($pct / 100), 0);
             $investorBreakdown[] = [
                 'investor_id' => $inv->id,
-                'nama' => $inv->user?->name ?? $inv->nama_lengkap_gelar ?? 'Investor',
+                'nama' => $inv->user?->name ?? $inv->nama_lengkap_gelar ?? $inv->nama ?? 'Investor',
                 'persentase' => $pct,
                 'nominal_rp' => $shareRp,
                 'nominal_bagian_rp' => $shareRp,
@@ -451,29 +483,34 @@ class BackdateGridTemplateService
             ];
         }
 
-        // Modal Kerja (Sheet MODAL & Rekap Modal)
         $firstDay = $dailyRows[0] ?? null;
         $lastDay = !empty($dailyRows) ? end($dailyRows) : null;
-        $lastBuyPrice = $lastDay ? floatval($lastDay['harga_beli']) : ($priceRules[0]['harga_beli'] ?? 0);
+        $lastBuyPrice = $lastDay ? floatval($lastDay['harga_beli']) : floatval($priceRules[0]['harga_beli'] ?? 0);
         $endingStockLiter = $lastDay ? floatval($lastDay['stok_akhir_aktual_liter']) : $openingStok;
 
         $sisaDoMaosKl = round($sisaDoAwalKl + ($totalPembelianDoLiter / 1000) - ($totalBbmDatangLiter / 1000), 3);
         $sisaDoMaosRp = round($sisaDoMaosKl * 1000 * $lastBuyPrice, 0);
         $sisaStokAkhirRp = round($endingStockLiter * $lastBuyPrice, 0);
 
-        $bungaBank = round(floatval($monthly['bunga_bank'] ?? 0), 0);
-        $pajakBank = round(floatval($monthly['pajak_bank'] ?? 0), 0);
-        $kasKecil = round(floatval($monthly['kas_kecil'] ?? 0), 0);
-        $piutangAkhir = round(floatval($monthly['piutang_akhir'] ?? 0), 0);
-        $realUangBank = round(floatval($monthly['real_uang_bank'] ?? 0), 0);
+        $bungaBank = round(self::parseNumeric($monthly['bunga_bank'] ?? 0), 0);
+        $pajakBank = round(self::parseNumeric($monthly['pajak_bank'] ?? 0), 0);
+        $kasKecil = round(self::parseNumeric($monthly['kas_kecil'] ?? 0), 0);
+        $piutangAkhir = round(self::parseNumeric($monthly['piutang_akhir'] ?? 0), 0);
+        $realUangBank = round(self::parseNumeric($monthly['real_uang_bank'] ?? 0), 0);
 
         $penyusutanRugi = $labaBersihRp < 0 ? $labaBersihRp : 0.0;
+        $penambahanModalDariLaba = $labaBersihRp >= 0 ? $alokasiModalRp : $penyusutanRugi;
         $penambahanModalBersih = round($penyusutanRugi - $pajakBank + $alokasiModalRp + $bungaBank, 0);
         $saldoAkhirModal = round($saldoAwalModal + $penambahanModalBersih, 0);
         $konversiModalLiter = $lastBuyPrice > 0 ? round($saldoAkhirModal / $lastBuyPrice, 2) : 0.0;
 
-        $belumDisetorAbs = abs($runningBelumDisetor);
-        $estimasiUangBank = round($saldoAkhirModal + $saldoLabaDibagiRp - $sisaDoMaosRp - $sisaStokAkhirRp - $belumDisetorAbs - $kasKecil - $piutangAkhir, 0);
+        // Negative runningBelumDisetor means cash not yet deposited (asset outside bank); positive means over-deposited.
+        $kasBelumDisetorDiluarBank = -$runningBelumDisetor;
+        $uangDiBankKomponenARp = round($saldoAwalModal - $sisaDoMaosRp - $sisaStokAkhirRp - $kasBelumDisetorDiluarBank - $kasKecil - $piutangAkhir, 0);
+        $subtotalARp = round($saldoAwalModal, 0);
+        $subtotalBRp = round($bungaBank - $pajakBank + $saldoLabaBersih90Rp + $penambahanModalDariLaba, 0);
+        $subtotalCRp = round($subtotalARp + $subtotalBRp, 0);
+        $estimasiUangBank = round($saldoAkhirModal + $saldoLabaBersih90Rp - $sisaDoMaosRp - $sisaStokAkhirRp - $kasBelumDisetorDiluarBank - $kasKecil - $piutangAkhir, 0);
         $selisihBank = $realUangBank > 0 ? round($realUangBank - $estimasiUangBank, 0) : 0.0;
 
         $totalDays = count($dailyRows);
@@ -482,30 +519,36 @@ class BackdateGridTemplateService
 
         return [
             'engine' => 'standalone_v1',
-            'version' => 'grid_template_v1',
+            'version' => 'grid_template_v2',
             'mode' => 'murni_arsip_backdate',
             'source_type' => 'grid_template',
+            'period' => $period,
             'meta' => [
                 'shop_id' => $shop->id,
                 'shop_name' => $shop->nama,
                 'shop_code' => $shop->kode,
                 'period' => $period,
                 'period_label' => $periodLabel,
-                'sheet_name' => 'TEMPLATE GRID ' . strtoupper($periodLabel),
+                'sheet_name' => 'REKAP ' . strtoupper($shop->nama) . ' ' . strtoupper($periodLabel),
+                'daily_sheet_name' => 'REKAP ' . strtoupper($shop->nama) . ' ' . strtoupper($periodLabel),
                 'source_filename' => 'Template_Backdate_' . preg_replace('/[^A-Za-z0-9_-]/', '_', $shop->nama) . '_' . $period . '.xlsx',
                 'shop_skala' => $skala,
+                'skala_tangki' => $skala,
                 'total_days' => $totalDays,
+                'active_days' => $activeDaysCount,
                 'total_shifts' => $shiftCountTotal,
                 'calculated_at' => now()->toIso8601String(),
             ],
             'summary' => [
-                'total_hari_aktif' => $totalDays,
+                'total_hari_aktif' => $activeDaysCount > 0 ? $activeDaysCount : $totalDays,
+                'total_hari_kalender' => $totalDays,
                 'total_shift' => $shiftCountTotal,
                 'totalisator_awal' => $firstDay ? $firstDay['totalisator_awal'] : $openingTot,
                 'totalisator_akhir' => $lastDay ? $lastDay['totalisator_akhir'] : $openingTot,
                 'total_keluar_nozzle_liter' => $totalKeluarNozzle,
                 'total_test_pump_liter' => $totalTestPump,
                 'total_bbm_keluar_lain_liter' => $totalKeluarLain,
+                'total_keluar_lain_liter' => $totalKeluarLain,
                 'total_liter_terjual' => $totalPenjualanLiter,
                 'total_liter_excel' => $totalPenjualanLiter,
                 'total_penjualan_liter' => $totalPenjualanLiter,
@@ -526,6 +569,7 @@ class BackdateGridTemplateService
                 'losses_gain_persen' => $totalPenjualanLiter > 0 ? round(($totalLossesGainLiter / $totalPenjualanLiter) * 100, 3) : 0.0,
                 'total_losses_gain_persen' => $totalPenjualanLiter > 0 ? round(($totalLossesGainLiter / $totalPenjualanLiter) * 100, 3) : 0.0,
                 'total_losses_gain_rp' => $totalLossesGainRp,
+                'selisih_revaluasi_stok_rp' => $totalRevaluasiStokRp,
                 'total_laba_kotor_rp' => $totalLabaKotorRp,
                 'total_pengeluaran_harian_rp' => $totalPengeluaranHarianRp,
                 'pengeluaran_harian_rincian' => array_map(fn($v) => round($v, 0), $expenseTotals),
@@ -541,15 +585,21 @@ class BackdateGridTemplateService
                 'total_setor_qris_rp' => $totalSetorQrisRp,
                 'total_setor_transfer_rp' => $totalSetorTransferRp,
                 'total_piutang_harian_rp' => $totalPiutangHarianRp,
+                'total_piutang_rp' => $totalPiutangHarianRp,
+                'total_hutang_bakulan_rp' => $totalHutangBakulanRp,
                 'total_disetorkan_rp' => $totalSetoranRp,
                 'total_setoran_rp' => $totalSetoranRp,
+                'belum_disetor_awal_rp' => $belumDisetorAwal,
+                'belum_disetor_akhir_rp' => $runningBelumDisetor,
                 'penjualan_plus_losses_liter' => round($totalPenjualanPlusLosses, 3),
+                'sisa_do_awal_kl' => $sisaDoAwalKl,
                 'sisa_do_maos_kl' => $sisaDoMaosKl,
             ],
             'profit_sharing' => [
                 'laba_bersih_rp' => $labaBersihRp,
                 'alokasi_modal_persen' => $alokasiModalPersen,
                 'alokasi_modal_rp' => $alokasiModalRp,
+                'saldo_laba_90_rp' => $saldoLabaBersih90Rp,
                 'saldo_laba_belum_dibagi_lalu_rp' => $saldoLabaBelumDibagiLalu,
                 'saldo_laba_dibagi_rp' => $saldoLabaDibagiRp,
                 'investors' => $investorBreakdown,
@@ -559,16 +609,23 @@ class BackdateGridTemplateService
                 'sisa_do_awal_kl' => $sisaDoAwalKl,
                 'sisa_do_maos_kl' => $sisaDoMaosKl,
                 'sisa_do_maos_rp' => $sisaDoMaosRp,
+                'uang_di_bank_komponen_a_rp' => $uangDiBankKomponenARp,
                 'sisa_stok_akhir_liter' => $endingStockLiter,
                 'sisa_stok_akhir_rp' => $sisaStokAkhirRp,
                 'belum_disetor_awal_rp' => $belumDisetorAwal,
                 'belum_disetor_akhir_rp' => $runningBelumDisetor,
+                'kas_belum_disetor_diluar_bank_rp' => $kasBelumDisetorDiluarBank,
                 'kas_kecil_rp' => $kasKecil,
                 'piutang_akhir_rp' => $piutangAkhir,
+                'subtotal_a_rp' => $subtotalARp,
                 'bunga_bank_rp' => $bungaBank,
                 'pajak_bank_rp' => $pajakBank,
+                'profit_sharing_dibagi_rp' => $saldoLabaBersih90Rp,
                 'alokasi_modal_rp' => $alokasiModalRp,
                 'penyusutan_rugi_rp' => $penyusutanRugi,
+                'penambahan_modal_dari_laba_rp' => $penambahanModalDariLaba,
+                'subtotal_b_rp' => $subtotalBRp,
+                'subtotal_c_rp' => $subtotalCRp,
                 'penambahan_modal_bersih_rp' => $penambahanModalBersih,
                 'saldo_akhir_modal_rp' => $saldoAkhirModal,
                 'harga_beli_akhir' => $lastBuyPrice,
@@ -582,10 +639,10 @@ class BackdateGridTemplateService
             'do_purchases' => [],
             'daily_rows' => $dailyRows,
             'field_audit' => [
-                ['field' => 'Sumber Input', 'found' => true, 'note' => 'Template Grid Standar Backdate (' . $totalDays . ' hari / ' . $shiftCountTotal . ' shift)'],
+                ['field' => 'Sumber Input', 'found' => true, 'note' => 'Input Data Wajib Backdate (' . $totalDays . ' hari / ' . $shiftCountTotal . ' shift)'],
                 ['field' => 'Harga Beli & Jual', 'found' => true, 'note' => count($segments) . ' segmen harga terdefinisi'],
-                ['field' => 'Laba Kotor & Laba Bersih', 'found' => true, 'note' => 'Dihitung otomatis dari input murni'],
-                ['field' => 'Profit Sharing & Modal Kerja', 'found' => true, 'note' => count($investorBreakdown) . ' investor & posisi akhir modal dihitung otomatis'],
+                ['field' => 'Laba Kotor & Laba Bersih', 'found' => true, 'note' => 'Komputasi otomatis mengikuti rumus resmi PT SAM'],
+                ['field' => 'Profit Sharing & Modal Kerja', 'found' => true, 'note' => count($investorBreakdown) . ' investor & neraca modal kerja terhitung otomatis'],
             ],
             'grid_input' => [
                 'bulan_tahun' => $period,
@@ -599,10 +656,10 @@ class BackdateGridTemplateService
                     'belum_disetor_awal' => $belumDisetorAwal,
                 ],
                 'price_segments_input' => $priceRules,
-                'rows' => array_values($inputRows),
+                'rows' => array_values($normalizedInputRows),
                 'monthly' => [
                     'gaji_operator_mode' => $gajiMode,
-                    'gaji_operator_manual' => floatval($monthly['gaji_operator_manual'] ?? $estimatedGajiOperator),
+                    'gaji_operator_manual' => $gajiMode === 'manual' ? $gajiOperatorBase : $estimatedGajiOperator,
                     'thr_operator' => $thrOperator,
                     'gaji_admin' => $gajiAdmin,
                     'alokasi_modal_persen' => $alokasiModalPersen,
@@ -617,9 +674,6 @@ class BackdateGridTemplateService
         ];
     }
 
-    /**
-     * Generate a clean downloadable .xlsx template matching the exact web grid columns.
-     */
     public static function generateTemplateSpreadsheet(Shop $shop, string $bulanTahun, array $context): Spreadsheet
     {
         $spreadsheet = new Spreadsheet();
@@ -630,10 +684,12 @@ class BackdateGridTemplateService
         $daysInMonth = $periodCarbon->daysInMonth;
         $shiftsPerDay = (int) ($context['shop']['default_shifts_per_day'] ?? 1);
         $opening = $context['opening'] ?? [];
-        $defPrice = $context['default_price'] ?? ['harga_beli' => 11376.293, 'harga_jual' => 12200];
+        $defPrice = $context['default_price'] ?? ['harga_beli' => 0, 'harga_jual' => 0];
+        $hbInit = ($defPrice['harga_beli'] ?? 0) > 0 ? $defPrice['harga_beli'] : 11376.293;
+        $hjInit = ($defPrice['harga_jual'] ?? 0) > 0 ? $defPrice['harga_jual'] : 12200;
 
-        $sheet->setCellValue('A1', 'TEMPLATE INPUT BACKDATE PERTASHOP - ' . strtoupper($shop->nama));
-        $sheet->mergeCells('A1:W1');
+        $sheet->setCellValue('A1', 'TEMPLATE INPUT DATA WAJIB BACKDATE PERTASHOP - ' . strtoupper($shop->nama));
+        $sheet->mergeCells('A1:Y1');
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(13)->getColor()->setARGB('FFFFFFFF');
         $sheet->getStyle('A1')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FF14261B');
         $sheet->getRowDimension(1)->setRowHeight(26);
@@ -645,11 +701,11 @@ class BackdateGridTemplateService
         $sheet->setCellValue('E2', 'Stok Awal (L)');
         $sheet->setCellValue('F2', $opening['stok_awal'] ?? 0);
         $sheet->setCellValue('G2', 'HPP Stok Awal');
-        $sheet->setCellValue('H2', $opening['harga_beli_stok_awal'] ?? $defPrice['harga_beli']);
+        $sheet->setCellValue('H2', ($opening['harga_beli_stok_awal'] ?? 0) > 0 ? $opening['harga_beli_stok_awal'] : $hbInit);
         $sheet->setCellValue('I2', 'Harga Beli Bulan Ini');
-        $sheet->setCellValue('J2', $defPrice['harga_beli']);
+        $sheet->setCellValue('J2', $hbInit);
         $sheet->setCellValue('K2', 'Harga Jual Bulan Ini');
-        $sheet->setCellValue('L2', $defPrice['harga_jual']);
+        $sheet->setCellValue('L2', $hjInit);
 
         $sheet->setCellValue('A3', 'Saldo Awal Modal');
         $sheet->setCellValue('B3', $opening['saldo_awal_modal'] ?? 0);
@@ -666,13 +722,11 @@ class BackdateGridTemplateService
         $sheet->setCellValue('M3', 0);
 
         $sheet->getStyle('A2:M3')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FFF1F5F9');
-        $sheet->getStyle('A2:A3')->getFont()->setBold(true);
-        $sheet->getStyle('C2:C3')->getFont()->setBold(true);
-        $sheet->getStyle('E2:E3')->getFont()->setBold(true);
-        $sheet->getStyle('G2:G3')->getFont()->setBold(true);
-        $sheet->getStyle('I2:I3')->getFont()->setBold(true);
-        $sheet->getStyle('K2:K3')->getFont()->setBold(true);
+        foreach (['A', 'C', 'E', 'G', 'I', 'K'] as $labelCol) {
+            $sheet->getStyle("{$labelCol}2:{$labelCol}3")->getFont()->setBold(true);
+        }
 
+        // Keep A..W identical for backward-compatibility with existing templates, appending Setor Transfer & Air Bersih at X..Y.
         $headers = [
             'Tanggal (YYYY-MM-DD)',
             'Shift',
@@ -697,15 +751,17 @@ class BackdateGridTemplateService
             'Setor Tunai / Mandiri',
             'Piutang',
             'Setor QRIS',
+            'Setor Transfer',
+            'Air Bersih',
         ];
 
         $rowNum = 5;
         foreach ($headers as $i => $h) {
-            $col = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($i + 1);
+            $col = Coordinate::stringFromColumnIndex($i + 1);
             $sheet->setCellValue($col . $rowNum, $h);
             $sheet->getColumnDimension($col)->setWidth(16);
         }
-        $sheet->getStyle('A5:W5')->applyFromArray([
+        $sheet->getStyle('A5:Y5')->applyFromArray([
             'font' => ['bold' => true, 'color' => ['argb' => 'FFFFFFFF'], 'size' => 10],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['argb' => 'FF047857']],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
@@ -726,23 +782,41 @@ class BackdateGridTemplateService
         }
 
         $lastDataRow = $r - 1;
-        $sheet->getStyle("A5:W{$lastDataRow}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+        $sheet->getStyle("A5:Y{$lastDataRow}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
 
         return $spreadsheet;
     }
 
     /**
-     * Parse an uploaded standardized .xlsx template back into grid_input array.
+     * Parse either our standardized INPUT BACKDATE template OR any real Pertashop Excel Sales Report workbook
+     * directly into the grid_input structure for immediate editing and calculation.
      */
     public static function parseUploadedTemplate(string $filePath, Shop $shop, string $fallbackPeriod): array
     {
         $spreadsheet = IOFactory::load($filePath);
-        $sheet = $spreadsheet->getActiveSheet();
+        $templateSheet = $spreadsheet->getSheetByName('INPUT BACKDATE');
+        $firstSheet = $spreadsheet->getActiveSheet();
+        $a1Title = strtoupper(trim((string) $firstSheet->getCell('A1')->getFormattedValue()));
 
+        if (!$templateSheet && str_starts_with($a1Title, 'TEMPLATE INPUT')) {
+            $templateSheet = $firstSheet;
+        }
+
+        if (!$templateSheet) {
+            return self::parseRealPertashopWorkbookToGridInput($spreadsheet, $filePath, $shop, $fallbackPeriod);
+        }
+
+        $sheet = $templateSheet;
         $periodVal = trim((string) $sheet->getCell('B2')->getFormattedValue());
         $period = preg_match('/^\d{4}-\d{2}$/', $periodVal) ? $periodVal : $fallbackPeriod;
 
-        $num = fn($cell) => self::parseNumeric($sheet->getCell($cell)->getCalculatedValue());
+        $num = function (string $cell) use ($sheet): float {
+            try {
+                return self::parseNumeric($sheet->getCell($cell)->getCalculatedValue());
+            } catch (\Throwable) {
+                return self::parseNumeric($sheet->getCell($cell)->getValue());
+            }
+        };
 
         $opening = [
             'totalisator_awal' => $num('D2'),
@@ -772,6 +846,10 @@ class BackdateGridTemplateService
 
         $rows = [];
         $highestRow = $sheet->getHighestRow();
+        $highestColIdx = Coordinate::columnIndexFromString($sheet->getHighestColumn());
+        $hasTransferCol = $highestColIdx >= 24;
+        $hasAirCol = $highestColIdx >= 25;
+
         for ($r = 6; $r <= $highestRow; $r++) {
             $rawDate = trim((string) $sheet->getCell('A' . $r)->getFormattedValue());
             if ($rawDate === '') {
@@ -779,7 +857,7 @@ class BackdateGridTemplateService
             }
             try {
                 $dateStr = Carbon::parse($rawDate)->format('Y-m-d');
-            } catch (\Throwable $e) {
+            } catch (\Throwable) {
                 continue;
             }
 
@@ -798,6 +876,7 @@ class BackdateGridTemplateService
                 'biaya_tf' => $num('L' . $r),
                 'atk' => $num('M' . $r),
                 'listrik' => $num('N' . $r),
+                'air' => $hasAirCol ? $num('Y' . $r) : 0.0,
                 'internet' => $num('O' . $r),
                 'cashback' => $num('P' . $r),
                 'discount' => $num('Q' . $r),
@@ -807,9 +886,11 @@ class BackdateGridTemplateService
                 'setor_tunai' => $num('U' . $r),
                 'piutang' => $num('V' . $r),
                 'setor_qris' => $num('W' . $r),
-                'setor_transfer' => 0,
+                'setor_transfer' => $hasTransferCol ? $num('X' . $r) : 0.0,
             ];
         }
+
+        $spreadsheet->disconnectWorksheets();
 
         return [
             'bulan_tahun' => $period,
@@ -824,6 +905,230 @@ class BackdateGridTemplateService
             ],
             'rows' => $rows,
             'monthly' => $monthly,
+        ];
+    }
+
+    /**
+     * Extract mandatory raw inputs from a real Pertashop Excel file (REKAP KLB/KLT/PGL/SMK or Shift Gumelar)
+     * so users can load existing Excel workbooks directly into the mandatory-input grid.
+     */
+    protected static function parseRealPertashopWorkbookToGridInput(
+        Spreadsheet $spreadsheet,
+        string $filePath,
+        Shop $shop,
+        string $fallbackPeriod
+    ): array {
+        $sheetNames = array_map(fn($sh) => $sh->getTitle(), $spreadsheet->getAllSheets());
+        $raw = BackdateRawExtractorService::extractRawFromSpreadsheet(
+            $spreadsheet,
+            $shop,
+            $fallbackPeriod,
+            $sheetNames,
+            basename($filePath)
+        );
+        $calculated = BackdateStandaloneCalculationService::calculate($raw, $shop, $fallbackPeriod);
+        $spreadsheet->disconnectWorksheets();
+
+        $skala = floatval($raw['shop_skala'] ?? ($shop->skala > 0 ? $shop->skala : 21.49));
+        $rawRows = $raw['raw_rows'] ?? [];
+        $openingRaw = $raw['opening'] ?? [];
+        $headerPrices = $raw['header_prices'] ?? [];
+        $supplemental = $raw['supplemental_expenses'] ?? [];
+
+        $rows = [];
+        $shiftCounterByDate = [];
+        foreach ($rawRows as $rr) {
+            $date = trim((string) ($rr['tanggal'] ?? ''));
+            if ($date === '') {
+                continue;
+            }
+            $shiftCounterByDate[$date] = ($shiftCounterByDate[$date] ?? 0) + 1;
+            $rincian = $rr['pengeluaran_rincian'] ?? [];
+            $sumRincian = 0.0;
+            foreach (self::EXPENSE_KEYS as $ek) {
+                $sumRincian += floatval($rincian[$ek] ?? 0);
+            }
+            $totalPengeluaranRow = floatval($rr['pengeluaran_total'] ?? 0);
+            $lainLain = floatval($rincian['lain_lain'] ?? 0);
+            if ($totalPengeluaranRow > 0 && $sumRincian <= 0) {
+                $lainLain = $totalPengeluaranRow;
+            }
+
+            $stikCm = floatval($rr['stik_akhir_cm'] ?? 0);
+            if ($stikCm <= 0 && floatval($rr['stok_akhir_liter'] ?? 0) > 0 && $skala > 0) {
+                $stikCm = round(floatval($rr['stok_akhir_liter']) / $skala, 2);
+            }
+
+            $rows[] = [
+                'tanggal' => $date,
+                'shift_ke' => $shiftCounterByDate[$date],
+                'operator' => trim((string) ($rr['operator'] ?? '')),
+                'totalisator_awal' => floatval($rr['totalisator_awal'] ?? 0),
+                'totalisator_akhir' => floatval($rr['totalisator_akhir'] ?? 0),
+                'test_pump' => floatval($rr['test_pump'] ?? 0),
+                'bbm_keluar_lain' => floatval($rr['bbm_keluar_lain'] ?? 0),
+                'pembelian_do' => floatval($rr['pembelian_do'] ?? 0),
+                'bbm_datang' => floatval($rr['bbm_datang'] ?? 0),
+                'stik_akhir_cm' => $stikCm,
+                'ongkos_bongkar' => floatval($rincian['ongkos_bongkar'] ?? 0),
+                'biaya_tf' => floatval($rincian['biaya_tf'] ?? 0),
+                'atk' => floatval($rincian['atk'] ?? 0),
+                'listrik' => floatval($rincian['listrik'] ?? 0),
+                'air' => floatval($rincian['air'] ?? 0),
+                'internet' => floatval($rincian['internet'] ?? 0),
+                'cashback' => floatval($rincian['cashback'] ?? 0),
+                'discount' => floatval($rincian['discount'] ?? 0),
+                'lain_lain' => $lainLain,
+                'ket_pengeluaran' => trim((string) ($rr['ket_pengeluaran'] ?? '')),
+                'hutang_bakulan' => floatval($rr['hutang_bakulan'] ?? 0),
+                'setor_tunai' => floatval($rr['setor_tunai'] ?? 0),
+                'piutang' => floatval($rr['piutang'] ?? 0),
+                'setor_qris' => floatval($rr['setor_qris'] ?? 0),
+                'setor_transfer' => floatval($rr['setor_transfer'] ?? 0),
+            ];
+        }
+
+        $priceSegments = [];
+        foreach (($calculated['segments'] ?? []) as $seg) {
+            if (!empty($seg['start_date']) && (floatval($seg['harga_beli'] ?? 0) > 0 || floatval($seg['harga_jual'] ?? 0) > 0)) {
+                $priceSegments[] = [
+                    'start_date' => $seg['start_date'],
+                    'harga_beli' => floatval($seg['harga_beli'] ?? 0),
+                    'harga_jual' => floatval($seg['harga_jual'] ?? 0),
+                ];
+            }
+        }
+        if (empty($priceSegments)) {
+            $hbList = $headerPrices['harga_beli'] ?? [];
+            $hjList = $headerPrices['harga_jual'] ?? [];
+            $priceSegments[] = [
+                'start_date' => $fallbackPeriod . '-01',
+                'harga_beli' => floatval($hbList[0] ?? 0),
+                'harga_jual' => floatval($hjList[0] ?? 0),
+            ];
+        }
+
+        $sum = $calculated['summary'] ?? [];
+        $gajiOpDetected = floatval($supplemental['gaji_operator'] ?? ($sum['gaji_operator_terdeteksi_rp'] ?? 0));
+        $gajiAdminDetected = floatval($supplemental['gaji_admin'] ?? ($sum['gaji_admin_terdeteksi_rp'] ?? 500000));
+
+        return [
+            'bulan_tahun' => $fallbackPeriod,
+            'skala' => $skala,
+            'opening' => [
+                'totalisator_awal' => floatval($openingRaw['totalisator_awal'] ?? ($sum['totalisator_awal'] ?? 0)),
+                'stok_awal' => floatval($openingRaw['stok_awal'] ?? ($sum['stok_awal_liter'] ?? 0)),
+                'harga_beli_stok_awal' => floatval($headerPrices['opening_stock_buy_price'] ?? ($priceSegments[0]['harga_beli'] ?? 0)),
+                'saldo_awal_modal' => 0.0,
+                'sisa_do_awal_kl' => floatval($openingRaw['sisa_do_awal_kl'] ?? 0),
+                'belum_disetor_awal' => floatval($openingRaw['belum_disetor_awal'] ?? 0),
+            ],
+            'price_segments_input' => $priceSegments,
+            'rows' => $rows,
+            'monthly' => [
+                'gaji_operator_mode' => $gajiOpDetected > 0 ? 'manual' : 'auto',
+                'gaji_operator_manual' => round($gajiOpDetected, 0),
+                'thr_operator' => 0,
+                'gaji_admin' => round($gajiAdminDetected > 0 ? $gajiAdminDetected : 500000, 0),
+                'alokasi_modal_persen' => 10,
+                'saldo_laba_belum_dibagi_lalu' => 0,
+                'bunga_bank' => 0,
+                'pajak_bank' => 0,
+                'kas_kecil' => 0,
+                'piutang_akhir' => 0,
+                'real_uang_bank' => 0,
+            ],
+        ];
+    }
+
+    /**
+     * Allow editing an archive record that was originally uploaded as a raw Excel file
+     * by reconstructing its mandatory grid_input from processing_result.
+     */
+    protected static function convertProcessedResultToGridInput(array $res, string $period, float $skala): array
+    {
+        $sum = $res['summary'] ?? [];
+        $mk = $res['modal_kerja'] ?? [];
+        $ps = $res['profit_sharing'] ?? [];
+        $segments = $res['segments'] ?? [];
+        $dailyRows = $res['daily_rows'] ?? [];
+
+        $priceRules = [];
+        foreach ($segments as $seg) {
+            if (!empty($seg['start_date'])) {
+                $priceRules[] = [
+                    'start_date' => $seg['start_date'],
+                    'harga_beli' => floatval($seg['harga_beli'] ?? 0),
+                    'harga_jual' => floatval($seg['harga_jual'] ?? 0),
+                ];
+            }
+        }
+        if (empty($priceRules)) {
+            $priceRules[] = ['start_date' => $period . '-01', 'harga_beli' => 0, 'harga_jual' => 0];
+        }
+
+        $rows = [];
+        foreach ($dailyRows as $dr) {
+            $rincian = $dr['pengeluaran_rincian'] ?? [];
+            $sumRincian = array_sum(array_map('floatval', $rincian));
+            $totExp = floatval($dr['pengeluaran_rp'] ?? ($dr['pengeluaran_harian_rp'] ?? 0));
+            $rows[] = [
+                'tanggal' => $dr['tanggal'] ?? '',
+                'shift_ke' => 1,
+                'operator' => ($dr['operator'] ?? '-') === '-' ? '' : ($dr['operator'] ?? ''),
+                'totalisator_awal' => floatval($dr['totalisator_awal'] ?? 0),
+                'totalisator_akhir' => floatval($dr['totalisator_akhir'] ?? 0),
+                'test_pump' => floatval($dr['test_pump_liter'] ?? 0),
+                'bbm_keluar_lain' => floatval($dr['bbm_keluar_lain_liter'] ?? 0),
+                'pembelian_do' => floatval($dr['pembelian_do_liter'] ?? 0),
+                'bbm_datang' => floatval($dr['bbm_datang_liter'] ?? 0),
+                'stik_akhir_cm' => floatval($dr['stik_akhir_cm'] ?? 0),
+                'ongkos_bongkar' => floatval($rincian['ongkos_bongkar'] ?? 0),
+                'biaya_tf' => floatval($rincian['biaya_tf'] ?? 0),
+                'atk' => floatval($rincian['atk'] ?? 0),
+                'listrik' => floatval($rincian['listrik'] ?? 0),
+                'air' => floatval($rincian['air'] ?? 0),
+                'internet' => floatval($rincian['internet'] ?? 0),
+                'cashback' => floatval($rincian['cashback'] ?? 0),
+                'discount' => floatval($rincian['discount'] ?? 0),
+                'lain_lain' => $sumRincian > 0 ? floatval($rincian['lain_lain'] ?? 0) : $totExp,
+                'ket_pengeluaran' => $dr['keterangan_pengeluaran'] ?? ($dr['ket_pengeluaran'] ?? ''),
+                'hutang_bakulan' => floatval($dr['hutang_bakulan_rp'] ?? 0),
+                'setor_tunai' => floatval($dr['setor_tunai_rp'] ?? 0),
+                'piutang' => floatval($dr['piutang_harian_rp'] ?? ($dr['piutang_rp'] ?? 0)),
+                'setor_qris' => floatval($dr['setor_qris_rp'] ?? 0),
+                'setor_transfer' => floatval($dr['setor_transfer_rp'] ?? 0),
+            ];
+        }
+
+        $gajiOp = floatval($sum['gaji_operator_terdeteksi_rp'] ?? 0);
+
+        return [
+            'bulan_tahun' => $period,
+            'skala' => floatval($res['meta']['skala_tangki'] ?? $skala),
+            'opening' => [
+                'totalisator_awal' => floatval($sum['totalisator_awal'] ?? 0),
+                'stok_awal' => floatval($sum['stok_awal_liter'] ?? 0),
+                'harga_beli_stok_awal' => floatval($segments[0]['harga_beli_stok_awal'] ?? ($priceRules[0]['harga_beli'] ?? 0)),
+                'saldo_awal_modal' => floatval($mk['saldo_awal_modal_rp'] ?? 0),
+                'sisa_do_awal_kl' => floatval($mk['sisa_do_awal_kl'] ?? 0),
+                'belum_disetor_awal' => floatval($mk['belum_disetor_awal_rp'] ?? 0),
+            ],
+            'price_segments_input' => $priceRules,
+            'rows' => $rows,
+            'monthly' => [
+                'gaji_operator_mode' => $gajiOp > 0 ? 'manual' : 'auto',
+                'gaji_operator_manual' => $gajiOp,
+                'thr_operator' => floatval($sum['thr_operator_rp'] ?? 0),
+                'gaji_admin' => floatval($sum['gaji_admin_terdeteksi_rp'] ?? 500000),
+                'alokasi_modal_persen' => floatval($ps['alokasi_modal_persen'] ?? 10),
+                'saldo_laba_belum_dibagi_lalu' => floatval($ps['saldo_laba_belum_dibagi_lalu_rp'] ?? 0),
+                'bunga_bank' => floatval($mk['bunga_bank_rp'] ?? 0),
+                'pajak_bank' => floatval($mk['pajak_bank_rp'] ?? 0),
+                'kas_kecil' => floatval($mk['kas_kecil_rp'] ?? 0),
+                'piutang_akhir' => floatval($mk['piutang_akhir_rp'] ?? 0),
+                'real_uang_bank' => floatval($mk['real_uang_bank_rp'] ?? 0),
+            ],
         ];
     }
 
@@ -860,6 +1165,9 @@ class BackdateGridTemplateService
             $hj = floatval($first['harga_jual']);
             $stokAwal = floatval($first['stok_awal_liter']);
             $bbmDatang = round(array_sum(array_column($rows, 'bbm_datang_liter')), 3);
+            $keluarNozzle = round(array_sum(array_column($rows, 'keluar_nozzle_liter')), 3);
+            $testPump = round(array_sum(array_column($rows, 'test_pump_liter')), 3);
+            $keluarLain = round(array_sum(array_column($rows, 'bbm_keluar_lain_liter')), 3);
             $penjualan = round(array_sum(array_column($rows, 'penjualan_liter')), 3);
             $penjualanRp = round(array_sum(array_column($rows, 'penjualan_rp')), 0);
             $stokTeoritis = floatval($last['stok_akhir_teoritis_liter']);
@@ -871,7 +1179,12 @@ class BackdateGridTemplateService
                 ? floatval($last['stok_akhir_aktual_liter'])
                 : floatval($last['stok_akhir_teoritis_liter']);
 
+            $stokAwalRp = round($stokAwal * $hbStokAwal, 0);
+            $bbmDatangRp = round($bbmDatang * $hb, 0);
+            $jumlahPembelianLiter = round($stokAwal + $bbmDatang, 3);
             $nilaiPembelianRp = ($stokAwal * $hbStokAwal) + ($bbmDatang * $hb);
+            $sisaStokTeoritisRp = round($stokTeoritis * $hb, 0);
+            $sisaStokAkhirRp = round($endingStockLiter * $hb, 0);
             $nilaiPenjualanBersihRp = $penjualanRp + ($endingStockLiter * $hb);
             $labaKotorSegmen = round($nilaiPenjualanBersihRp - $nilaiPembelianRp, 0);
             $revaluasiStokRp = round($stokAwal * ($hb - $hbStokAwal), 0);
@@ -887,18 +1200,28 @@ class BackdateGridTemplateService
                 'harga_jual' => $hj,
                 'margin_per_liter' => round($hj - $hb, 2),
                 'stok_awal_liter' => $stokAwal,
+                'stok_awal_rp' => $stokAwalRp,
                 'bbm_datang_liter' => $bbmDatang,
+                'bbm_datang_rp' => $bbmDatangRp,
+                'jumlah_pembelian_liter' => $jumlahPembelianLiter,
+                'jumlah_pembelian_rp' => round($nilaiPembelianRp, 0),
                 'totalisator_awal' => $first['totalisator_awal'],
                 'totalisator_akhir' => $last['totalisator_akhir'],
-                'test_pump_liter' => round(array_sum(array_column($rows, 'test_pump_liter')), 3),
-                'keluar_lain_liter' => round(array_sum(array_column($rows, 'bbm_keluar_lain_liter')), 3),
+                'keluar_nozzle_liter' => $keluarNozzle,
+                'test_pump_liter' => $testPump,
+                'keluar_lain_liter' => $keluarLain,
                 'penjualan_liter' => $penjualan,
                 'penjualan_rp' => $penjualanRp,
                 'stok_akhir_teoritis_liter' => $stokTeoritis,
-                'stok_akhir_aktual_liter' => $last['stok_akhir_aktual_liter'],
+                'sisa_stok_teoritis_rp' => $sisaStokTeoritisRp,
+                'stik_akhir_cm' => floatval($last['stik_akhir_cm'] ?? 0),
+                'stok_akhir_aktual_liter' => $endingStockLiter,
+                'sisa_stok_akhir_rp' => $sisaStokAkhirRp,
+                'jumlah_penjualan_bersih_rp' => round($nilaiPenjualanBersihRp, 0),
                 'losses_gain_liter' => $losses,
                 'losses_gain_persen' => $penjualan > 0 ? round(($losses / $penjualan) * 100, 3) : 0.0,
                 'losses_gain_rp' => $lossesRp,
+                'losses_gain_status' => abs($losses) < 0.005 ? 'Pas' : ($losses < 0 ? 'Losses' : 'Gain'),
                 'revaluasi_stok_rp' => $revaluasiStokRp,
                 'laba_kotor_rp' => $labaKotorSegmen,
             ];
@@ -911,9 +1234,13 @@ class BackdateGridTemplateService
     {
         $clean = [];
         foreach ($rules as $r) {
-            $startDate = trim((string) ($r['start_date'] ?? ''));
-            $hb = floatval($r['harga_beli'] ?? 0);
-            $hj = floatval($r['harga_jual'] ?? 0);
+            $startDate = trim((string) ($r['start_date'] ?? ($r['mulai_tanggal'] ?? '')));
+            $hb = self::parseNumeric($r['harga_beli'] ?? 0);
+            $tebus2kl = self::parseNumeric($r['harga_tebus_2kl'] ?? 0);
+            if ($hb <= 0 && $tebus2kl > 0) {
+                $hb = round($tebus2kl / 2000, 3);
+            }
+            $hj = self::parseNumeric($r['harga_jual'] ?? 0);
             if ($hb > 0 || $hj > 0) {
                 $clean[] = [
                     'start_date' => $startDate !== '' ? $startDate : $periodCarbon->copy()->startOfMonth()->format('Y-m-d'),
@@ -977,20 +1304,55 @@ class BackdateGridTemplateService
         return Carbon::now()->startOfMonth();
     }
 
-    protected static function parseNumeric($value): float
+    /**
+     * Parse Indonesian/US formatted numbers as well as simple Excel arithmetic cells (e.g. "=65.57*200+30*200").
+     */
+    public static function parseNumeric($value): float
     {
         if ($value === null || $value === '') {
             return 0.0;
         }
-        if (is_numeric($value)) {
-            return floatval($value);
+        if (is_int($value) || is_float($value)) {
+            return is_nan((float) $value) || is_infinite((float) $value) ? 0.0 : floatval($value);
         }
-        $str = trim(str_replace(['Rp', 'rp', ' ', "\u{00A0}"], '', (string) $value));
+
+        $str = trim(str_replace(['Rp', 'rp', 'ℓ', 'KL', 'kl', "\u{00A0}", ' '], '', (string) $value));
+        $str = preg_replace('/[,-]+$/', '', $str) ?? $str;
+        if ($str === '' || $str === '-') {
+            return 0.0;
+        }
+
+        if (str_starts_with($str, '=')) {
+            $expr = substr($str, 1);
+            return self::evaluateArithmeticExpression($expr);
+        }
+
+        // Evaluate inline arithmetic like "65.57*200+30*200" when operators appear outside leading sign.
+        if (preg_match('/^[0-9.,+\-*\/()]+$/', $str) && preg_match('/[+*\/]|(?<=\d)-/', $str)) {
+            return self::evaluateArithmeticExpression($str);
+        }
+
+        return self::parseSingleNumberToken($str);
+    }
+
+    protected static function parseSingleNumberToken(string $str): float
+    {
+        $str = trim($str);
+        if ($str === '' || $str === '-') {
+            return 0.0;
+        }
+
         $negative = false;
         if (str_starts_with($str, '(') && str_ends_with($str, ')')) {
             $negative = true;
             $str = substr($str, 1, -1);
+        } elseif (str_starts_with($str, '-')) {
+            $negative = true;
+            $str = ltrim(substr($str, 1));
+        } elseif (str_starts_with($str, '+')) {
+            $str = ltrim(substr($str, 1));
         }
+
         if (str_contains($str, ',') && str_contains($str, '.')) {
             if (strrpos($str, ',') > strrpos($str, '.')) {
                 $str = str_replace('.', '', $str);
@@ -998,18 +1360,111 @@ class BackdateGridTemplateService
             } else {
                 $str = str_replace(',', '', $str);
             }
+        } elseif (substr_count($str, '.') > 1) {
+            $str = str_replace('.', '', $str);
         } elseif (substr_count($str, ',') > 1) {
             $last = strrpos($str, ',');
             $str = str_replace(',', '', substr($str, 0, $last)) . '.' . substr($str, $last + 1);
         } elseif (str_contains($str, ',')) {
             $parts = explode(',', $str);
-            if (strlen($parts[1]) === 3 && strlen($parts[0]) <= 3) {
+            if (strlen($parts[1]) === 3 && strlen($parts[0]) <= 3 && (int) $parts[0] > 0) {
                 $str = str_replace(',', '', $str);
             } else {
                 $str = str_replace(',', '.', $str);
             }
         }
+
         $num = is_numeric($str) ? floatval($str) : 0.0;
         return $negative ? -$num : $num;
+    }
+
+    /**
+     * Safe shunting-yard evaluator for pure arithmetic expressions (+, -, *, /, parentheses).
+     */
+    protected static function evaluateArithmeticExpression(string $expr): float
+    {
+        $expr = trim($expr);
+        if ($expr === '' || !preg_match('/^[0-9.,+\-*\/()\s]+$/', $expr)) {
+            return 0.0;
+        }
+
+        preg_match_all('/[0-9][0-9.,]*|[+\-*\/()]/', $expr, $matches);
+        $rawTokens = $matches[0] ?? [];
+        if (empty($rawTokens)) {
+            return 0.0;
+        }
+
+        $output = [];
+        $ops = [];
+        $prec = ['+' => 1, '-' => 1, '*' => 2, '/' => 2, 'u-' => 3];
+        $prevType = 'start';
+
+        foreach ($rawTokens as $tok) {
+            if (preg_match('/^[0-9]/', $tok)) {
+                $output[] = self::parseSingleNumberToken($tok);
+                $prevType = 'num';
+            } elseif ($tok === '(') {
+                $ops[] = '(';
+                $prevType = '(';
+            } elseif ($tok === ')') {
+                while (!empty($ops) && end($ops) !== '(') {
+                    $output[] = array_pop($ops);
+                }
+                if (!empty($ops) && end($ops) === '(') {
+                    array_pop($ops);
+                }
+                $prevType = ')';
+            } else {
+                $op = $tok;
+                if (($op === '-' || $op === '+') && in_array($prevType, ['start', '(', 'op'], true)) {
+                    if ($op === '+') {
+                        continue;
+                    }
+                    $op = 'u-';
+                }
+                while (!empty($ops) && end($ops) !== '(' && ($prec[end($ops)] ?? 0) >= ($prec[$op] ?? 0)) {
+                    if ($op === 'u-' && end($ops) === 'u-') {
+                        break;
+                    }
+                    $output[] = array_pop($ops);
+                }
+                $ops[] = $op;
+                $prevType = 'op';
+            }
+        }
+
+        while (!empty($ops)) {
+            $op = array_pop($ops);
+            if ($op !== '(') {
+                $output[] = $op;
+            }
+        }
+
+        $stack = [];
+        foreach ($output as $item) {
+            if (is_float($item) || is_int($item)) {
+                $stack[] = (float) $item;
+            } elseif ($item === 'u-') {
+                if (empty($stack)) {
+                    return 0.0;
+                }
+                $stack[] = -array_pop($stack);
+            } else {
+                if (count($stack) < 2) {
+                    return 0.0;
+                }
+                $b = array_pop($stack);
+                $a = array_pop($stack);
+                $stack[] = match ($item) {
+                    '+' => $a + $b,
+                    '-' => $a - $b,
+                    '*' => $a * $b,
+                    '/' => abs($b) > 1e-12 ? ($a / $b) : 0.0,
+                    default => 0.0,
+                };
+            }
+        }
+
+        return isset($stack[0]) && is_finite($stack[0]) ? (float) $stack[0] : 0.0;
     }
 }
