@@ -83,7 +83,8 @@ class BackdateExcelExportService
             ['Penjualan Bersih Hitung Sistem (L)', (float) ($s['total_liter_terjual'] ?? 0), '#,##0.00'],
             ['Penjualan Tercatat Excel (L)', (float) ($s['total_liter_excel'] ?? 0), '#,##0.00'],
             ['Selisih Sistem vs Excel (L)', (float) ($s['selisih_liter_hitung_vs_excel'] ?? 0), '#,##0.00'],
-            ['BBM Masuk Tangki / DO (L)', (float) ($s['total_bbm_datang_liter'] ?? 0), '#,##0.00'],
+            ['Pembelian BBM / DO (L)', (float) ($s['total_pembelian_do_liter'] ?? 0), '#,##0.00'],
+            ['BBM Masuk Tangki / Terima (L)', (float) ($s['total_bbm_datang_liter'] ?? 0), '#,##0.00'],
             ['Stok Awal -> Akhir Aktual (L)', number_format((float) ($s['stok_awal_liter'] ?? 0), 2, ',', '.') . ' -> ' . number_format((float) ($s['stok_akhir_aktual_liter'] ?? 0), 2, ',', '.'), '@'],
             ['Losses / Gain (L)', (float) ($s['total_losses_gain_liter'] ?? 0), '#,##0.00'],
             ['Losses / Gain (Rp)', (float) ($s['total_losses_gain_rp'] ?? 0), '#,##0'],
@@ -222,21 +223,21 @@ class BackdateExcelExportService
         $sheet2->setTitle('Audit Harian');
         $sheet2->setCellValue('A1', 'BUKU BESAR AUDIT HARIAN BACKDATE');
         $sheet2->setCellValue('A2', "Pertashop {$shop->nama} ({$shop->kode}) | Periode {$period}");
-        self::applyHeaderStyle($sheet2, 'A1:P1');
-        self::applySubHeaderStyle($sheet2, 'A2:P2');
+        self::applyHeaderStyle($sheet2, 'A1:Q1');
+        self::applySubHeaderStyle($sheet2, 'A2:Q2');
         $sheet2->getRowDimension(1)->setRowHeight(24);
 
         $headers = [
             'Tanggal', 'Operator', 'Tot Awal', 'Tot Akhir', 'Test Pump (L)',
             'Jual Sistem (L)', 'Jual Excel (L)', 'Harga Jual', 'Omset Sistem (Rp)',
-            'BBM Masuk (L)', 'Stik (cm)', 'Stok Aktual (L)', 'Stok Teoritis (L)',
+            'Beli DO (L)', 'BBM Masuk (L)', 'Stik (cm)', 'Stok Aktual (L)', 'Stok Teoritis (L)',
             'Losses/Gain (L)', 'Pengeluaran (Rp)', 'Setoran (Rp)',
         ];
         foreach ($headers as $idx => $h) {
             $col = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($idx + 1);
             $sheet2->setCellValue("{$col}4", $h);
         }
-        self::applyTableHeaderStyle($sheet2, 'A4:P4');
+        self::applyTableHeaderStyle($sheet2, 'A4:Q4');
         $sheet2->freezePane('A5');
 
         $r = 5;
@@ -244,6 +245,7 @@ class BackdateExcelExportService
         $sumSis = 0.0;
         $sumExc = 0.0;
         $sumOmset = 0.0;
+        $sumBeli = 0.0;
         $sumBbm = 0.0;
         $sumLoss = 0.0;
         $sumExp = 0.0;
@@ -254,6 +256,7 @@ class BackdateExcelExportService
             $sis = (float) ($dr['penjualan_liter'] ?? 0);
             $exc = (float) ($dr['penjualan_liter_excel'] ?? 0);
             $omset = (float) ($dr['penjualan_rp'] ?? 0);
+            $beli = (float) ($dr['pembelian_do_liter'] ?? 0);
             $bbm = (float) ($dr['bbm_datang_liter'] ?? 0);
             $loss = (float) ($dr['losses_gain_liter'] ?? 0);
             $exp = (float) ($dr['pengeluaran_rp'] ?? 0);
@@ -263,6 +266,7 @@ class BackdateExcelExportService
             $sumSis += $sis;
             $sumExc += $exc;
             $sumOmset += $omset;
+            $sumBeli += $beli;
             $sumBbm += $bbm;
             $sumLoss += $loss;
             $sumExp += $exp;
@@ -270,7 +274,7 @@ class BackdateExcelExportService
 
             $vals = [
                 $dr['tanggal'], $dr['operator'], $dr['totalisator_awal'], $dr['totalisator_akhir'],
-                $tp, $sis, $exc, $dr['harga_jual'], $omset, $bbm,
+                $tp, $sis, $exc, $dr['harga_jual'], $omset, $beli, $bbm,
                 $dr['stik_akhir_cm'] ?? 0, $dr['stok_akhir_aktual_liter'], $dr['stok_akhir_teoritis_liter'],
                 $loss, $exp, $setor,
             ];
@@ -279,10 +283,10 @@ class BackdateExcelExportService
                 $sheet2->setCellValue("{$col}{$r}", $val);
             }
 
-            foreach (['C', 'D', 'E', 'F', 'G', 'J', 'K', 'L', 'M', 'N'] as $col) {
+            foreach (['C', 'D', 'E', 'F', 'G', 'J', 'K', 'L', 'M', 'N', 'O'] as $col) {
                 $sheet2->getStyle("{$col}{$r}")->getNumberFormat()->setFormatCode('#,##0.00');
             }
-            foreach (['H', 'I', 'O', 'P'] as $col) {
+            foreach (['H', 'I', 'P', 'Q'] as $col) {
                 $sheet2->getStyle("{$col}{$r}")->getNumberFormat()->setFormatCode('#,##0');
             }
 
@@ -292,13 +296,13 @@ class BackdateExcelExportService
             } elseif ($loss <= -10) {
                 $rowBg = 'FEF2F2';
             }
-            $sheet2->getStyle("A{$r}:P{$r}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB($rowBg);
+            $sheet2->getStyle("A{$r}:Q{$r}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB($rowBg);
             if ($loss < 0) {
-                $sheet2->getStyle("N{$r}")->getFont()->setBold(true)->getColor()->setRGB('B91C1C');
+                $sheet2->getStyle("O{$r}")->getFont()->setBold(true)->getColor()->setRGB('B91C1C');
             } elseif ($loss > 0) {
-                $sheet2->getStyle("N{$r}")->getFont()->setBold(true)->getColor()->setRGB('047857');
+                $sheet2->getStyle("O{$r}")->getFont()->setBold(true)->getColor()->setRGB('047857');
             }
-            self::applyGridBorder($sheet2, "A{$r}:P{$r}");
+            self::applyGridBorder($sheet2, "A{$r}:Q{$r}");
             $r++;
         }
 
@@ -308,20 +312,21 @@ class BackdateExcelExportService
         $sheet2->setCellValue("F{$r}", $sumSis);
         $sheet2->setCellValue("G{$r}", $sumExc);
         $sheet2->setCellValue("I{$r}", $sumOmset);
-        $sheet2->setCellValue("J{$r}", $sumBbm);
-        $sheet2->setCellValue("N{$r}", $sumLoss);
-        $sheet2->setCellValue("O{$r}", $sumExp);
-        $sheet2->setCellValue("P{$r}", $sumSetor);
-        foreach (['E', 'F', 'G', 'J', 'N'] as $col) {
+        $sheet2->setCellValue("J{$r}", $sumBeli);
+        $sheet2->setCellValue("K{$r}", $sumBbm);
+        $sheet2->setCellValue("O{$r}", $sumLoss);
+        $sheet2->setCellValue("P{$r}", $sumExp);
+        $sheet2->setCellValue("Q{$r}", $sumSetor);
+        foreach (['E', 'F', 'G', 'J', 'K', 'O'] as $col) {
             $sheet2->getStyle("{$col}{$r}")->getNumberFormat()->setFormatCode('#,##0.00');
         }
-        foreach (['I', 'O', 'P'] as $col) {
+        foreach (['I', 'P', 'Q'] as $col) {
             $sheet2->getStyle("{$col}{$r}")->getNumberFormat()->setFormatCode('#,##0');
         }
-        $sheet2->getStyle("A{$r}:P{$r}")->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
-        $sheet2->getStyle("A{$r}:P{$r}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('14261B');
+        $sheet2->getStyle("A{$r}:Q{$r}")->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
+        $sheet2->getStyle("A{$r}:Q{$r}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('14261B');
 
-        foreach (range('A', 'P') as $col) {
+        foreach (range('A', 'Q') as $col) {
             $sheet2->getColumnDimension($col)->setAutoSize(true);
         }
     }

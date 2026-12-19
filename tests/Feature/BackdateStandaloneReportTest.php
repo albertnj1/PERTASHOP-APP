@@ -216,4 +216,90 @@ class BackdateStandaloneReportTest extends TestCase
         $this->assertSame(0, MonthlyReport::where('shop_id', $this->shop->id)->count());
         $this->assertSame(0, DailyReport::where('shop_id', $this->shop->id)->count());
     }
+
+    public function test_kalibenda_style_aktual_penjualan_do_columns_comma_price_and_gaji_fallback(): void
+    {
+        $klbShop = Shop::create([
+            'corporation_id' => $this->shop->corporation_id,
+            'nama' => 'Kalibenda Regression',
+            'kode' => '4P.53134',
+            'alamat' => 'Jl. Kalibenda',
+            'skala' => 21.0,
+            'stik_awal' => 109.4,
+            'totalisator_awal' => 569739.67,
+            'modal_awal' => 60000000,
+        ]);
+
+        $ss = new Spreadsheet();
+        $daily = $ss->getActiveSheet();
+        $daily->setTitle('REKAP KLB 01-31 Maret 2026');
+        $daily->fromArray([
+            'Tgl', 'No', 'Tanggal', 'Totalisator Awal', 'Totalisator Akhir',
+            'Toritis Penjualan', null, 'TEST PUMP', null, null, null,
+            'Aktual Penjualan (L)', null, 'STOK', 'Pembelian', 'Terima', 'STOK', 'STOK AKTUAL AKHIR',
+        ], null, 'A1');
+        $daily->fromArray([
+            null, null, null, null, null,
+            'Volume (l)', 'Rupiah', 'Volume (l)', 'Rupiah', null, null,
+            'Volume (l)', 'Rupiah', 'AWAL (l)', 'BBM (l)', 'BBM (l)', 'TEORITIS (l)', 'CM', 'Volume (l)',
+        ], null, 'A2');
+
+        $d1 = ExcelDate::PHPToExcel('2026-03-01');
+        $d2 = ExcelDate::PHPToExcel('2026-03-02');
+        $d3 = ExcelDate::PHPToExcel('2026-03-07');
+        // 01 Mar: Beli DO 1000, jual 0
+        $daily->fromArray([1, 1, $d1, 569739.67, 569739.67, 0, 0, 0, 0, 0, 0, 0, 0, 2297.4, 1000, 0, 2297.4, 109.4, 2297.4], null, 'A4');
+        // 02 Mar: Toritis 435.06, Test Pump 42, Aktual 393.06, Beli DO 0
+        $daily->fromArray([2, 2, $d2, 569739.67, 570174.73, 435.06, 435.06 * 12200, 42, 42 * 12200, 0, 0, 393.06, 393.06 * 12200, 2297.4, 0, 0, 1904.34, 89.5, 1879.5], null, 'A5');
+        // 07 Mar: Beli DO 11000 (untuk total 12000), Terima 11000
+        $daily->fromArray([7, 7, $d3, 570174.73, 570174.73, 0, 0, 0, 0, 0, 0, 0, 0, 1879.5, 11000, 11000, 12879.5, 613.3, 12879.5], null, 'A6');
+
+        // Sheet DO usang bulan sebelumnya (Februari)
+        $doSheet = $ss->createSheet();
+        $doSheet->setTitle('Pembelian DO');
+        $doSheet->fromArray(['Tgl', 'Jumlah (KL)', 'Total Nett', 'PPN', 'PPh', 'PBBKB', 'Total Kotor', 'CD', 'Total Nominal', null, 'Harga PERTAMAX'], null, 'A1');
+        $doSheet->fromArray(['02 Feb 2026, 17:51:26', 1, 9676517, 0, 0, 0, 11376293, 0, 11376293, null, 11376.293], null, 'A2');
+
+        // Sheet Laba Kotor dengan format harga dua koma 'Rp 11,376,29 ,-'
+        $lk = $ss->createSheet();
+        $lk->setTitle('KLB Stok-Penjualan-Laba Ktr');
+        $lk->setCellValue('B6', 'Harga Beli 1 : Rp 11,376,29 ,-');
+        $lk->setCellValue('F6', 'Harga Jual 1 : Rp 12.200 ,-');
+
+        // Sheet Laba Bersih punya admin 500k tetapi operator = 0, sedangkan sheet Gaji punya Take Home Pay
+        $lb = $ss->createSheet();
+        $lb->setTitle('KLB Laba Bersih');
+        $lb->setCellValue('B9', '1. GAJI 1 OPERATOR');
+        $lb->setCellValue('N9', 0);
+        $lb->setCellValue('B10', '2. GAJI ADMIN');
+        $lb->setCellValue('N10', 500000);
+
+        $gaji = $ss->createSheet();
+        $gaji->setTitle('KLB Gaji Maret 2026');
+        $gaji->setCellValue('C9', 'Take Home Pay');
+        $gaji->setCellValue('E9', 2210048);
+
+        $tmp = sys_get_temp_dir() . DIRECTORY_SEPARATOR . uniqid('klb_reg_', true) . '.xlsx';
+        (new Xlsx($ss))->save($tmp);
+        $ss->disconnectWorksheets();
+        $this->tempFiles[] = $tmp;
+
+        $results = BackdateRawExtractorService::extractMultiShopFromFile($tmp, collect([$klbShop]), '03. Sales Report Kalibenda Regression.xlsx');
+        $this->assertCount(1, $results);
+
+        $calc = $results[0]['summary'];
+        $s = $calc['summary'];
+        $seg = $calc['segments'][0];
+
+        $this->assertEqualsWithDelta(393.06, $s['total_liter_terjual'], 0.01);
+        $this->assertEqualsWithDelta(393.06, $s['total_liter_excel'], 0.01);
+        $this->assertEqualsWithDelta(0.0, $s['selisih_liter_hitung_vs_excel'], 0.01);
+        $this->assertEqualsWithDelta(12000.0, $s['total_pembelian_do_liter'], 0.01);
+        $this->assertEqualsWithDelta(11000.0, $s['total_bbm_datang_liter'], 0.01);
+        $this->assertEqualsWithDelta(12.0, $s['total_do_pembelian_kl'], 0.01);
+        $this->assertFalse($calc['do_purchases'][0]['in_period']);
+        $this->assertEqualsWithDelta(11376.29, $seg['harga_beli'], 0.005);
+        $this->assertEqualsWithDelta(2210048.0, $s['gaji_operator_terdeteksi_rp'], 1.0);
+        $this->assertEqualsWithDelta(500000.0, $s['gaji_admin_terdeteksi_rp'], 1.0);
+    }
 }

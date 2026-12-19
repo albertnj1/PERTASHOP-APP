@@ -3,7 +3,9 @@
     $s = $summary['summary'] ?? [];
     $segments = $summary['segments'] ?? [];
     $dailyRows = $summary['daily_rows'] ?? [];
+    $dailyDoPurchases = $summary['daily_do_purchases'] ?? [];
     $doPurchases = $summary['do_purchases'] ?? [];
+    $pembelianDoLiter = floatval($s['total_pembelian_do_liter'] ?? array_sum(array_column($dailyRows, 'pembelian_do_liter')));
     $fieldAudit = $summary['field_audit'] ?? [];
     $rincianBiaya = $s['pengeluaran_harian_rincian'] ?? [];
 
@@ -263,10 +265,10 @@
 
         .daily-table th,
         .daily-table td {
-            padding: 2.2px 3px !important;
-            font-size: 6.1pt !important;
+            padding: 2px 2.3px !important;
+            font-size: 5.8pt !important;
         }
-        .daily-table thead th { font-size: 6.2pt !important; }
+        .daily-table thead th { font-size: 5.9pt !important; }
 
         .doc-footer {
             margin-top: 6px;
@@ -333,7 +335,10 @@
                             <div class="hero-label">Mutasi BBM &amp; Losses/Gain</div>
                             <div class="tel-val {{ $lgLiter < 0 ? 'ink-red' : 'ink-green' }}">{{ ($lgLiter > 0 ? '+' : '') . number_format($lgLiter, 2, ',', '.') }} L</div>
                             <div class="tel-sub">
-                                BBM Masuk: <strong>{{ number_format($s['total_bbm_datang_liter'] ?? 0, 0, ',', '.') }} L</strong> ({{ number_format($s['total_bbm_datang_kl'] ?? 0, 2, ',', '.') }} KL)<br>
+                                @if($pembelianDoLiter > 0)
+                                    Beli DO: <strong>{{ number_format($pembelianDoLiter, 0, ',', '.') }} L</strong> |
+                                @endif
+                                Masuk: <strong>{{ number_format($s['total_bbm_datang_liter'] ?? 0, 0, ',', '.') }} L</strong> ({{ number_format($s['total_bbm_datang_kl'] ?? 0, 2, ',', '.') }} KL)<br>
                                 Valuasi: <strong>{{ ($lgRp < 0 ? '-Rp ' : '+Rp ') . number_format(abs($lgRp), 0, ',', '.') }}</strong> ({{ number_format($s['total_losses_gain_persen'] ?? 0, 2, ',', '.') }}%)
                             </div>
                         </td>
@@ -451,15 +456,28 @@
                     </tbody>
                 </table>
 
-                @if(!empty($doPurchases))
+                @if(!empty($dailyDoPurchases) || !empty($doPurchases))
                     <table class="ledger">
                         <thead>
-                            <tr><th>Pembelian DO (Sheet DO)</th><th class="text-right">KL</th><th class="text-right">HPP/L</th></tr>
+                            <tr><th>Pembelian BBM / DO ({{ number_format($s['total_do_pembelian_kl'] ?? 0, 2, ',', '.') }} KL)</th><th class="text-right">KL</th><th class="text-right">Info</th></tr>
                         </thead>
                         <tbody>
+                            @if($pembelianDoLiter > 0)
+                                <tr class="zebra">
+                                    <td>Order Kolom Harian ({{ count($dailyDoPurchases) }}x order)</td>
+                                    <td class="text-right nowrap font-bold">{{ number_format($pembelianDoLiter / 1000, 2, ',', '.') }} KL</td>
+                                    <td class="text-right nowrap">{{ number_format($pembelianDoLiter, 0, ',', '.') }} L</td>
+                                </tr>
+                            @endif
                             @foreach($doPurchases as $do)
+                                @php $outOfPeriod = isset($do['in_period']) && $do['in_period'] === false; @endphp
                                 <tr>
-                                    <td>{{ $do['tanggal_raw'] ?: '-' }}</td>
+                                    <td>
+                                        {{ $do['tanggal_raw'] ?: '-' }}
+                                        @if($outOfPeriod)
+                                            <span class="pill-warn">Luar periode</span>
+                                        @endif
+                                    </td>
                                     <td class="text-right nowrap font-bold">{{ number_format($do['jumlah_kl'], 2, ',', '.') }} KL</td>
                                     <td class="text-right nowrap">Rp {{ number_format($do['harga_beli_per_liter'], 2, ',', '.') }}</td>
                                 </tr>
@@ -535,6 +553,7 @@
                 <th class="text-right">Jual (L)</th>
                 <th class="text-right">HJ (Rp)</th>
                 <th class="text-right">Omset (Rp)</th>
+                <th class="text-right">Beli (L)</th>
                 <th class="text-right">Masuk (L)</th>
                 <th class="text-right">Stok Akt</th>
                 <th class="text-right">Stok Teo</th>
@@ -554,13 +573,14 @@
                 @endphp
                 <tr class="{{ $rowClass }}">
                     <td class="nowrap font-bold">{{ \Carbon\Carbon::parse($row['tanggal'])->format('d/m') }}</td>
-                    <td>{{ \Illuminate\Support\Str::limit($row['operator'], 14) }}</td>
+                    <td>{{ \Illuminate\Support\Str::limit($row['operator'], 12) }}</td>
                     <td class="text-right nowrap">{{ number_format($row['totalisator_awal'], 1, ',', '.') }}</td>
                     <td class="text-right nowrap">{{ number_format($row['totalisator_akhir'], 1, ',', '.') }}</td>
                     <td class="text-right nowrap">{{ number_format($row['test_pump_liter'], 1, ',', '.') }}</td>
                     <td class="text-right font-bold nowrap">{{ number_format($row['penjualan_liter'], 2, ',', '.') }}</td>
                     <td class="text-right nowrap">{{ number_format($row['harga_jual'], 0, ',', '.') }}</td>
                     <td class="text-right nowrap">{{ number_format($row['penjualan_rp'], 0, ',', '.') }}</td>
+                    <td class="text-right nowrap font-bold ink-amber">{{ ($row['pembelian_do_liter'] ?? 0) > 0 ? number_format($row['pembelian_do_liter'], 0, ',', '.') : '-' }}</td>
                     <td class="text-right nowrap font-bold ink-green">{{ $row['bbm_datang_liter'] > 0 ? number_format($row['bbm_datang_liter'], 0, ',', '.') : '-' }}</td>
                     <td class="text-right nowrap">{{ $row['has_stok_aktual'] ? number_format($row['stok_akhir_aktual_liter'], 1, ',', '.') : '-' }}</td>
                     <td class="text-right nowrap">{{ number_format($row['stok_akhir_teoritis_liter'], 1, ',', '.') }}</td>
@@ -577,6 +597,7 @@
                 <td class="text-right nowrap">{{ number_format($s['total_liter_terjual'] ?? 0, 2, ',', '.') }}</td>
                 <td></td>
                 <td class="text-right nowrap">{{ number_format($omsetRp, 0, ',', '.') }}</td>
+                <td class="text-right nowrap ink-amber">{{ number_format($pembelianDoLiter, 0, ',', '.') }}</td>
                 <td class="text-right nowrap">{{ number_format($s['total_bbm_datang_liter'] ?? 0, 0, ',', '.') }}</td>
                 <td class="text-right nowrap">{{ number_format($s['stok_akhir_aktual_liter'] ?? 0, 1, ',', '.') }}</td>
                 <td class="text-right nowrap">{{ number_format($s['stok_akhir_teoritis_liter'] ?? 0, 1, ',', '.') }}</td>

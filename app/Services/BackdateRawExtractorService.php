@@ -284,9 +284,9 @@ class BackdateRawExtractorService
         string $sourceFilename = ''
     ): array {
         $dailySheet = self::findBestDailySheet($spreadsheet, $shop, $period, $candidateSheetNames);
-        $doRows = self::extractPembelianDoRows($spreadsheet);
+        $doRows = self::extractPembelianDoRows($spreadsheet, $period);
         $klbPrices = self::extractHeaderPricesFromSummarySheets($spreadsheet);
-        $salaryAndMonthlyExpenses = self::extractSupplementalMonthlyExpenses($spreadsheet, $period);
+        $salaryAndMonthlyExpenses = self::extractSupplementalMonthlyExpenses($spreadsheet, $shop, $period);
 
         $dailyExtraction = $dailySheet
             ? self::parseDailySheetRaw($dailySheet, $shop, $period)
@@ -656,13 +656,15 @@ class BackdateRawExtractorService
                 $map['tot_akhir'] = $c;
             }
 
-            if ((str_contains($label, 'toritis penjualan') || str_contains($label, 'penjualan liter')) && $map['vol_jual_excel'] === null) {
+            if (str_contains($label, 'aktual penjualan') && str_contains($label, 'volume')) {
                 $map['vol_jual_excel'] = $c;
-            } elseif (str_contains($label, 'aktual penjualan') && str_contains($label, 'volume') && $map['vol_jual_excel'] === null) {
+            } elseif ((str_contains($label, 'toritis penjualan') || str_contains($label, 'penjualan liter')) && $map['vol_jual_excel'] === null) {
                 $map['vol_jual_excel'] = $c;
             }
 
-            if ((str_contains($label, 'rp. penjualan') || (str_contains($label, 'penjualan') && str_contains($label, 'rupiah'))) && $map['rp_jual_excel'] === null && !str_contains($label, 'test pump')) {
+            if (str_contains($label, 'aktual penjualan') && (str_contains($label, 'rupiah') || str_contains($label, 'rp')) && !str_contains($label, 'test pump')) {
+                $map['rp_jual_excel'] = $c;
+            } elseif ((str_contains($label, 'rp. penjualan') || (str_contains($label, 'penjualan') && str_contains($label, 'rupiah'))) && $map['rp_jual_excel'] === null && !str_contains($label, 'test pump')) {
                 $map['rp_jual_excel'] = $c;
             }
 
@@ -836,7 +838,7 @@ class BackdateRawExtractorService
         return false;
     }
 
-    protected static function extractPembelianDoRows(Spreadsheet $spreadsheet): array
+    protected static function extractPembelianDoRows(Spreadsheet $spreadsheet, ?string $period = null): array
     {
         $doSheet = null;
         foreach ($spreadsheet->getAllSheets() as $sh) {
@@ -851,7 +853,7 @@ class BackdateRawExtractorService
         }
 
         $rows = [];
-        $highestRow = min($doSheet->getHighestRow(), 60);
+        $highestRow = min($doSheet->getHighestRow(), 120);
         for ($r = 2; $r <= $highestRow; $r++) {
             $tglRaw = self::safeCellValue($doSheet, 1, $r);
             $jumlahKl = self::readNumeric($doSheet, 2, $r);
@@ -870,8 +872,13 @@ class BackdateRawExtractorService
                 $hargaPerLiter = round($totalKotor / ($jumlahKl * 1000), 3);
             }
 
+            $rowPeriod = self::resolveDoRowPeriod($tglRaw);
+            $inPeriod = empty($period) || $period === 'Multi-Periode' || $rowPeriod === null || $rowPeriod === $period;
+
             $rows[] = [
                 'tanggal_raw' => is_string($tglRaw) ? trim($tglRaw) : (string) $tglRaw,
+                'row_period' => $rowPeriod,
+                'in_period' => $inPeriod,
                 'jumlah_kl' => round($jumlahKl, 2),
                 'total_kotor' => $totalKotor,
                 'total_nominal' => $totalNominal > 0 ? $totalNominal : $totalKotor,
@@ -880,6 +887,37 @@ class BackdateRawExtractorService
         }
 
         return $rows;
+    }
+
+    protected static function resolveDoRowPeriod($tglRaw): ?string
+    {
+        if (empty($tglRaw)) {
+            return null;
+        }
+        if (is_numeric($tglRaw) && $tglRaw >= 42000 && $tglRaw <= 55000) {
+            try {
+                return ExcelDate::excelToDateTimeObject((int) $tglRaw)->format('Y-m');
+            } catch (\Throwable) {
+                return null;
+            }
+        }
+        if (!is_string($tglRaw)) {
+            return null;
+        }
+        $normalized = strtr(strtolower(trim($tglRaw)), [
+            'januari' => 'january', 'februari' => 'february', 'maret' => 'march',
+            'mei' => 'may', 'juni' => 'june', 'juli' => 'july',
+            'agustus' => 'august', 'agu' => 'aug', 'oktober' => 'october',
+            'okt' => 'oct', 'november' => 'november', 'desember' => 'december', 'des' => 'dec',
+        ]);
+        try {
+            $dt = Carbon::parse($normalized);
+            if ($dt->year >= 2015 && $dt->year <= 2035) {
+                return $dt->format('Y-m');
+            }
+        } catch (\Throwable) {
+        }
+        return null;
     }
 
     protected static function extractHeaderPricesFromSummarySheets(Spreadsheet $spreadsheet): array
@@ -938,7 +976,7 @@ class BackdateRawExtractorService
         ];
     }
 
-    protected static function extractSupplementalMonthlyExpenses(Spreadsheet $spreadsheet, ?string $period): array
+    protected static function extractSupplementalMonthlyExpenses(Spreadsheet $spreadsheet, ?Shop $shop = null, ?string $period = null): array
     {
         $gajiOperator = 0.0;
         $gajiAdmin = 0.0;
@@ -979,18 +1017,18 @@ class BackdateRawExtractorService
                         continue;
                     }
 
-                    if (
+                    if (preg_match('/^(?:\d+\.\s*)?(?:gaji\s+)?admin\b/i', $low)) {
+                        $foundAdmin = $num;
+                        $source = $sh->getTitle();
+                    } elseif (
                         str_contains($low, 'total gaji') ||
                         str_contains($low, 'pengeluaran gaji') ||
-                        preg_match('/^(?:\d+\.\s*)?gaji\s*(?:\d+\s+)?(operator|karyawan)/i', $low)
+                        preg_match('/^(?:\d+\.\s*)?gaji\s*(?:\d+\s+)?(operator|karyawan|opr)\b/i', $low)
                     ) {
                         $explicitTotalGaji = $num;
                         $source = $sh->getTitle();
-                    } elseif (preg_match('/^(?:\d+\.\s*)?gaji\s*(?:\d+\s+)?(wiki|andre|erik|kaka|ardan|ruri)/i', $low)) {
+                    } elseif (preg_match('/^(?:\d+\.\s*)?gaji\s+\S+/i', $low) && !str_contains($low, 'admin') && !str_contains($low, 'bersih')) {
                         $opSum += $num;
-                        $source = $sh->getTitle();
-                    } elseif (preg_match('/^(?:\d+\.\s*)?(?:gaji\s+)?admin\b/i', $low)) {
-                        $foundAdmin = $num;
                         $source = $sh->getTitle();
                     }
                 }
@@ -999,7 +1037,55 @@ class BackdateRawExtractorService
             if ($explicitTotalGaji > 0 || $opSum > 0 || $foundAdmin > 0) {
                 $gajiOperator = $explicitTotalGaji > 0 ? $explicitTotalGaji : $opSum;
                 $gajiAdmin = $foundAdmin;
-                break;
+                if ($gajiOperator > 0) {
+                    break;
+                }
+            }
+        }
+
+        if ($gajiOperator <= 0) {
+            foreach ($spreadsheet->getAllSheets() as $sh) {
+                $titleLow = strtolower($sh->getTitle());
+                if (!str_contains($titleLow, 'gaji')) {
+                    continue;
+                }
+                if ($shop) {
+                    $sheetShop = BackdateExcelSummaryService::detectOutletFromSheetNameOnly($sh->getTitle(), collect([$shop]));
+                    $allShopsCount = $spreadsheet->getSheetCount();
+                    if (!$sheetShop && $allShopsCount > 5) {
+                        continue;
+                    }
+                }
+
+                $rows = self::readSheetSliceSafe($sh, 40, 30);
+                $takeHomeSum = 0.0;
+                $gajiBulananSum = 0.0;
+                foreach ($rows as $r) {
+                    foreach ($r as $cIdx => $cellVal) {
+                        if (!is_string($cellVal)) {
+                            continue;
+                        }
+                        $low = strtolower(trim($cellVal));
+                        if (str_contains($low, 'take home pay')) {
+                            $val = self::firstAmountNearCell($r, $cIdx, 6);
+                            if ($val >= 10000) {
+                                $takeHomeSum += $val;
+                            }
+                        } elseif (str_contains($low, 'gaji bulanan')) {
+                            $val = self::firstAmountNearCell($r, $cIdx, 6);
+                            if ($val >= 10000) {
+                                $gajiBulananSum += $val;
+                            }
+                        }
+                    }
+                }
+
+                $fallbackOp = $takeHomeSum > 0 ? $takeHomeSum : $gajiBulananSum;
+                if ($fallbackOp > 0) {
+                    $gajiOperator = $fallbackOp;
+                    $source = $source ? ($source . ' + ' . $sh->getTitle()) : $sh->getTitle();
+                    break;
+                }
             }
         }
 
@@ -1010,9 +1096,9 @@ class BackdateRawExtractorService
         ];
     }
 
-    protected static function firstAmountNearCell(array $row, int $labelColIndex): float
+    protected static function firstAmountNearCell(array $row, int $labelColIndex, int $maxLookahead = 15): float
     {
-        for ($i = $labelColIndex + 1; $i <= min($labelColIndex + 15, count($row) - 1); $i++) {
+        for ($i = $labelColIndex + 1; $i <= min($labelColIndex + $maxLookahead, count($row) - 1); $i++) {
             $v = $row[$i] ?? null;
             if ($v === null || $v === '') {
                 continue;

@@ -55,6 +55,10 @@ class BackdateExcelSummaryService
         } elseif (strpos($clean, ',') !== false) {
             if (preg_match('/^\d{1,3}(,\d{3})+$/', $clean)) {
                 $clean = str_replace(',', '', $clean);
+            } elseif (substr_count($clean, ',') > 1) {
+                $parts = explode(',', $clean);
+                $last = array_pop($parts);
+                $clean = implode('', $parts) . '.' . $last;
             } else {
                 $clean = str_replace(',', '.', $clean);
             }

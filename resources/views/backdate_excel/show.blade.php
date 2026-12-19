@@ -7,7 +7,9 @@
     $s = $summary['summary'] ?? [];
     $segments = $summary['segments'] ?? [];
     $dailyRows = $summary['daily_rows'] ?? [];
+    $dailyDoPurchases = $summary['daily_do_purchases'] ?? [];
     $doPurchases = $summary['do_purchases'] ?? [];
+    $pembelianDoLiter = floatval($s['total_pembelian_do_liter'] ?? array_sum(array_column($dailyRows, 'pembelian_do_liter')));
     $fieldAudit = $summary['field_audit'] ?? [];
     $rincianBiaya = $s['pengeluaran_harian_rincian'] ?? [];
 
@@ -392,6 +394,9 @@
           {{ ($lgLiter > 0 ? '+' : '') . number_format($lgLiter, 2, ',', '.') }} ℓ
         </div>
         <div class="bd-stat-sub">
+          @if($pembelianDoLiter > 0)
+            Beli DO: <strong>{{ number_format($pembelianDoLiter, 0, ',', '.') }} ℓ</strong> ({{ number_format($pembelianDoLiter / 1000, 2, ',', '.') }} KL) |
+          @endif
           BBM Masuk: <strong>{{ number_format($s['total_bbm_datang_liter'] ?? 0, 0, ',', '.') }} ℓ</strong> ({{ number_format($s['total_bbm_datang_kl'] ?? 0, 2, ',', '.') }} KL)<br>
           Valuasi: <strong>{{ ($lgRp < 0 ? '-Rp ' : '+Rp ') . number_format(abs($lgRp), 0, ',', '.') }}</strong> ({{ number_format($s['total_losses_gain_persen'] ?? 0, 2, ',', '.') }}%)
         </div>
@@ -473,32 +478,55 @@
           </table>
         </div>
 
-        @if(!empty($doPurchases))
+        @if(!empty($dailyDoPurchases) || !empty($doPurchases))
           <div class="bd-section-head mt-3">
-            <h2 class="bd-section-title">2. Catatan Sheet Pembelian DO ({{ $s['total_do_pembelian_kl'] ?? 0 }} KL)</h2>
+            <h2 class="bd-section-title">2. Pembelian BBM &amp; Catatan DO ({{ number_format($s['total_do_pembelian_kl'] ?? 0, 2, ',', '.') }} KL)</h2>
+            <span style="font-size: 12px; color: #475569;">
+              Masuk Tangki: <strong>{{ number_format($s['total_bbm_datang_liter'] ?? 0, 0, ',', '.') }} ℓ</strong>
+            </span>
           </div>
-          <div class="table-responsive">
-            <table class="bd-table">
-              <thead>
-                <tr>
-                  <th>Tanggal DO</th>
-                  <th class="text-right">Volume (KL)</th>
-                  <th class="text-right">Harga Tebus / Liter</th>
-                  <th class="text-right">Total Nominal</th>
-                </tr>
-              </thead>
-              <tbody>
-                @foreach($doPurchases as $do)
-                  <tr>
-                    <td>{{ $do['tanggal_raw'] ?: '-' }}</td>
-                    <td class="text-right font-weight-bold">{{ number_format($do['jumlah_kl'], 2, ',', '.') }} KL</td>
-                    <td class="text-right">Rp {{ number_format($do['harga_beli_per_liter'], 2, ',', '.') }}</td>
-                    <td class="text-right">Rp {{ number_format($do['total_nominal'], 0, ',', '.') }}</td>
-                  </tr>
+          @if(!empty($dailyDoPurchases))
+            <div class="mb-2" style="font-size: 12px; color: #334155;">
+              <strong>Pembelian BBM (Sheet Harian):</strong> {{ number_format($pembelianDoLiter, 0, ',', '.') }} ℓ ({{ number_format($pembelianDoLiter / 1000, 2, ',', '.') }} KL dalam {{ count($dailyDoPurchases) }} kali order)
+              <div class="d-flex flex-wrap mt-1" style="gap: 4px;">
+                @foreach($dailyDoPurchases as $ddo)
+                  <span style="background: #fffbeb; border: 1px solid #fde68a; color: #92400e; border-radius: 5px; padding: 2px 7px; font-size: 11px;">
+                    {{ \Carbon\Carbon::parse($ddo['tanggal'])->format('d M') }}: <strong>{{ number_format($ddo['liter'], 0, ',', '.') }} ℓ</strong>
+                  </span>
                 @endforeach
-              </tbody>
-            </table>
-          </div>
+              </div>
+            </div>
+          @endif
+          @if(!empty($doPurchases))
+            <div class="table-responsive">
+              <table class="bd-table">
+                <thead>
+                  <tr>
+                    <th>Catatan Sheet DO</th>
+                    <th class="text-right">Volume (KL)</th>
+                    <th class="text-right">Harga Tebus / Liter</th>
+                    <th class="text-right">Total Nominal</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @foreach($doPurchases as $do)
+                    @php $outOfPeriod = isset($do['in_period']) && $do['in_period'] === false; @endphp
+                    <tr>
+                      <td>
+                        {{ $do['tanggal_raw'] ?: '-' }}
+                        @if($outOfPeriod)
+                          <span class="bd-badge-warn ml-1">Di luar periode {{ $summary['period'] ?? '' }}</span>
+                        @endif
+                      </td>
+                      <td class="text-right font-weight-bold">{{ number_format($do['jumlah_kl'], 2, ',', '.') }} KL</td>
+                      <td class="text-right">Rp {{ number_format($do['harga_beli_per_liter'], 2, ',', '.') }}</td>
+                      <td class="text-right">Rp {{ number_format($do['total_nominal'], 0, ',', '.') }}</td>
+                    </tr>
+                  @endforeach
+                </tbody>
+              </table>
+            </div>
+          @endif
         @endif
       </div>
     </div>
@@ -594,7 +622,7 @@
       </div>
       <div class="d-flex flex-wrap align-items-center" style="gap: 6px;" role="group" aria-label="Filter baris harian">
         <button type="button" class="bd-filter-btn active" onclick="filterDailyRows('all', this)">Semua ({{ count($dailyRows) }})</button>
-        <button type="button" class="bd-filter-btn" onclick="filterDailyRows('delivery', this)">BBM Masuk</button>
+        <button type="button" class="bd-filter-btn" onclick="filterDailyRows('delivery', this)">DO / BBM Masuk</button>
         <button type="button" class="bd-filter-btn" onclick="filterDailyRows('losses', this)">Losses</button>
         <button type="button" class="bd-filter-btn" onclick="filterDailyRows('expense', this)">Ada Biaya</button>
       </div>
@@ -613,6 +641,7 @@
             <th class="text-right">Jual Excel (ℓ)</th>
             <th class="text-right">Harga Jual</th>
             <th class="text-right">Omset Sistem</th>
+            <th class="text-right">Beli DO (ℓ)</th>
             <th class="text-right">BBM Masuk</th>
             <th class="text-right">Stik / Stok Aktual</th>
             <th class="text-right">Stok Teoritis</th>
@@ -624,14 +653,16 @@
         <tbody>
           @forelse($dailyRows as $row)
             @php
+                $hasDoOrder = ($row['pembelian_do_liter'] ?? 0) > 0;
                 $isDelivery = $row['bbm_datang_liter'] > 0;
+                $hasSupplyEvent = $isDelivery || $hasDoOrder;
                 $isLoss = $row['has_stok_aktual'] && $row['losses_gain_liter'] < 0;
                 $isHighLoss = $row['has_stok_aktual'] && $row['losses_gain_liter'] <= -10;
                 $hasExpense = $row['pengeluaran_rp'] > 0;
                 $rowCls = $isDelivery ? 'bd-row-delivery' : ($isHighLoss ? 'bd-row-alert' : '');
             @endphp
             <tr class="{{ $rowCls }}"
-                data-delivery="{{ $isDelivery ? '1' : '0' }}"
+                data-delivery="{{ $hasSupplyEvent ? '1' : '0' }}"
                 data-loss="{{ $isLoss ? '1' : '0' }}"
                 data-expense="{{ $hasExpense ? '1' : '0' }}">
               <td class="text-nowrap font-weight-bold">{{ \Carbon\Carbon::parse($row['tanggal'])->format('d M Y') }}</td>
@@ -650,6 +681,7 @@
               </td>
               <td class="text-right">Rp {{ number_format($row['harga_jual'], 0, ',', '.') }}</td>
               <td class="text-right font-weight-bold">Rp {{ number_format($row['penjualan_rp'], 0, ',', '.') }}</td>
+              <td class="text-right font-weight-bold" style="color: #b45309;">{{ $hasDoOrder ? number_format($row['pembelian_do_liter'], 0, ',', '.') . ' ℓ' : '-' }}</td>
               <td class="text-right font-weight-bold" style="color: #047857;">{{ $row['bbm_datang_liter'] > 0 ? number_format($row['bbm_datang_liter'], 0, ',', '.') . ' ℓ' : '-' }}</td>
               <td class="text-right">
                 @if($row['has_stok_aktual'])
@@ -678,7 +710,7 @@
               <td class="text-right">Rp {{ number_format($row['total_setoran_rp'], 0, ',', '.') }}</td>
             </tr>
           @empty
-            <tr><td colspan="15" class="text-center text-muted py-4">Tidak ada baris harian yang terbaca dari file Excel ini.</td></tr>
+            <tr><td colspan="16" class="text-center text-muted py-4">Tidak ada baris harian yang terbaca dari file Excel ini.</td></tr>
           @endforelse
         </tbody>
         @if(!empty($dailyRows))
@@ -690,6 +722,7 @@
               <td class="text-right">{{ number_format($s['total_liter_excel'] ?? 0, 2, ',', '.') }} ℓ</td>
               <td></td>
               <td class="text-right">Rp {{ number_format($omsetRp, 0, ',', '.') }}</td>
+              <td class="text-right" style="color: #b45309;">{{ number_format($pembelianDoLiter, 0, ',', '.') }} ℓ</td>
               <td class="text-right">{{ number_format($s['total_bbm_datang_liter'] ?? 0, 0, ',', '.') }} ℓ</td>
               <td class="text-right">{{ number_format($s['stok_akhir_aktual_liter'] ?? 0, 2, ',', '.') }} ℓ</td>
               <td class="text-right">{{ number_format($s['stok_akhir_teoritis_liter'] ?? 0, 2, ',', '.') }} ℓ</td>

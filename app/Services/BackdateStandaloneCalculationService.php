@@ -211,8 +211,22 @@ class BackdateStandaloneCalculationService
         $firstRow = !empty($dailyRows) ? $dailyRows[0] : null;
         $lastRow = !empty($dailyRows) ? end($dailyRows) : null;
 
+        $doPurchasesInPeriod = array_values(array_filter($doPurchases, fn($d) => !isset($d['in_period']) || $d['in_period'] === true));
         $totalDoSheetKl = round(array_sum(array_column($doPurchases, 'jumlah_kl')), 2);
-        $doKl = $totalDoSheetKl > 0 ? $totalDoSheetKl : round($sumPembelianDoKolom / 1000, 2);
+        $doSheetInPeriodKl = round(array_sum(array_column($doPurchasesInPeriod, 'jumlah_kl')), 2);
+        $pembelianDoKolomKl = round($sumPembelianDoKolom / 1000, 2);
+        $doKl = $sumPembelianDoKolom > 0 ? $pembelianDoKolomKl : ($doSheetInPeriodKl > 0 ? $doSheetInPeriodKl : $totalDoSheetKl);
+
+        $dailyDoPurchases = [];
+        foreach ($dailyRows as $dr) {
+            if (($dr['pembelian_do_liter'] ?? 0) > 0) {
+                $dailyDoPurchases[] = [
+                    'tanggal' => $dr['tanggal'],
+                    'liter' => round($dr['pembelian_do_liter'], 3),
+                    'kl' => round($dr['pembelian_do_liter'] / 1000, 2),
+                ];
+            }
+        }
 
         $fieldAudit = self::buildFieldAudit($rawPayload, $dailyRows, $priceSourceCounts, $supplemental);
 
@@ -242,6 +256,11 @@ class BackdateStandaloneCalculationService
                 'total_omset_excel_rp' => $sumOmsetExcelRp,
                 'total_bbm_datang_liter' => $sumBbmDatang,
                 'total_bbm_datang_kl' => round($sumBbmDatang / 1000, 2),
+                'total_pembelian_do_liter' => $sumPembelianDoKolom,
+                'total_pembelian_do_kl' => $pembelianDoKolomKl,
+                'total_do_sheet_kl' => $totalDoSheetKl,
+                'total_do_sheet_in_period_kl' => $doSheetInPeriodKl,
+                'selisih_pembelian_vs_masuk_liter' => round($sumPembelianDoKolom - $sumBbmDatang, 3),
                 'total_do_pembelian_kl' => $doKl,
                 'stok_awal_liter' => $firstRow['stok_awal_liter'] ?? 0.0,
                 'stok_akhir_teoritis_liter' => $lastRow['stok_akhir_teoritis_liter'] ?? 0.0,
@@ -267,6 +286,7 @@ class BackdateStandaloneCalculationService
             ],
             'segments' => $segments,
             'daily_rows' => $dailyRows,
+            'daily_do_purchases' => $dailyDoPurchases,
             'do_purchases' => $doPurchases,
             'field_audit' => $fieldAudit,
         ];
@@ -541,6 +561,7 @@ class BackdateStandaloneCalculationService
             $checkCol('test_pump', 'Test Pump', 'pengurang keluaran nozzle'),
             $checkCol('bbm_keluar_lain', 'Kirim / Keluar Lain', 'pengurang stok non-penjualan'),
             $checkCol('vol_jual_excel', 'Penjualan Tercatat di Excel', 'pembanding audit selisih'),
+            $checkCol('pembelian_do', 'Pembelian BBM / DO Harian', 'order pembelian DO harian'),
             $checkCol('bbm_datang', 'Terima BBM / Curah', 'penambah stok tangki'),
             [
                 'field' => 'Stik / Stok Akhir Fisik',
