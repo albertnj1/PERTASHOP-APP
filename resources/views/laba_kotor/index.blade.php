@@ -23,7 +23,7 @@
             </div>
         </div>
         </div>
-        @include('partials.backdate_mode_switch', ['modeType' => 'laba_kotor', 'operationalTarget' => '#op-table-wrap'])
+        @include('partials.backdate_mode_switch', ['modeType' => 'laba_kotor', 'operationalTarget' => '#op-table-wrap', 'shopSelectSelector' => '.metrics-card select[name="shop_id"]'])
         <div class="table-responsive-lg" id="op-table-wrap">
             <table id="table" class="table table-bordered" style="width: 100%;">
             </table>

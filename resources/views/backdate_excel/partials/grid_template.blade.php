@@ -191,23 +191,41 @@
   {{-- Status Auto-Sambung & Edit Mode --}}
   <div id="bdg-context-banner" class="alert alert-info py-2 px-3 mb-3 d-none" style="font-size: 12.5px; border-radius: 8px;"></div>
 
+  {{-- Panduan Singkat & Rumus Hitung --}}
+  <details class="mb-3" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px 12px;">
+    <summary style="cursor:pointer; font-size:12.5px; font-weight:700; color:#14261b;">
+      <i class="fas fa-info-circle text-success mr-1"></i> Cara Isi &amp; Rumus Hitung Otomatis (Klik untuk lihat)
+    </summary>
+    <div class="mt-2 pt-2" style="border-top:1px solid #e2e8f0; font-size:12px; color:#334155; line-height:1.55;">
+      <strong>Alur Pengisian:</strong> (1) Isi <strong>Saldo Awal</strong> &amp; <strong>Harga Beli/Jual</strong> di kotak atas (kosongan, tidak menarik data Master DB; hanya otomatis menyambung jika bulan sebelumnya sudah ada di Arsip Backdate). (2) Klik kolom putih di tabel harian lalu <strong>Ctrl+V langsung dari Excel</strong>. (3) Cek hasil Laba Kotor, Laba Bersih &amp; Modal di bawah, lalu klik <strong>Simpan Arsip Backdate</strong>.<br>
+      <strong>Rumus Sistem:</strong>
+      <code>Jual (ℓ) = Tot. Akhir - Tot. Awal - Test Pump - Keluar Lain</code> &bull;
+      <code>Riil Jual (Rp) = Jual (ℓ) × Harga Jual</code> &bull;
+      <code>Stok Teoritis = Stok Awal + Terima BBM - Jual (ℓ)</code> &bull;
+      <code>Stok Aktual = Stik Akhir (cm) × Skala</code> &bull;
+      <code>L/G = Stok Aktual - Stok Teoritis</code> &bull;
+      <code>Laba Kotor = (Omset + Nilai Stok Akhir) - (Nilai Stok Awal + Nilai Terima BBM)</code> &bull;
+      <code>Laba Bersih = Laba Kotor - (Pengeluaran Harian + Gaji &amp; THR + Gaji Admin)</code>.
+    </div>
+  </details>
+
   {{-- Header Saldo Awal & Harga BBM --}}
   <div class="row mb-3">
     <div class="col-lg-7 mb-3 mb-lg-0">
       <div class="bdg-card h-100">
-        <div class="bdg-section-title">1. Saldo Awal Periode &amp; Konfigurasi Tangki</div>
+        <div class="bdg-section-title">1. Saldo Awal Periode &amp; Konfigurasi Tangki (Kosong / Manual)</div>
         <div class="row">
           <div class="col-6 col-md-4 mb-2">
             <label class="small font-weight-bold mb-1">Tot. Awal Tgl 1</label>
-            <input type="number" step="0.001" id="bdg-open-tot" class="form-control form-control-sm bdg-recalc" value="0">
+            <input type="number" step="0.001" id="bdg-open-tot" class="form-control form-control-sm bdg-recalc" placeholder="0">
           </div>
           <div class="col-6 col-md-4 mb-2">
             <label class="small font-weight-bold mb-1">Stok Awal (ℓ)</label>
-            <input type="number" step="0.001" id="bdg-open-stok" class="form-control form-control-sm bdg-recalc" value="0">
+            <input type="number" step="0.001" id="bdg-open-stok" class="form-control form-control-sm bdg-recalc" placeholder="0">
           </div>
           <div class="col-6 col-md-4 mb-2">
             <label class="small font-weight-bold mb-1">HPP Stok Awal (Rp/ℓ)</label>
-            <input type="number" step="0.001" id="bdg-open-hpp" class="form-control form-control-sm bdg-recalc" value="0">
+            <input type="number" step="0.001" id="bdg-open-hpp" class="form-control form-control-sm bdg-recalc" placeholder="0">
           </div>
           <div class="col-6 col-md-3 mb-2 mb-md-0">
             <label class="small font-weight-bold mb-1">Skala (ℓ/cm)</label>
@@ -661,15 +679,17 @@
         biaya += parseNum(tr.find(`[data-field="${k}"]`).val());
       });
 
-      tr.find('[data-calc="penjualan_liter"]').text(fmtNum(jualLiter, 2));
-      tr.find('[data-calc="penjualan_rp"]').text(fmtRp(jualRp));
-      tr.find('[data-calc="stok_teoritis"]').text(fmtNum(stokTeoritis, 2));
-      tr.find('[data-calc="stok_aktual"]').text(fmtNum(stokAktual, 2));
+      const isUntouched = totAkhir <= 0 && datang <= 0 && !hasStik && beliDo <= 0 && testPump <= 0 && keluarLain <= 0;
+
+      tr.find('[data-calc="penjualan_liter"]').text(isUntouched ? '-' : fmtNum(jualLiter, 2));
+      tr.find('[data-calc="penjualan_rp"]').text(isUntouched ? '-' : fmtRp(jualRp));
+      tr.find('[data-calc="stok_teoritis"]').text(isUntouched ? '-' : fmtNum(stokTeoritis, 2));
+      tr.find('[data-calc="stok_aktual"]').text(isUntouched ? '-' : fmtNum(stokAktual, 2));
       const lgTd = tr.find('[data-calc="losses_gain"]');
-      lgTd.text((lg > 0 ? '+' : '') + fmtNum(lg, 2))
+      lgTd.text(isUntouched ? '-' : ((lg > 0 ? '+' : '') + fmtNum(lg, 2)))
           .removeClass('bdg-calc-neg bdg-calc-pos')
-          .addClass(lg < -0.005 ? 'bdg-calc-neg' : (lg > 0.005 ? 'bdg-calc-pos' : ''));
-      tr.find('[data-calc="total_biaya"]').text(fmtRp(biaya));
+          .addClass(!isUntouched && lg < -0.005 ? 'bdg-calc-neg' : (!isUntouched && lg > 0.005 ? 'bdg-calc-pos' : ''));
+      tr.find('[data-calc="total_biaya"]').text(biaya > 0 ? fmtRp(biaya) : '-');
 
       sumLiter += jualLiter;
       sumOmset += jualRp;
@@ -796,24 +816,28 @@
           banner.addClass('d-none');
         }
         $('#bdg-skala').val(res.shop.skala || 21.49);
-        $('#bdg-open-tot').val(res.opening.totalisator_awal || 0);
-        $('#bdg-open-stok').val(res.opening.stok_awal || 0);
-        $('#bdg-open-hpp').val(res.opening.harga_beli_stok_awal || res.default_price.harga_beli || 0);
-        $('#bdg-open-modal').val(res.opening.saldo_awal_modal || 0);
-        $('#bdg-open-do').val(res.opening.sisa_do_awal_kl || 0);
-        $('#bdg-open-unsetor').val(res.opening.belum_disetor_awal || 0);
+        $('#bdg-open-tot').val(res.opening.totalisator_awal > 0 ? res.opening.totalisator_awal : '');
+        $('#bdg-open-stok').val(res.opening.stok_awal > 0 ? res.opening.stok_awal : '');
+        $('#bdg-open-hpp').val(res.opening.harga_beli_stok_awal > 0 ? res.opening.harga_beli_stok_awal : '');
+        $('#bdg-open-modal').val(res.opening.saldo_awal_modal > 0 ? res.opening.saldo_awal_modal : '');
+        $('#bdg-open-do').val(res.opening.sisa_do_awal_kl > 0 ? res.opening.sisa_do_awal_kl : '');
+        $('#bdg-open-unsetor').val(res.opening.belum_disetor_awal !== 0 ? res.opening.belum_disetor_awal : '');
 
         $('#bdg-price-list').empty();
-        addPriceRow(res.bulan_tahun + '-01', res.default_price.harga_beli, res.default_price.harga_jual);
+        addPriceRow(
+          res.bulan_tahun + '-01',
+          res.default_price.harga_beli > 0 ? res.default_price.harga_beli : '',
+          res.default_price.harga_jual > 0 ? res.default_price.harga_jual : ''
+        );
         $('#bdg-gaji-mode').val('auto');
-        $('#bdg-thr-op').val(0);
-        $('#bdg-gaji-admin').val(500000);
+        $('#bdg-thr-op').val('');
+        $('#bdg-gaji-admin').val('');
         $('#bdg-alokasi-pct').val(10);
-        $('#bdg-bunga-bank').val(0);
-        $('#bdg-pajak-bank').val(0);
-        $('#bdg-kas-kecil').val(0);
-        $('#bdg-piutang-akhir').val(0);
-        $('#bdg-real-bank').val(0);
+        $('#bdg-bunga-bank').val('');
+        $('#bdg-pajak-bank').val('');
+        $('#bdg-kas-kecil').val('');
+        $('#bdg-piutang-akhir').val('');
+        $('#bdg-real-bank').val('');
 
         renderEmptyMonth(res.bulan_tahun, shiftsPerDay);
       }

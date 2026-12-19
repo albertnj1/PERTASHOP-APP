@@ -82,16 +82,18 @@ class BackdateGridTemplateService
 
         $prevMeta = null;
         $opening = [
-            'totalisator_awal' => floatval($shop->totalisator_awal ?? 0),
-            'stok_awal' => floatval($shop->stok_awal ?? ($shop->stik_awal > 0 ? round($shop->stik_awal * $skala, 2) : 0)),
+            'totalisator_awal' => 0.0,
+            'stok_awal' => 0.0,
             'harga_beli_stok_awal' => 0.0,
-            'saldo_awal_modal' => floatval($shop->modal_awal ?? 0),
+            'saldo_awal_modal' => 0.0,
             'sisa_do_awal_kl' => 0.0,
-            'belum_disetor_awal' => floatval($shop->uang_belum_disetor_awal ?? 0),
+            'belum_disetor_awal' => 0.0,
         ];
 
-        $defaultPrice = self::resolveDefaultPrice($shop, $periodCarbon);
-        $opening['harga_beli_stok_awal'] = $defaultPrice['harga_beli'];
+        $defaultPrice = [
+            'harga_beli' => 0.0,
+            'harga_jual' => 0.0,
+        ];
 
         if ($prevFile && is_array($prevFile->processing_result)) {
             $prevRes = $prevFile->processing_result;
@@ -103,9 +105,17 @@ class BackdateGridTemplateService
             $prevTotAkhir = floatval($prevSum['totalisator_akhir'] ?? 0);
             $prevStokAkhir = floatval($prevSum['stok_akhir_aktual_liter'] ?? $prevSum['stok_akhir_teoritis_liter'] ?? 0);
             $prevHargaBeli = floatval($lastSeg['harga_beli'] ?? 0);
+            $prevHargaJual = floatval($lastSeg['harga_jual'] ?? 0);
             $prevModalAkhir = floatval($prevModal['saldo_akhir_modal_rp'] ?? 0);
             $prevSisaDo = floatval($prevModal['sisa_do_maos_kl'] ?? 0);
             $prevBelumDisetor = floatval($prevModal['belum_disetor_akhir_rp'] ?? 0);
+
+            if ($prevHargaBeli > 0) {
+                $defaultPrice['harga_beli'] = $prevHargaBeli;
+            }
+            if ($prevHargaJual > 0) {
+                $defaultPrice['harga_jual'] = $prevHargaJual;
+            }
 
             if ($prevTotAkhir > 0) {
                 $opening['totalisator_awal'] = $prevTotAkhir;

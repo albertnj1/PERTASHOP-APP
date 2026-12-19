@@ -2,6 +2,7 @@
 @php
     $modeType = $modeType ?? 'monthly';
     $operationalTarget = $operationalTarget ?? '#op-table-wrap';
+    $shopSelectSelector = $shopSelectSelector ?? '';
 @endphp
 
 <style>
@@ -85,7 +86,7 @@
   </div>
 
   <div id="bd-switch-filters" style="display:none; align-items:center; gap:8px;">
-    <select id="bd-switch-year" class="form-control form-control-sm" onchange="bdFetchArchiveData()" style="width:120px; border-radius:6px;">
+    <select id="bd-switch-year" class="form-control form-control-sm" onchange="bdFetchArchiveData()" style="min-width:145px; width:auto; border-radius:6px;">
       <option value="">Semua Tahun</option>
     </select>
     <span class="badge" style="background:#dcfce7; color:#065f46; font-size:11px; padding:5px 9px; border-radius:6px;">
@@ -110,6 +111,7 @@
 (function() {
   const MODE_TYPE = @json($modeType);
   const OP_TARGET = @json($operationalTarget);
+  const SHOP_SELECTOR = @json($shopSelectSelector);
   const ARCHIVE_URL = @json(route('backdate-excel-files.archive-data'));
   let currentMode = 'operational';
   let yearsLoaded = false;
@@ -176,7 +178,7 @@
   }
 
   window.bdFetchArchiveData = function() {
-    const shopSel = $('select[name="shop_id"]').first();
+    const shopSel = SHOP_SELECTOR ? $(SHOP_SELECTOR).first() : $();
     const shopId = shopSel.length ? shopSel.val() : '';
     const year = $('#bd-switch-year').val() || '';
 
@@ -195,12 +197,22 @@
     });
   };
 
+  function setOpVisible(visible) {
+    document.querySelectorAll(OP_TARGET).forEach(el => {
+      if (visible) {
+        el.style.removeProperty('display');
+      } else {
+        el.style.setProperty('display', 'none', 'important');
+      }
+    });
+  }
+
   window.bdSwitchDataMode = function(mode) {
     currentMode = mode;
     if (mode === 'backdate') {
       $('#bd-pill-op').removeClass('active');
       $('#bd-pill-bd').addClass('active');
-      $(OP_TARGET).hide();
+      setOpVisible(false);
       $('#bd-switch-filters').css('display', 'flex');
       $('#bd-switch-panel').show();
       window.bdFetchArchiveData();
@@ -209,15 +221,17 @@
       $('#bd-pill-op').addClass('active');
       $('#bd-switch-filters').hide();
       $('#bd-switch-panel').hide();
-      $(OP_TARGET).show();
+      setOpVisible(true);
     }
   };
 
-  $(document).on('change', 'select[name="shop_id"]', function() {
-    if (currentMode === 'backdate') {
-      window.bdFetchArchiveData();
-    }
-  });
+  if (SHOP_SELECTOR) {
+    $(document).on('change', SHOP_SELECTOR, function() {
+      if (currentMode === 'backdate') {
+        window.bdFetchArchiveData();
+      }
+    });
+  }
 })();
 </script>
 @endpush
