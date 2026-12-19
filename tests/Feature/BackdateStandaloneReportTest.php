@@ -265,8 +265,10 @@ class BackdateStandaloneReportTest extends TestCase
         $lk->setTitle('KLB Stok-Penjualan-Laba Ktr');
         $lk->setCellValue('B6', 'Harga Beli 1 : Rp 11,376,29 ,-');
         $lk->setCellValue('F6', 'Harga Jual 1 : Rp 12.200 ,-');
+        $lk->setCellValue('B7', 'Harga Beli 2 : Rp 15.334,81 ,-');
+        $lk->setCellValue('F7', 'Harga Jual 2 : Rp 16.150 ,-');
 
-        // Sheet Laba Bersih punya admin 500k tetapi operator = 0, sedangkan sheet Gaji punya Take Home Pay
+        // Sheet Laba Bersih punya admin 500k tetapi operator = 0, sedangkan sheet Gaji punya Take Home Pay berulang (baris 9 & baris 19)
         $lb = $ss->createSheet();
         $lb->setTitle('KLB Laba Bersih');
         $lb->setCellValue('B9', '1. GAJI 1 OPERATOR');
@@ -278,6 +280,8 @@ class BackdateStandaloneReportTest extends TestCase
         $gaji->setTitle('KLB Gaji Maret 2026');
         $gaji->setCellValue('C9', 'Take Home Pay');
         $gaji->setCellValue('E9', 2210048);
+        $gaji->setCellValue('C19', 'Take Home Pay');
+        $gaji->setCellValue('E19', 2210048);
 
         $tmp = sys_get_temp_dir() . DIRECTORY_SEPARATOR . uniqid('klb_reg_', true) . '.xlsx';
         (new Xlsx($ss))->save($tmp);
@@ -291,6 +295,7 @@ class BackdateStandaloneReportTest extends TestCase
         $s = $calc['summary'];
         $seg = $calc['segments'][0];
 
+        $this->assertCount(1, $calc['segments']);
         $this->assertEqualsWithDelta(393.06, $s['total_liter_terjual'], 0.01);
         $this->assertEqualsWithDelta(393.06, $s['total_liter_excel'], 0.01);
         $this->assertEqualsWithDelta(0.0, $s['selisih_liter_hitung_vs_excel'], 0.01);

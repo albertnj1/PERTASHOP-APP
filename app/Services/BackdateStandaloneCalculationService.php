@@ -54,6 +54,10 @@ class BackdateStandaloneCalculationService
         ];
 
         $shiftCountTotal = 0;
+        $lastActiveBuyPrice = 0.0;
+        $lastActiveSellPrice = 0.0;
+        $firstActiveBuyPrice = 0.0;
+        $firstActiveSellPrice = 0.0;
 
         foreach ($rowsByDate as $date => $shifts) {
             $shiftCountTotal += count($shifts);
@@ -121,15 +125,29 @@ class BackdateStandaloneCalculationService
 
             $stokAkhirTeoritis = round($stokAwal + $bbmDatang - $keluarLain - $penjualanLiter, 3);
 
-            [$hargaBeli, $hargaJual, $priceSource] = self::resolveDayPrices(
-                $date,
-                $volJualExcel,
-                $rpJualExcel,
-                $headerPrices,
-                $doAvgBuyPrice,
-                $masterPrices,
-                $allGlobalPrices
-            );
+            if ($penjualanLiter <= 0.001 && $volJualExcel <= 0.001 && $lastActiveSellPrice > 0) {
+                $hargaBeli = $lastActiveBuyPrice;
+                $hargaJual = $lastActiveSellPrice;
+                $priceSource = 'inherited_active_day';
+            } else {
+                [$hargaBeli, $hargaJual, $priceSource] = self::resolveDayPrices(
+                    $date,
+                    $volJualExcel,
+                    $rpJualExcel,
+                    $headerPrices,
+                    $doAvgBuyPrice,
+                    $masterPrices,
+                    $allGlobalPrices
+                );
+                if ($penjualanLiter > 0.001 || $volJualExcel > 0.001) {
+                    $lastActiveBuyPrice = $hargaBeli;
+                    $lastActiveSellPrice = $hargaJual;
+                    if ($firstActiveSellPrice <= 0) {
+                        $firstActiveBuyPrice = $hargaBeli;
+                        $firstActiveSellPrice = $hargaJual;
+                    }
+                }
+            }
             $priceSourceCounts[$priceSource] = ($priceSourceCounts[$priceSource] ?? 0) + 1;
 
             $hasStikAktual = $stokAkhirAktual > 0;
@@ -177,6 +195,23 @@ class BackdateStandaloneCalculationService
                 'hutang_bakulan_rp' => round($hutangBakulan, 0),
                 'laba_kotor_rp' => $labaKotor,
             ];
+        }
+
+        if ($firstActiveSellPrice > 0) {
+            foreach ($dailyRows as &$dr) {
+                if (($dr['penjualan_liter'] ?? 0) <= 0.001 && ($dr['penjualan_liter_excel'] ?? 0) <= 0.001) {
+                    $dr['harga_beli'] = $firstActiveBuyPrice;
+                    $dr['harga_jual'] = $firstActiveSellPrice;
+                    if (!empty($dr['has_stok_aktual'])) {
+                        $dr['losses_gain_rp'] = round($dr['losses_gain_liter'] * $firstActiveBuyPrice, 0);
+                        $dr['laba_kotor_rp'] = $dr['losses_gain_rp'];
+                    }
+                    $dr['price_source'] = 'inherited_first_active';
+                } else {
+                    break;
+                }
+            }
+            unset($dr);
         }
 
         $segments = self::buildPriceSegments($dailyRows);
@@ -448,14 +483,18 @@ class BackdateStandaloneCalculationService
             $hargaJual = floatval($matchedMaster->harga_jual);
         }
         if ($hargaBeli <= 0 && $matchedMaster) {
-            $hargaBeli = floatval($matchedMaster->harga_beli);
+            $candBeli = floatval($matchedMaster->harga_beli);
+            if ($candBeli > 0 && $candBeli < $hargaJual && ($hargaJual - $candBeli) <= 2500) {
+                $hargaBeli = $candBeli;
+            }
         }
 
         if ($hargaJual <= 0) {
             $hargaJual = 12200.0;
         }
         if ($hargaBeli <= 0) {
-            $hargaBeli = 11376.29;
+            $hargaBeli = ($hargaJual > 9000) ? round($hargaJual - 823.71, 2) : 11376.29;
+            $source = ($source === 'excel_implied') ? 'excel_implied_est_margin' : $source;
         }
 
         return [round($hargaBeli, 3), round($hargaJual, 2), $source];

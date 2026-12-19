@@ -507,7 +507,15 @@ class BackdateRawExtractorService
                 continue;
             }
 
-            $parsedDate = self::resolveDate($rawDate, $basePeriod);
+            $effectiveBase = $basePeriod;
+            if ($lastKnownDate && (empty($period) || $period === 'Multi-Periode')) {
+                try {
+                    $effectiveBase = Carbon::parse(substr($lastKnownDate, 0, 7) . '-01');
+                } catch (\Throwable) {
+                }
+            }
+
+            $parsedDate = self::resolveDate($rawDate, $effectiveBase);
             if (!$parsedDate) {
                 // Baris shift lanjutan hari yang sama pada template multi-shift tidak mengulang tanggal
                 if ($lastKnownDate && ($totAwal > 100 || $totAkhir > 100) && abs($totAkhir - $totAwal) > 0) {
@@ -521,9 +529,7 @@ class BackdateRawExtractorService
 
             // Abaikan baris template tanggal 31 yang meluber ke bulan berikutnya bila tidak ada transaksi penjualan/BBM datang.
             if (
-                !empty($period) &&
-                $period !== 'Multi-Periode' &&
-                substr($parsedDate, 0, 7) !== $period &&
+                substr($parsedDate, 0, 7) !== $effectiveBase->format('Y-m') &&
                 abs($totAkhir - $totAwal) < 0.01 &&
                 $bbmDatang == 0.0
             ) {
@@ -981,6 +987,7 @@ class BackdateRawExtractorService
         $gajiOperator = 0.0;
         $gajiAdmin = 0.0;
         $source = null;
+        $allShops = Shop::all();
 
         foreach ($spreadsheet->getAllSheets() as $sh) {
             $titleLow = strtolower($sh->getTitle());
@@ -995,6 +1002,12 @@ class BackdateRawExtractorService
                 str_contains($titleLow, 'rekap smk')
             ) {
                 continue;
+            }
+            if ($shop) {
+                $sheetShop = BackdateExcelSummaryService::detectOutletFromSheetNameOnly($sh->getTitle(), $allShops);
+                if ($sheetShop && $sheetShop->id !== $shop->id) {
+                    continue;
+                }
             }
 
             $rows = self::readSheetSliceSafe($sh, 60, 20);
@@ -1050,36 +1063,45 @@ class BackdateRawExtractorService
                     continue;
                 }
                 if ($shop) {
-                    $sheetShop = BackdateExcelSummaryService::detectOutletFromSheetNameOnly($sh->getTitle(), collect([$shop]));
-                    $allShopsCount = $spreadsheet->getSheetCount();
-                    if (!$sheetShop && $allShopsCount > 5) {
+                    $sheetShop = BackdateExcelSummaryService::detectOutletFromSheetNameOnly($sh->getTitle(), $allShops);
+                    if ($sheetShop && $sheetShop->id !== $shop->id) {
+                        continue;
+                    }
+                    if (!$sheetShop && $spreadsheet->getSheetCount() > 5) {
                         continue;
                     }
                 }
 
-                $rows = self::readSheetSliceSafe($sh, 40, 30);
-                $takeHomeSum = 0.0;
-                $gajiBulananSum = 0.0;
-                foreach ($rows as $r) {
+                $rows = self::readSheetSliceSafe($sh, 65, 30);
+                $takeHomeSlots = [];
+                $gajiBulananSlots = [];
+                foreach ($rows as $rIdx => $r) {
+                    $band = intdiv($rIdx, 25);
                     foreach ($r as $cIdx => $cellVal) {
                         if (!is_string($cellVal)) {
                             continue;
                         }
                         $low = strtolower(trim($cellVal));
+                        if (str_contains($low, 'grand total') || str_contains($low, 'total take home')) {
+                            continue;
+                        }
+                        $slotKey = $band . '_' . $cIdx;
                         if (str_contains($low, 'take home pay')) {
                             $val = self::firstAmountNearCell($r, $cIdx, 6);
                             if ($val >= 10000) {
-                                $takeHomeSum += $val;
+                                $takeHomeSlots[$slotKey] = $val;
                             }
                         } elseif (str_contains($low, 'gaji bulanan')) {
                             $val = self::firstAmountNearCell($r, $cIdx, 6);
                             if ($val >= 10000) {
-                                $gajiBulananSum += $val;
+                                $gajiBulananSlots[$slotKey] = $val;
                             }
                         }
                     }
                 }
 
+                $takeHomeSum = array_sum($takeHomeSlots);
+                $gajiBulananSum = array_sum($gajiBulananSlots);
                 $fallbackOp = $takeHomeSum > 0 ? $takeHomeSum : $gajiBulananSum;
                 if ($fallbackOp > 0) {
                     $gajiOperator = $fallbackOp;
@@ -1129,8 +1151,12 @@ class BackdateRawExtractorService
         }
 
         if (is_numeric($val) && $val >= 1 && $val <= 31) {
+            $dayInt = (int) $val;
+            if ($dayInt > $basePeriod->daysInMonth) {
+                return null;
+            }
             try {
-                return $basePeriod->copy()->day((int) $val)->format('Y-m-d');
+                return $basePeriod->copy()->day($dayInt)->format('Y-m-d');
             } catch (\Throwable) {
             }
         }
