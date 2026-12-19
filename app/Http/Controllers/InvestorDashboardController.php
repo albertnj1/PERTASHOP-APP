@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\Shop;
 use App\Models\DailyReport;
 use App\Models\PayrollPeriod;
+use App\Models\PeriodLock;
 use App\Services\Lock\PeriodLockService;
 use App\Services\Organization\InvestorOwnershipService;
 use Illuminate\Support\Carbon;
@@ -60,7 +61,7 @@ class InvestorDashboardController extends Controller
         $payrollPeriods = $queryPayroll->get();
 
         $totalPayrollTHP = $payrollPeriods->sum(function ($p) {
-            return $p->details->sum('thp');
+            return $p->details->sum('take_home_pay');
         });
 
         // Estimasi Gross Margin (Est 8% dari Omset)

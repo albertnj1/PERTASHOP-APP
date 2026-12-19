@@ -18,9 +18,14 @@ class MonthlyReportController extends Controller
 {
     public function index()
     {
-        if (auth()->user()->role === 'investor' && auth()->user()->investor) {
-            $shopIds = auth()->user()->investor->shops->pluck('id')->toArray();
+        if (auth()->user()->role === 'investor') {
+            $shopIds = $this->getInvestorShopIds();
             $reports = MonthlyReport::with('shop')->whereIn('shop_id', $shopIds)->orderBy('created_at', 'desc')->get();
+        } elseif (auth()->user()->role === 'admin') {
+            $adminShopId = auth()->user()->admin?->shop_id;
+            $reports = $adminShopId
+                ? MonthlyReport::with('shop')->where('shop_id', $adminShopId)->orderBy('created_at', 'desc')->get()
+                : collect();
         } else {
             $reports = MonthlyReport::with('shop')->orderBy('created_at', 'desc')->get();
         }

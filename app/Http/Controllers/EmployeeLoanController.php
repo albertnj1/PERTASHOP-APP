@@ -29,6 +29,10 @@ class EmployeeLoanController extends Controller
         }
         $checked = true;
 
+        if (\Illuminate\Support\Facades\DB::getDriverName() !== 'mysql') {
+            return;
+        }
+
         $columns = [
             'tenor_bulan'      => "INT UNSIGNED NOT NULL DEFAULT 1",
             'nominal_angsuran' => "DECIMAL(12,2) NOT NULL DEFAULT 0",
@@ -360,10 +364,11 @@ class EmployeeLoanController extends Controller
             // Jika kolom status MySQL menolak nilai 'lunas'/'active' karena ENUM lama
             if (isset($attributes['status'])) {
                 try {
-                    // Otomatis ubah tipe kolom status di tabel MySQL menjadi VARCHAR(30)
-                    \Illuminate\Support\Facades\DB::statement("ALTER TABLE employee_loans MODIFY COLUMN status VARCHAR(30) NOT NULL DEFAULT 'pending'");
-                    $employeeLoan->update($attributes);
-                    return;
+                    if (\Illuminate\Support\Facades\DB::getDriverName() === 'mysql') {
+                        \Illuminate\Support\Facades\DB::statement("ALTER TABLE employee_loans MODIFY COLUMN status VARCHAR(30) NOT NULL DEFAULT 'pending'");
+                        $employeeLoan->update($attributes);
+                        return;
+                    }
                 } catch (\Throwable $alterErr) {
                     // Fallback aman: jika ALTER TABLE tidak diizinkan hosting, gunakan status 'approved'
                     // Karena sisa_pokok sudah 0 / sesuai cicilan, isLunas() & tampilan tetap LUNAS

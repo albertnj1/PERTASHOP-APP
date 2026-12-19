@@ -30,9 +30,13 @@ class ModalController extends Controller
                 $shop_id = $shop_id ?: (Shop::first()?->id ?: 1);
             }
 
-            $dateFormat = \Illuminate\Support\Facades\DB::getDriverName() === 'pgsql'
+            $driver = \Illuminate\Support\Facades\DB::getDriverName();
+            $dateFormat = $driver === 'pgsql'
                 ? "TO_CHAR(created_at, 'YYYY-MM')"
-                : (\Illuminate\Support\Facades\DB::getDriverName() === 'sqlite' ? "strftime('%Y-%m', created_at)" : "DATE_FORMAT(created_at, '%Y-%m')");
+                : ($driver === 'sqlite' ? "strftime('%Y-%m', created_at)" : "DATE_FORMAT(created_at, '%Y-%m')");
+            $recapMonthExpr = $driver === 'pgsql'
+                ? "CONCAT(tahun, '-', LPAD(CAST(bulan AS TEXT), 2, '0'))"
+                : ($driver === 'sqlite' ? "printf('%04d-%02d', tahun, bulan)" : "CONCAT(tahun, '-', LPAD(CAST(bulan AS CHAR), 2, '0'))");
 
             $subDaily = \Illuminate\Support\Facades\DB::table('daily_reports')
                 ->where('shop_id', $shop_id)
@@ -44,7 +48,7 @@ class ModalController extends Controller
 
             $subRecap = \Illuminate\Support\Facades\DB::table('capital_recaps')
                 ->where('shop_id', $shop_id)
-                ->selectRaw("CONCAT(tahun, '-', LPAD(CAST(bulan AS VARCHAR), 2, '0')) as bulan");
+                ->selectRaw("{$recapMonthExpr} as bulan");
 
             $salesQuery = \Illuminate\Support\Facades\DB::query()->fromSub(
                 $subDaily->union($subMonthly)->union($subRecap),
@@ -135,7 +139,7 @@ class ModalController extends Controller
 
         $shops = Shop::all();
         if (Auth::user()->role == 'investor') {
-            $shops = Auth::user()->investor->shops;
+            $shops = Auth::user()->investor?->shops ?? collect();
         }
 
 
@@ -144,7 +148,8 @@ class ModalController extends Controller
 
     public function edit(string $shop_id, string $year_month)
     {
-        $shop = Shop::find($shop_id);
+        $shop = Shop::findOrFail($shop_id);
+        $this->ensureInvestorOwnsShop((int) $shop->id);
         $date = Carbon::createFromFormat('Y-m', $year_month);
 
         $daily_reports = DailyReport::where('shop_id', $shop_id)

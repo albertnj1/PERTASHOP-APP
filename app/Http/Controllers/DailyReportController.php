@@ -503,16 +503,20 @@ class DailyReportController extends Controller
             $validated['waktu_kolektan'] = Carbon::now()->format('Y-m-d H:i:s');
         }
 
-        //get shop id for admin or operator login
+        self::ensureDailyReportSchema();
+
         if (Auth::user()->role == 'admin') {
-            $shop_id = Auth::user()->admin->shop_id;
+            $shop_id = Auth::user()->admin?->shop_id;
         } elseif (Auth::user()->role == 'operator') {
-            $shop_id = Auth::user()->operator->shop_id;
+            $shop_id = Auth::user()->operator?->shop_id;
         } else {
-            $shop_id = 1;
+            $shop_id = $request->input('shop_id', Shop::first()?->id ?? 1);
         }
 
-        $operator_id = Auth::user()->operator->id;
+        $operator_id = Auth::user()->operator?->id ?? Operator::where('shop_id', $shop_id)->value('id');
+        if (!$shop_id || !$operator_id) {
+            return back()->withErrors(['operator' => 'Profil operator atau cabang Pertashop tidak ditemukan.'])->withInput();
+        }
         $validated['shop_id'] = $shop_id;
         $validated['operator_id'] = $operator_id;
 
@@ -522,8 +526,14 @@ class DailyReportController extends Controller
         $validated['setor_qris'] = floatval($request->input('setor_qris', 0));
         $validated['setor_transfer'] = floatval($request->input('setor_transfer', 0));
         $validated['setor_kolektan'] = floatval($request->input('setor_kolektan', 0));
+        $validated['disetorkan'] = $validated['setor_tunai'] + $validated['setor_qris'] + $validated['setor_transfer'] + $validated['setor_kolektan'];
 
-        unset($validated['kolektan_pin']);
+        unset(
+            $validated['kolektan_pin'],
+            $validated['pelanggan_bakulan'],
+            $validated['keterangan_bakulan'],
+            $validated['receivable_id_pelunasan']
+        );
 
         // Ambil tanggal laporan dari request tanggal, jika tidak ada gunakan waktu saat ini
         $reportDate = $request->input('tanggal') 
@@ -642,7 +652,6 @@ class DailyReportController extends Controller
                 'operator_id' => $operator_id,
                 'totalisator_awal' => $totalisator_awal,
                 'totalisator_akhir' => $totalisator_awal + $validated['test_pump_volume'],
-                'volume' => $validated['test_pump_volume'],
                 'created_at' => $reportDate
             ]);
         }
@@ -887,18 +896,26 @@ class DailyReportController extends Controller
         $shop_id = $dailyReport->shop_id;
         $reportDate = $dailyReport->created_at->format('Y-m-d H:i:s');
 
+        self::ensureDailyReportSchema();
+
         $validated['test_pump_volume'] = floatval($request->input('test_pump_volume', 0));
         $validated['penerimaan_volume'] = floatval($request->input('penerimaan_volume', 0));
         $validated['setor_tunai'] = floatval($request->input('setor_tunai', 0));
         $validated['setor_qris'] = floatval($request->input('setor_qris', 0));
         $validated['setor_transfer'] = floatval($request->input('setor_transfer', 0));
         $validated['setor_kolektan'] = floatval($request->input('setor_kolektan', 0));
+        $validated['disetorkan'] = $validated['setor_tunai'] + $validated['setor_qris'] + $validated['setor_transfer'] + $validated['setor_kolektan'];
         $validated['hutang_bakulan'] = floatval($request->input('hutang_bakulan', 0));
         $validated['pelunasan_bakulan'] = floatval($request->input('pelunasan_bakulan', 0));
 
         $reportDateOnly = $dailyReport->report_date ? $dailyReport->report_date->format('Y-m-d') : Carbon::parse($reportDate)->toDateString();
 
-        unset($validated['kolektan_pin']);
+        unset(
+            $validated['kolektan_pin'],
+            $validated['pelanggan_bakulan'],
+            $validated['keterangan_bakulan'],
+            $validated['receivable_id_pelunasan']
+        );
 
         if ($request->hasFile('foto_stik')) {
             if ($dailyReport->foto_stik) {
@@ -996,7 +1013,6 @@ class DailyReportController extends Controller
                 'operator_id' => $operator_id,
                 'totalisator_awal' => $totalisator_awal,
                 'totalisator_akhir' => $totalisator_awal + $validated['test_pump_volume'],
-                'volume' => $validated['test_pump_volume'],
                 'created_at' => $reportDate
             ]);
         }
@@ -1268,6 +1284,32 @@ class DailyReportController extends Controller
         foreach (['month', 'week', 'day'] as $filter) {
             Cache::forget('dashboard_data_' . $shopId . '_' . $filter);
             Cache::forget('dashboard_data_all_' . $filter);
+        }
+    }
+
+    public static function ensureDailyReportSchema(): void
+    {
+        static $checked = false;
+        if ($checked) {
+            return;
+        }
+        $checked = true;
+
+        try {
+            if (!\Illuminate\Support\Facades\Schema::hasTable('daily_reports')) {
+                return;
+            }
+            $existing = array_flip(\Illuminate\Support\Facades\Schema::getColumnListing('daily_reports'));
+            $missing = array_values(array_diff(['setor_tunai', 'setor_qris', 'setor_transfer'], array_keys($existing)));
+            if (!empty($missing)) {
+                \Illuminate\Support\Facades\Schema::table('daily_reports', function ($table) use ($missing) {
+                    foreach ($missing as $col) {
+                        $table->decimal($col, 18, 4)->default(0);
+                    }
+                });
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Gagal ensureDailyReportSchema: ' . $e->getMessage());
         }
     }
 }

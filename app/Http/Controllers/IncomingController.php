@@ -24,14 +24,14 @@ class IncomingController extends Controller
         if ($request->ajax()) {
 
             if (Auth::user()->role == 'admin') {
-                $shop_id = Auth::user()->admin->shop_id;
+                $shop_id = Auth::user()->admin?->shop_id ?? -1;
             } elseif (Auth::user()->role == 'operator') {
-                $shop_id = Auth::user()->operator->shop_id;
+                $shop_id = Auth::user()->operator?->shop_id ?? -1;
             } elseif (Auth::user()->role == 'investor') {
                 $investor_shops = Auth::user()->investor?->shops->pluck('id')->toArray() ?? [];
                 $shop_id = $request->input('shop_id');
                 if (!$shop_id || !in_array($shop_id, $investor_shops)) {
-                    $shop_id = reset($investor_shops) ?: 1;
+                    $shop_id = reset($investor_shops) ?: -1;
                 }
             } else {
                 $shop_id = $request->input('shop_id', 1);
@@ -48,7 +48,7 @@ class IncomingController extends Controller
                         $lastRow = $data->first(); // Mendapatkan data terakhir dari koleksi
                         $button = '';
 
-                        if ($row->id === $lastRow->id && $row->operator_id === Auth::user()->operator->id) { // Menambahkan tombol hanya pada data terakhir
+                        if ($row->id === $lastRow->id && $row->operator_id === Auth::user()->operator?->id) {
                             $button = '<a href="' . route('incomings.edit', $row->id) . '" class="btn btn-sm btn-info" title="Edit"><i class="fa fa-edit"></i></a>';
                             $button .= ' <button class="btn btn-sm btn-danger btn-delete" title="hapus" data-id="' . $row->id . '"><i class="fa fa-trash"></i></button>';
                         }
@@ -135,6 +135,9 @@ class IncomingController extends Controller
             return back()->withErrors(['purchase_id' => 'Pilih salah satu: No. SO (legacy) atau SO Trip.'])->withInput();
         }
 
+        if (!Auth::user()->operator) {
+            return back()->withErrors(['operator' => 'Hanya akun operator yang memiliki profil aktif yang dapat mencatat penerimaan BBM.'])->withInput();
+        }
         $validated['created_at'] = Carbon::now()->format('Y-m-d H:i');
         $validated['shop_id'] = Auth::user()->operator->shop_id;
         $validated['operator_id'] = Auth::user()->operator->id;

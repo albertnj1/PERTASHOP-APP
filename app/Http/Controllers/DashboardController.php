@@ -35,7 +35,7 @@ class DashboardController extends Controller
 
         $shops = Shop::all();
         if (Auth::user()->role == 'investor') {
-            $shops = Auth::user()->investor->shops;
+            $shops = Auth::user()->investor?->shops ?? collect();
         }
         $recent_reports = DailyReport::with('shop')->latest()->limit(5)->get();
         $suppliers = \App\Models\Supplier::all();
@@ -174,7 +174,7 @@ class DashboardController extends Controller
         $shops = Shop::query();
 
         if (\Illuminate\Support\Facades\Auth::user()?->role === 'investor') {
-            $shopIds = \Illuminate\Support\Facades\Auth::user()->investor->shops->pluck('id');
+            $shopIds = $this->getInvestorShopIds();
             $shops->whereIn('id', $shopIds);
         }
 
@@ -222,7 +222,7 @@ class DashboardController extends Controller
                 $investors = $shop->investors;
                 $investor_share = 0;
                 foreach ($investors as $inv) {
-                    $pct = $inv->pivot->persentase_keuntungan ?? 0;
+                    $pct = $inv->pivot->persentase ?? $inv->pivot->persentase_keuntungan ?? 0;
                     $investor_share += $labaBersih['laba_bersih_dibagi'] * $pct / 100;
                 }
                 $summary['laba_bersih']       = $labaBersih['laba_bersih'];
@@ -256,7 +256,8 @@ class DashboardController extends Controller
 
     private function getDashboardData($shop_id, $time_filter)
     {
-        $cacheKey = 'dashboard_data_' . ($shop_id ?: 'all') . '_' . $time_filter;
+        $scopeTag = Auth::user()?->role === 'investor' ? ('_inv_' . Auth::id()) : '';
+        $cacheKey = 'dashboard_data_' . ($shop_id ?: 'all') . '_' . $time_filter . $scopeTag;
 
         return \Illuminate\Support\Facades\Cache::remember($cacheKey, 300, function () use ($shop_id, $time_filter) {
             $sales = $this->getSales($shop_id, $time_filter);
@@ -318,7 +319,7 @@ class DashboardController extends Controller
         $shops = Shop::query();
 
         if (\Illuminate\Support\Facades\Auth::user()->role === 'investor') {
-            $shopIds = \Illuminate\Support\Facades\Auth::user()->investor->shops->pluck('id');
+            $shopIds = $this->getInvestorShopIds();
             $shops->whereIn('id', $shopIds);
         }
 
@@ -381,7 +382,7 @@ class DashboardController extends Controller
         $shops = Shop::query();
 
         if (\Illuminate\Support\Facades\Auth::user()->role === 'investor') {
-            $shopIds = \Illuminate\Support\Facades\Auth::user()->investor->shops->pluck('id');
+            $shopIds = $this->getInvestorShopIds();
             $shops->whereIn('id', $shopIds);
         }
 

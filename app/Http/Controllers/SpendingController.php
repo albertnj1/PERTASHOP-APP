@@ -96,7 +96,7 @@ class SpendingController extends Controller
                         $lastRow = $spendings->first();
                         $button = '';
 
-                        if ($row->id === $lastRow->id && $row->operator_id === Auth::user()->operator->id) {
+                        if ($row->id === $lastRow->id && $row->operator_id === Auth::user()->operator?->id) {
                             $button = '<button class="btn btn-sm btn-info btn-edit" title="edit" data-id="' . $row->id . '"><i class="fa fa-edit"></i></button>';
                             $button .= ' <button class="btn btn-sm btn-danger btn-delete" title="hapus" data-id="' . $row->id . '"><i class="fa fa-trash"></i></button>';
                         }

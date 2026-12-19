@@ -135,6 +135,11 @@ class LabaKotorController extends Controller
             $jumlah_hari = Carbon::createFromFormat('Y-m', $year_month)->daysInMonth;
             $rata_rata_omset_harian = $jumlah_hari > 0 ? $omzet / $jumlah_hari : 0;
 
+            $jumlah_pembelian = $stok_awal + $datang;
+            $jumlah_pembelian_rp = $stok_awal_rp + ($datang * $harga_beli);
+            $sisa_stok = $jumlah_pembelian - $penjualan_aktual;
+            $jumlah_penjualan_bersih_rp = $omzet + ($sisa_stok * $harga_beli) + ($losses_gain * $harga_beli);
+
             $reports[] = [
                 'harga_beli' => $harga_beli,
                 'harga_jual' => $harga_jual,
@@ -142,12 +147,18 @@ class LabaKotorController extends Controller
                 'stok_awal_harga_beli' => $stok_awal_harga_beli,
                 'datang' => $datang,
                 'count_datang' => $count_datang,
+                'jumlah_pembelian' => round($jumlah_pembelian, 2),
+                'jumlah_pembelian_rp' => round($jumlah_pembelian_rp, 2),
                 'totalisator_akhir' => round(collect($group_segments)->last()['totalisator_akhir'], 2),
                 'totalisator_awal' => round(collect($group_segments)->first()['totalisator_awal'], 2),
+                'total_penjualan' => round($volume_nosel, 2),
                 'volume_nosel' => round($volume_nosel, 2),
                 'test_pump' => round($test_pump, 2),
                 'bbm_keluar_lain' => round($bbm_keluar_lain, 2),
+                'jumlah_penjualan' => round($penjualan_aktual, 2),
                 'penjualan_aktual' => round($penjualan_aktual, 2),
+                'sisa_stok' => round($sisa_stok, 2),
+                'jumlah_penjualan_bersih_rp' => round($jumlah_penjualan_bersih_rp, 2),
                 'omzet' => round($omzet, 2),
                 'hpp' => round($hpp, 2),
                 'stok_teoritis' => round($stok_teoritis, 2),
@@ -199,13 +210,16 @@ class LabaKotorController extends Controller
         }
 
         $summary = [
-            'sisa_stok_akhir' => $reports->last() ? $reports->last()['sisa_stok_akhir'] : Shop::find($shop_id)->kapasitas,
+            'sisa_stok_akhir' => $reports->last() ? $reports->last()['sisa_stok_akhir'] : (Shop::find($shop_id)?->kapasitas ?? 3500),
             'sisa_stok_akhir_rp' => $reports->last() ? ($reports->last()['sisa_stok_akhir'] * $reports->last()['harga_beli']) : 0,
             'omzet' => $sum_omzet,
             'hpp' => $sum_hpp,
             'laba_kotor' => $sum_laba_kotor,
             'rata_rata_omset_harian' => $reports->count() > 0 ? $reports->sum('rata_rata_omset_harian') / $reports->count() : 0,
             'penjualan_aktual' => $total_penjualan_aktual,
+            'jumlah_penjualan' => $total_penjualan_aktual,
+            'jumlah_penjualan_bersih_rp' => $reports->sum('jumlah_penjualan_bersih_rp'),
+            'jumlah_pembelian_rp' => $reports->sum('jumlah_pembelian_rp'),
             'beban_losses_rp' => $sum_beban_losses,
             'pendapatan_gain_rp' => $sum_pendapatan_gain,
             'beban_test_pump_rp' => $sum_beban_test_pump,
@@ -269,7 +283,7 @@ class LabaKotorController extends Controller
 
         $shops = Shop::all();
         if (Auth::user()->role == 'investor') {
-            $shops = Auth::user()->investor->shops;
+            $shops = Auth::user()->investor?->shops ?? collect();
         }
 
         return view('laba_kotor.index', compact('shops'));
@@ -277,10 +291,10 @@ class LabaKotorController extends Controller
 
     public function edit(string $shop_id, string $year_month)
     {
+        $shop = Shop::with(['corporation', 'investors.user'])->findOrFail($shop_id);
+        $this->ensureInvestorOwnsShop((int) $shop->id);
 
-        $reports = self::getLabaKotor($shop_id, $year_month);
-
-        $shop = Shop::find($shop_id);
+        $reports = self::getLabaKotor($shop->id, $year_month);
 
         $date = Carbon::createFromFormat('Y-m', $year_month);
 

@@ -38,7 +38,10 @@ class InvestorOwnershipService
             return Shop::whereIn('id', $assignedShopIds)->get();
         }
 
-        // Fallback jika belum di-assign
+        if ($user->role === 'investor') {
+            return collect();
+        }
+
         return Shop::all();
     }
 

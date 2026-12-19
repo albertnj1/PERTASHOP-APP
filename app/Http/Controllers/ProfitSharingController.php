@@ -16,7 +16,17 @@ class ProfitSharingController extends Controller
     {
 
         if ($request->ajax()) {
-            $shop_id = $request->input('shop_id', 1);
+            $shop_id = $request->input('shop_id');
+            if (Auth::user()->role == 'investor') {
+                $investor_shops = $this->getInvestorShopIds();
+                if (!$shop_id || !in_array((int) $shop_id, $investor_shops, true)) {
+                    $shop_id = reset($investor_shops) ?: -1;
+                }
+            } elseif (Auth::user()->role == 'admin') {
+                $shop_id = Auth::user()->admin?->shop_id ?? -1;
+            } else {
+                $shop_id = $shop_id ?: (Shop::first()?->id ?: 1);
+            }
 
             $dateFormat = \Illuminate\Support\Facades\DB::getDriverName() === 'pgsql'
                 ? "TO_CHAR(created_at, 'YYYY-MM')"
@@ -108,6 +118,7 @@ class ProfitSharingController extends Controller
         if (!$shop) {
             return redirect()->route('profit-sharing.index')->with('error', 'Outlet tidak ditemukan.');
         }
+        $this->ensureInvestorOwnsShop((int) $shop->id);
 
         $date = \Carbon\Carbon::createFromFormat('Y-m', $year_month);
 

@@ -191,15 +191,19 @@
     </section>
 @endsection
 
+@php
+    $existingTripsPayload = $soOrder->trips->map(function ($t) {
+        return [
+            'estimated_delivery_date' => $t->estimated_delivery_date ? $t->estimated_delivery_date->format('Y-m-d') : '',
+            'quantity_liter' => $t->quantity_liter,
+            'status' => $t->status,
+        ];
+    })->values();
+@endphp
 @push('script')
 <script>
 $(document).ready(function() {
-    // Existing trips from DB
-    const existingTrips = @json($soOrder->trips->map(fn($t) => [
-        'estimated_delivery_date' => $t->estimated_delivery_date->format('Y-m-d'),
-        'quantity_liter' => $t->quantity_liter,
-        'status' => $t->status,
-    ])->values());
+    const existingTrips = @json($existingTripsPayload);
 
     const oldTrips = @json(old('trips', []));
     const trips = Object.keys(oldTrips).length > 0 ? oldTrips : existingTrips;

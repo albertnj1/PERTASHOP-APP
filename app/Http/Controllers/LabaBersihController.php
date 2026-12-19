@@ -72,7 +72,17 @@ class LabaBersihController extends Controller
     {
 
         if ($request->ajax()) {
-            $shop_id = $request->input('shop_id', 1);
+            $shop_id = $request->input('shop_id');
+            if (Auth::user()->role == 'investor') {
+                $investor_shops = $this->getInvestorShopIds();
+                if (!$shop_id || !in_array((int) $shop_id, $investor_shops, true)) {
+                    $shop_id = reset($investor_shops) ?: -1;
+                }
+            } elseif (Auth::user()->role == 'admin') {
+                $shop_id = Auth::user()->admin?->shop_id ?? -1;
+            } else {
+                $shop_id = $shop_id ?: (Shop::first()?->id ?: 1);
+            }
 
             $dateFormat = \Illuminate\Support\Facades\DB::getDriverName() === 'pgsql'
                 ? "TO_CHAR(created_at, 'YYYY-MM')"
@@ -111,7 +121,7 @@ class LabaBersihController extends Controller
 
         $shops = Shop::all();
         if (Auth::user()->role == 'investor') {
-            $shops = Auth::user()->investor->shops;
+            $shops = Auth::user()->investor?->shops ?? collect();
         }
 
         return view('laba_bersih.index', compact('shops'));
@@ -119,22 +129,22 @@ class LabaBersihController extends Controller
 
     public function edit(string $shop_id, string $year_month)
     {
+        $shop = Shop::with(['investors.user'])->findOrFail($shop_id);
+        $this->ensureInvestorOwnsShop((int) $shop->id);
 
-        $report = self::getLabaBersih($shop_id, $year_month);
-        $shop =  Shop::with(['investors.user'])->find($shop_id);
-        $date =  Carbon::createFromFormat('Y-m', $year_month);
+        $report = self::getLabaBersih($shop->id, $year_month);
+        $date = Carbon::createFromFormat('Y-m', $year_month);
 
         list($year, $month) = explode("-", $year_month);
 
         $spendings = Spending::with(['shop'])
-            ->where('shop_id', $shop_id)
+            ->where('shop_id', $shop->id)
             ->whereMonth('created_at', $month)
             ->whereYear('created_at', $year)->orderBy('spending_category_id')
             ->get()->groupBy('spending_category_id');
 
-        //spendings to array
         $spendings = $spendings->map(function ($value, $key) {
-            $category = SpendingCategory::find($key)->nama;
+            $category = SpendingCategory::find($key)?->nama ?? 'Lain-lain';
             return ['pengeluaran' => $category, 'jumlah' => $value->sum('jumlah')];
         });
 

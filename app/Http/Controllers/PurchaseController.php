@@ -18,7 +18,7 @@ class PurchaseController extends Controller
     {
         if ($request->ajax()) {
             if (Auth::user()->role == 'admin') {
-                $shop_id = Auth::user()->admin->shop_id;
+                $shop_id = Auth::user()->admin?->shop_id ?? -1;
             } else {
                 $shop_id = $request->input('shop_id', 1);
             }
@@ -95,7 +95,7 @@ class PurchaseController extends Controller
             $request->validate(['shop_id' => 'required|numeric']);
             $validatedData['shop_id'] = $request->shop_id;
         } else {
-            $validatedData['shop_id'] = Auth::user()->operator->shop_id ?? 1;
+            $validatedData['shop_id'] = Auth::user()->operator?->shop_id ?? 1;
         }
 
         // Logic Perhitungan DO

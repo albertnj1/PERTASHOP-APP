@@ -20,7 +20,7 @@ class SoOrderController extends Controller
     {
         if ($request->ajax()) {
             if (Auth::user()->role == 'admin') {
-                $shop_id = Auth::user()->admin->shop_id;
+                $shop_id = Auth::user()->admin?->shop_id ?? -1;
             } else {
                 $shop_id = $request->input('shop_id');
                 if (!$shop_id) {

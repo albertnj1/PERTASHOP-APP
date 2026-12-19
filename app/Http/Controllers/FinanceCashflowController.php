@@ -19,12 +19,19 @@ class FinanceCashflowController extends Controller
     {
         $shops = Shop::all();
         if (Auth::user()->role === 'admin') {
-            $shops = Shop::where('id', Auth::user()->admin->shop_id)->get();
+            $adminShopId = Auth::user()->admin?->shop_id;
+            $shops = $adminShopId ? Shop::where('id', $adminShopId)->get() : collect();
         } elseif (Auth::user()->role === 'investor') {
             $shops = Auth::user()->investor?->shops ?? collect();
         }
 
-        $selectedShopId = $request->input('shop_id', $shops->first()?->id);
+        $allowedIds = $shops->pluck('id')->map(fn($id) => (int) $id)->toArray();
+        $requestedShopId = $request->input('shop_id');
+        if ($requestedShopId && in_array((int) $requestedShopId, $allowedIds, true)) {
+            $selectedShopId = (int) $requestedShopId;
+        } else {
+            $selectedShopId = $shops->first()?->id ? (int) $shops->first()->id : null;
+        }
         $selectedMonth  = $request->input('bulan', Carbon::now()->format('Y-m'));
         [$year, $month] = explode('-', $selectedMonth);
 
@@ -48,15 +55,22 @@ class FinanceCashflowController extends Controller
             ->where('bulan', $month)
             ->first();
 
-        // Pembelian BBM (Purchase) bulan ini
         $purchases = Purchase::where('shop_id', $selectedShopId)
             ->whereYear('purchase_date', $year)
             ->whereMonth('purchase_date', $month)
             ->get();
-        $totalPurchasesNominal = $purchases->sum('total_harga');
+        $totalPurchasesNominal = $purchases->sum('total_bayar');
 
-        // Prediksi Stok BBM & Order Date
-        $stockPrediction = StockPredictionService::predictForShop($selectedShopId);
+        $stockPrediction = $selectedShopId
+            ? StockPredictionService::predictForShop($selectedShopId)
+            : [
+                'avg_daily_sales' => 0,
+                'days_remaining' => 999,
+                'current_stok' => 0,
+                'is_critical' => false,
+                'recommended_order_date' => null,
+                'suggested_volume' => 0,
+            ];
 
         // Anomaly Scan pada laporan bulan ini
         $anomalies = [];

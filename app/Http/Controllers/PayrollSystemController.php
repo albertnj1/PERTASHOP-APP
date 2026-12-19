@@ -47,7 +47,7 @@ class PayrollSystemController extends Controller
         // Ambil semua sistem penggajian (filter per toko jika admin)
         $payrollSystemsQuery = PayrollSystem::with('shop')->latest();
         if ($user->role === 'admin') {
-            $payrollSystemsQuery->where('shop_id', $user->admin->shop_id);
+            $payrollSystemsQuery->where('shop_id', $user->admin?->shop_id ?? -1);
         } elseif ($request->filled('shop_id')) {
             $payrollSystemsQuery->where('shop_id', $request->shop_id);
         }
@@ -70,7 +70,7 @@ class PayrollSystemController extends Controller
         $periodStatusMap = $periods->pluck('status', 'bulan');
 
         // ─── TAB 3: Kunci & Setujui ────────────────────────────────────────────
-        $isLocked      = PeriodLock::isLocked($selectedShopId, $selectedMonth);
+        $isLocked      = $selectedShopId ? PeriodLock::isLocked((int) $selectedShopId, $selectedMonth) : false;
         $periodLockObj = PeriodLock::where('shop_id', $selectedShopId)
             ->where('year_month', $selectedMonth)
             ->with('locker')

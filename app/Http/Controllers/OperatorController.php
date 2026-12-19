@@ -163,11 +163,12 @@ class OperatorController extends Controller
                 'role' => 'operator',
             ]);
 
-            $validated['user_id'] = $user->id;
-            $validated['email_pertashop'] = $email;
-            $validated['sandi_email_pertashop'] = null; // jangan simpan sandi plain text
+            $operatorData = collect($validated)->except(['name'])->all();
+            $operatorData['user_id'] = $user->id;
+            $operatorData['email_pertashop'] = $email;
+            $operatorData['sandi_email_pertashop'] = null;
 
-            Operator::create($validated);
+            Operator::create($operatorData);
         });
 
         return redirect()->route('operators.index')->with('success', "Operator berhasil ditambahkan. Email: {$email} | Sandi awal: {$password} (dapat disalin ulang di menu Edit > Pengaturan Akun)");
@@ -248,8 +249,7 @@ class OperatorController extends Controller
 
         $validated = $request->validate($rules, CredentialPolicy::messages());
 
-        // Field kredensial tidak disimpan ke tabel operators (sumber kebenaran: tabel users)
-        unset($validated['email'], $validated['password']);
+        unset($validated['email'], $validated['password'], $validated['name']);
 
         if ($request->hasFile('pas_foto')) {
             if ($operator->pas_foto) {

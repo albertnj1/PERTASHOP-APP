@@ -111,7 +111,7 @@
                         <div class="d-flex align-items-center">
                             @if (Auth::user()->role == 'admin')
                                 <h3 class="card-title mr-2">
-                                    {{ Auth::user()->admin->shop->kode . ' ' . Auth::user()->admin->shop->nama }}</h3>
+                                    {{ trim((Auth::user()->admin?->shop?->kode ?? '') . ' ' . (Auth::user()->admin?->shop?->nama ?? '-')) }}</h3>
                             @else
                                 <select name="shop_id" class="form-control mr-2" style="width: 200px">
                                     @foreach ($shops as $shop)

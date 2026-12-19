@@ -39,7 +39,7 @@
                                 Laba Kotor
                                 {{ $date->startOfMonth()->format('d') }} s/d
                                 {{ $date->endOfMonth()->format('d') . ' ' . $date->monthName . ' ' . $date->year }}
-                                <br>PERTASHOP {{ $shop->kode }} {{ $shop->alamat }} <br> {{ $shop->corporation->nama }}
+                                <br>PERTASHOP {{ $shop->kode }} {{ $shop->alamat }} <br> {{ $shop->corporation?->nama ?? '-' }}
                             </h3>
                         </div>
                         <p class="font-italic mb-0">PERTAMAX:</p>
@@ -51,7 +51,7 @@
                                         class="number">{{ $r['harga_jual'] }}</span></div>
                                 @if ($loop->last)
                                     <div class="col-md-6 text-md-right">Rata-rata omset Harian (&ell;) = <span
-                                            class="number">{{ $reports->sum('rata_rata_omset_harian') / $reports->count() }}</span>
+                                            class="number">{{ $reports->count() > 0 ? ($reports->sum('rata_rata_omset_harian') / $reports->count()) : 0 }}</span>
                                     </div>
                                 @endif
                             </div>
@@ -438,7 +438,7 @@
                                     @foreach ($shop->investors as $investor)
                                         <div class="col-sm mb-2 px-1">
                                             <div class="text-center">
-                                                <p style="margin-top: 3cm">{{ $investor->user->name }}</p>
+                                                <p style="margin-top: 3cm">{{ $investor->user?->name ?? '-' }}</p>
                                             </div>
                                         </div>
                                     @endforeach

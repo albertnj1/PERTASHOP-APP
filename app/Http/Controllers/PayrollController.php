@@ -164,7 +164,7 @@ class PayrollController extends Controller
 
         $shops = Shop::query();
         if (Auth::user()->role === 'admin') {
-            $shops->where('id', Auth::user()->admin->shop_id);
+            $shops->where('id', Auth::user()->admin?->shop_id ?? -1);
         }
         $activeShops = $shops->get();
 

@@ -22,7 +22,7 @@ class InvestorController extends Controller
     {
         if ($request->ajax()) {
             if (Auth::user()->role == 'admin') {
-                $shop_id = Auth::user()->admin->shop_id;
+                $shop_id = Auth::user()->admin?->shop_id ?? -1;
                 $investors = Investor::with(['user', 'shops'])
                     ->whereRelation('shops', 'shops.id', $shop_id)
                     ->get()

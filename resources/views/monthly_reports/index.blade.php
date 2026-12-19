@@ -100,7 +100,8 @@
                             @php
                                 $shopsList = \App\Models\Shop::all();
                                 if (Auth::user()->role === 'admin') {
-                                    $shopsList = \App\Models\Shop::where('id', Auth::user()->admin->shop_id)->get();
+                                    $adminShopId = Auth::user()->admin?->shop_id;
+                                    $shopsList = $adminShopId ? \App\Models\Shop::where('id', $adminShopId)->get() : collect();
                                 }
                             @endphp
                             @foreach($shopsList as $s)

@@ -19,7 +19,7 @@ class PayrollOperatorAssignmentController extends Controller
             ->latest();
 
         if (Auth::user()->role === 'admin') {
-            $query->where('shop_id', Auth::user()->admin->shop_id);
+            $query->where('shop_id', Auth::user()->admin?->shop_id ?? -1);
         } elseif ($request->filled('shop_id')) {
             $query->where('shop_id', $request->shop_id);
         }
@@ -36,9 +36,9 @@ class PayrollOperatorAssignmentController extends Controller
         $systems  = collect();
 
         if (Auth::user()->role === 'admin') {
-            $shopId    = Auth::user()->admin->shop_id;
-            $operators = Operator::with('user')->where('shop_id', $shopId)->get();
-            $systems   = PayrollSystem::where('shop_id', $shopId)->where('aktif', true)->get();
+            $shopId    = Auth::user()->admin?->shop_id;
+            $operators = $shopId ? Operator::with('user')->where('shop_id', $shopId)->get() : collect();
+            $systems   = $shopId ? PayrollSystem::where('shop_id', $shopId)->where('aktif', true)->get() : collect();
         }
 
         return view('payroll_operator_assignments.create', compact('shops', 'operators', 'systems'));
@@ -94,7 +94,8 @@ class PayrollOperatorAssignmentController extends Controller
     private function getAccessibleShops()
     {
         if (Auth::user()->role === 'admin') {
-            return Shop::where('id', Auth::user()->admin->shop_id)->get();
+            $adminShopId = Auth::user()->admin?->shop_id;
+            return $adminShopId ? Shop::where('id', $adminShopId)->get() : collect();
         }
         return Shop::all();
     }

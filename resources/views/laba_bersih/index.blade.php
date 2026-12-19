@@ -8,10 +8,10 @@
             <div style="display: flex; align-items: center; gap: 12px;">
                 @if (Auth::user()->role == 'operator')
                     <h2 class="card-title" style="margin: 0; font-size: 1.2rem;">
-                        {{ Auth::user()->operator->shop->kode . ' ' . Auth::user()->operator->shop->nama }}</h2>
+                        {{ trim((Auth::user()->operator?->shop?->kode ?? '') . ' ' . (Auth::user()->operator?->shop?->nama ?? '-')) }}</h2>
                 @elseif(Auth::user()->role == 'admin')
                     <h2 class="card-title" style="margin: 0; font-size: 1.2rem;">
-                        {{ Auth::user()->admin->shop->kode . ' ' . Auth::user()->admin->shop->nama }}</h2>
+                        {{ trim((Auth::user()->admin?->shop?->kode ?? '') . ' ' . (Auth::user()->admin?->shop?->nama ?? '-')) }}</h2>
                 @else
                     <select name="shop_id" class="form-control" style="padding: 8px 16px; border-radius: 20px; border: 1px solid rgba(0,0,0,0.1); outline: none; background: #fff; cursor: pointer;">
                         @foreach ($shops as $shop)

@@ -104,8 +104,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::get('operator/presensi', [OperatorProfileController::class, 'presensi'])->name('operator.presensi');
     Route::get('operator/slip-gaji/{payrollDetail}/export-pdf', [OperatorProfileController::class, 'exportSlipPdf'])->name('operator.slip-gaji.pdf');
 
-    // Kasbon / Employee Loans (Operator dapat mengajukan & melihat riwayat kasbon miliknya)
-    Route::resource('employee-loans', \App\Http\Controllers\EmployeeLoanController::class);
+    Route::resource('employee-loans', \App\Http\Controllers\EmployeeLoanController::class)->only(['index', 'create', 'store']);
     Route::post('employee-loans/{employeeLoan}/approve', [\App\Http\Controllers\EmployeeLoanController::class, 'approve'])->name('employee-loans.approve');
     Route::post('employee-loans/{employeeLoan}/reject', [\App\Http\Controllers\EmployeeLoanController::class, 'reject'])->name('employee-loans.reject');
     Route::post('employee-loans/{employeeLoan}/pay-installment', [\App\Http\Controllers\EmployeeLoanController::class, 'payInstallment'])->name('employee-loans.pay-installment');
@@ -122,7 +121,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::post('monthly-reports/recalculate-cascade/{shop}', [\App\Http\Controllers\MonthlyReportController::class, 'recalculateCascade'])->name('monthly-reports.recalculate-cascade');
         Route::get('monthly-reports/{id}/export-pdf', [\App\Http\Controllers\MonthlyReportController::class, 'exportPdf'])->name('monthly-reports.export-pdf');
         Route::get('monthly-reports/{id}/download', [\App\Http\Controllers\MonthlyReportController::class, 'download'])->name('monthly-reports.download');
-        Route::resource('monthly-reports', \App\Http\Controllers\MonthlyReportController::class);
+        Route::resource('monthly-reports', \App\Http\Controllers\MonthlyReportController::class)->only(['index', 'create', 'store', 'show', 'destroy']);
 
         // Sistem Penggajian: halaman index & download slip pdf bisa dilihat investor
         Route::get('payroll-systems', [PayrollSystemController::class, 'index'])->name('payroll-systems.index');
@@ -134,7 +133,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::get('finance/cashflow', [FinanceCashflowController::class, 'index'])->name('finance.cashflow');
 
         // Jadwal Shift
-        Route::resource('shift-schedules', ShiftScheduleController::class);
+        Route::resource('shift-schedules', ShiftScheduleController::class)->only(['index', 'create', 'store', 'update', 'destroy']);
         Route::post('shift-schedules/bulk', [ShiftScheduleController::class, 'bulkStore'])->name('shift-schedules.bulk');
         Route::post('shift-schedules/request-swap', [ShiftScheduleController::class, 'requestSwap'])->name('shift-schedules.request-swap');
         Route::post('shift-schedules/{shiftSchedule}/swap', [ShiftScheduleController::class, 'swap'])->name('shift-schedules.swap');
@@ -214,7 +213,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
         // Assign Operator ke Sistem Penggajian
         Route::get('payroll-operator-assignments/operators-by-shop/{shop}', [PayrollOperatorAssignmentController::class, 'operatorsByShop'])->name('payroll-operator-assignments.operators-by-shop');
-        Route::resource('payroll-operator-assignments', PayrollOperatorAssignmentController::class)->except(['edit', 'update']);
+        Route::resource('payroll-operator-assignments', PayrollOperatorAssignmentController::class)->only(['index', 'create', 'store', 'destroy']);
 
         // Proses Penggajian Bulanan
         Route::get('payroll', [PayrollController::class, 'index'])->name('payroll.index');
@@ -361,9 +360,10 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         ->middleware(['auth']);
 });
 
-// Helper URL satu kali klik untuk menjalankan migrasi & clear cache di hosting (production)
+Route::middleware(['auth', 'auth.session', 'role:super-admin'])->group(function () {
 Route::get('/migrasi-server', function () {
     $log = [];
+    $isMysql = \Illuminate\Support\Facades\DB::getDriverName() === 'mysql';
 
     // 1. Auto-fix duplicate column migration jika kolom processing_status di backdate_excel_files sudah ada
     try {
@@ -431,42 +431,41 @@ Route::get('/migrasi-server', function () {
         $log[] = "Catatan tabel so_orders: " . $e->getMessage();
     }
 
-    // 3. Update kolom status shift_schedules agar mendukung status libur
     try {
-        \Illuminate\Support\Facades\DB::statement("ALTER TABLE `shift_schedules` MODIFY `status` VARCHAR(30) NOT NULL DEFAULT 'dijadwalkan'");
-        $log[] = "Kolom status pada 'shift_schedules' diperbarui (mendukung status libur).";
+        if ($isMysql) {
+            \Illuminate\Support\Facades\DB::statement("ALTER TABLE `shift_schedules` MODIFY `status` VARCHAR(30) NOT NULL DEFAULT 'dijadwalkan'");
+            $log[] = "Kolom status pada 'shift_schedules' diperbarui (mendukung status libur).";
+        }
     } catch (\Throwable $e) {
         $log[] = "Catatan shift_schedules status: " . $e->getMessage();
     }
 
-    // 4. Pastikan kolom-kolom tracking cicilan pada 'employee_loans' tersedia dan valid
     try {
-        if (!\Illuminate\Support\Facades\Schema::hasColumn('employee_loans', 'tenor_bulan')) {
-            \Illuminate\Support\Facades\DB::statement("ALTER TABLE `employee_loans` ADD COLUMN `tenor_bulan` INT UNSIGNED NOT NULL DEFAULT 1 AFTER `jumlah`");
-            $log[] = "Kolom 'tenor_bulan' ditambahkan ke employee_loans.";
-        }
-        if (!\Illuminate\Support\Facades\Schema::hasColumn('employee_loans', 'nominal_angsuran')) {
-            \Illuminate\Support\Facades\DB::statement("ALTER TABLE `employee_loans` ADD COLUMN `nominal_angsuran` DECIMAL(12, 2) NOT NULL DEFAULT 0 AFTER `tenor_bulan`");
-            $log[] = "Kolom 'nominal_angsuran' ditambahkan ke employee_loans.";
-        }
-        if (!\Illuminate\Support\Facades\Schema::hasColumn('employee_loans', 'angsuran_ke')) {
-            \Illuminate\Support\Facades\DB::statement("ALTER TABLE `employee_loans` ADD COLUMN `angsuran_ke` INT UNSIGNED NOT NULL DEFAULT 0 AFTER `nominal_angsuran`");
-            $log[] = "Kolom 'angsuran_ke' ditambahkan ke employee_loans.";
-        }
-        if (!\Illuminate\Support\Facades\Schema::hasColumn('employee_loans', 'sisa_pokok')) {
-            \Illuminate\Support\Facades\DB::statement("ALTER TABLE `employee_loans` ADD COLUMN `sisa_pokok` DECIMAL(12, 2) NOT NULL DEFAULT 0 AFTER `angsuran_ke`");
-            $log[] = "Kolom 'sisa_pokok' ditambahkan ke employee_loans.";
-        }
-        \Illuminate\Support\Facades\DB::statement("ALTER TABLE `employee_loans` MODIFY `status` VARCHAR(20) NOT NULL DEFAULT 'pending'");
-        $log[] = "Kolom 'status' employee_loans dipastikan bertipe VARCHAR(20).";
+        if ($isMysql) {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('employee_loans', 'tenor_bulan')) {
+                \Illuminate\Support\Facades\DB::statement("ALTER TABLE `employee_loans` ADD COLUMN `tenor_bulan` INT UNSIGNED NOT NULL DEFAULT 1 AFTER `jumlah`");
+                $log[] = "Kolom 'tenor_bulan' ditambahkan ke employee_loans.";
+            }
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('employee_loans', 'nominal_angsuran')) {
+                \Illuminate\Support\Facades\DB::statement("ALTER TABLE `employee_loans` ADD COLUMN `nominal_angsuran` DECIMAL(12, 2) NOT NULL DEFAULT 0 AFTER `tenor_bulan`");
+                $log[] = "Kolom 'nominal_angsuran' ditambahkan ke employee_loans.";
+            }
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('employee_loans', 'angsuran_ke')) {
+                \Illuminate\Support\Facades\DB::statement("ALTER TABLE `employee_loans` ADD COLUMN `angsuran_ke` INT UNSIGNED NOT NULL DEFAULT 0 AFTER `nominal_angsuran`");
+                $log[] = "Kolom 'angsuran_ke' ditambahkan ke employee_loans.";
+            }
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('employee_loans', 'sisa_pokok')) {
+                \Illuminate\Support\Facades\DB::statement("ALTER TABLE `employee_loans` ADD COLUMN `sisa_pokok` DECIMAL(12, 2) NOT NULL DEFAULT 0 AFTER `angsuran_ke`");
+                $log[] = "Kolom 'sisa_pokok' ditambahkan ke employee_loans.";
+            }
+            \Illuminate\Support\Facades\DB::statement("ALTER TABLE `employee_loans` MODIFY `status` VARCHAR(30) NOT NULL DEFAULT 'pending'");
+            $log[] = "Kolom 'status' employee_loans dipastikan bertipe VARCHAR(30).";
 
-        // Perbaikan data kasbon yang statusnya lunas prematur padahal baru di-approve & belum dicicil
-        \Illuminate\Support\Facades\DB::statement("UPDATE `employee_loans` SET `status` = 'approved', `sisa_pokok` = `jumlah` WHERE `status` = 'lunas' AND (`angsuran_ke` = 0 OR `angsuran_ke` IS NULL) AND `approved_by` IS NOT NULL");
-        // Perbaikan data kasbon yang sisa_pokok nya 0 padahal belum pernah dicicil
-        \Illuminate\Support\Facades\DB::statement("UPDATE `employee_loans` SET `sisa_pokok` = `jumlah` WHERE (`sisa_pokok` <= 0 OR `sisa_pokok` IS NULL) AND (`angsuran_ke` = 0 OR `angsuran_ke` IS NULL) AND `status` != 'rejected'");
-        // Perbaiki kasbon 5 juta yang sempat ter-default 1 bulan padahal diajukan 12 bulan
-        \Illuminate\Support\Facades\DB::statement("UPDATE `employee_loans` SET `tenor_bulan` = 12, `nominal_angsuran` = ROUND(`jumlah` / 12, 2), `sisa_pokok` = `jumlah` WHERE `jumlah` = 5000000 AND `tenor_bulan` = 1 AND (`angsuran_ke` = 0 OR `angsuran_ke` IS NULL)");
-        $log[] = "Data kasbon, tenor 12 bulan, dan status approved berhasil diselaraskan.";
+            \Illuminate\Support\Facades\DB::statement("UPDATE `employee_loans` SET `status` = 'approved', `sisa_pokok` = `jumlah` WHERE `status` = 'lunas' AND (`angsuran_ke` = 0 OR `angsuran_ke` IS NULL) AND `approved_by` IS NOT NULL");
+            \Illuminate\Support\Facades\DB::statement("UPDATE `employee_loans` SET `sisa_pokok` = `jumlah` WHERE (`sisa_pokok` <= 0 OR `sisa_pokok` IS NULL) AND (`angsuran_ke` = 0 OR `angsuran_ke` IS NULL) AND `status` != 'rejected'");
+            \Illuminate\Support\Facades\DB::statement("UPDATE `employee_loans` SET `tenor_bulan` = 12, `nominal_angsuran` = ROUND(`jumlah` / 12, 2), `sisa_pokok` = `jumlah` WHERE `jumlah` = 5000000 AND `tenor_bulan` = 1 AND (`angsuran_ke` = 0 OR `angsuran_ke` IS NULL)");
+            $log[] = "Data kasbon, tenor 12 bulan, dan status approved berhasil diselaraskan.";
+        }
     } catch (\Throwable $e) {
         $log[] = "Catatan employee_loans schema: " . $e->getMessage();
     }
@@ -524,15 +523,24 @@ Route::get('/migrasi-server', function () {
         $log[] = "Catatan price_confirmations: " . $e->getMessage();
     }
 
-    // 5d. Pastikan skema tabel penggajian (payroll_systems, payroll_details, payroll_periods, payroll_payments) & shift/shops lengkap
     try {
         \App\Http\Controllers\ShopController::ensureShopSchema();
+        \App\Http\Controllers\DailyReportController::ensureDailyReportSchema();
         \App\Http\Controllers\ShiftScheduleController::ensureShiftScheduleSchema();
         \App\Http\Controllers\PayrollSystemController::ensurePayrollSchema();
-        $log[] = "Skema tabel pertashop, shift, dan penggajian (is_shift_based, tipe_skema, status shift, uang_transport, metode_potongan_alpha, dll.) berhasil dipastikan.";
+        $log[] = "Skema tabel pertashop, laporan harian (setor_tunai/qris/transfer), shift, dan penggajian berhasil dipastikan.";
     } catch (\Throwable $e) {
         $log[] = "Catatan skema penggajian: " . $e->getMessage();
     }
+
+    try {
+        foreach ([public_path('hot'), base_path('../hot')] as $hotFile) {
+            if (is_file($hotFile)) {
+                @unlink($hotFile);
+                $log[] = "File Vite dev 'hot' dihapus: {$hotFile}";
+            }
+        }
+    } catch (\Throwable $e) {}
 
     // 6. Jalankan migrasi umum
     try {
@@ -595,9 +603,10 @@ Route::get('/migrasi-server', function () {
     ");
 });
 
-// Helper URL satu kali klik untuk membersihkan SELURUH data transaksi/operasional di hosting
-// Data Master (Users/Akun, Pertashop, Operator, Investor, Harga BBM, Skema Gaji) TETAP AMAN!
-Route::get('/bersihkan-data-operasional', function () {
+Route::post('/bersihkan-data-operasional', function (Request $request) {
+    if ($request->input('confirm') !== 'HAPUS-DATA-OPERASIONAL') {
+        abort(422, 'Konfirmasi tidak valid.');
+    }
     $cleared = [];
     $errors = [];
 
@@ -706,4 +715,5 @@ Route::get('/bersihkan-data-operasional', function () {
             </div>
         </div>
     ");
+});
 });

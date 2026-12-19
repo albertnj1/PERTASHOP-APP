@@ -20,7 +20,7 @@ class Purchase extends Model
 
     public function getHargaAttribute()
     {
-        return $this->total_bayar / $this->volume;
+        return floatval($this->volume) > 0 ? ($this->total_bayar / $this->volume) : 0;
     }
 
     public function getSisaAttribute()
