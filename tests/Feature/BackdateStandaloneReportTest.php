@@ -260,28 +260,31 @@ class BackdateStandaloneReportTest extends TestCase
         $doSheet->fromArray(['Tgl', 'Jumlah (KL)', 'Total Nett', 'PPN', 'PPh', 'PBBKB', 'Total Kotor', 'CD', 'Total Nominal', null, 'Harga PERTAMAX'], null, 'A1');
         $doSheet->fromArray(['02 Feb 2026, 17:51:26', 1, 9676517, 0, 0, 0, 11376293, 0, 11376293, null, 11376.293], null, 'A2');
 
-        // Sheet Laba Kotor dengan format harga dua koma 'Rp 11,376,29 ,-'
+        // Sheet Laba Kotor dengan format harga dua koma 'Rp 11,376,29 ,-' dan HPP Stok Awal bulan lalu 10.875,216
         $lk = $ss->createSheet();
         $lk->setTitle('KLB Stok-Penjualan-Laba Ktr');
         $lk->setCellValue('B6', 'Harga Beli 1 : Rp 11,376,29 ,-');
         $lk->setCellValue('F6', 'Harga Jual 1 : Rp 12.200 ,-');
         $lk->setCellValue('B7', 'Harga Beli 2 : Rp 15.334,81 ,-');
         $lk->setCellValue('F7', 'Harga Jual 2 : Rp 16.150 ,-');
+        $lk->setCellValue('A11', '    Stok Awal');
+        $lk->setCellValue('I11', 2297.4);
+        $lk->setCellValue('L11', 10875.216);
 
-        // Sheet Laba Bersih punya admin 500k tetapi operator = 0, sedangkan sheet Gaji punya Take Home Pay berulang (baris 9 & baris 19)
+        // Sheet Laba Bersih memakai variasi label '1. GAJI+THR 1 OPERATOR' dan '2. GAJI ADMIN'
         $lb = $ss->createSheet();
         $lb->setTitle('KLB Laba Bersih');
-        $lb->setCellValue('B9', '1. GAJI 1 OPERATOR');
-        $lb->setCellValue('N9', 0);
+        $lb->setCellValue('B9', '1. GAJI+THR 1 OPERATOR');
+        $lb->setCellValue('N9', 2968050);
         $lb->setCellValue('B10', '2. GAJI ADMIN');
         $lb->setCellValue('N10', 500000);
 
         $gaji = $ss->createSheet();
         $gaji->setTitle('KLB Gaji Maret 2026');
         $gaji->setCellValue('C9', 'Take Home Pay');
-        $gaji->setCellValue('E9', 2210048);
+        $gaji->setCellValue('E9', 2006722);
         $gaji->setCellValue('C19', 'Take Home Pay');
-        $gaji->setCellValue('E19', 2210048);
+        $gaji->setCellValue('E19', 2006722);
 
         $tmp = sys_get_temp_dir() . DIRECTORY_SEPARATOR . uniqid('klb_reg_', true) . '.xlsx';
         (new Xlsx($ss))->save($tmp);
@@ -304,7 +307,9 @@ class BackdateStandaloneReportTest extends TestCase
         $this->assertEqualsWithDelta(12.0, $s['total_do_pembelian_kl'], 0.01);
         $this->assertFalse($calc['do_purchases'][0]['in_period']);
         $this->assertEqualsWithDelta(11376.29, $seg['harga_beli'], 0.005);
-        $this->assertEqualsWithDelta(2210048.0, $s['gaji_operator_terdeteksi_rp'], 1.0);
+        $this->assertEqualsWithDelta(10875.216, $seg['harga_beli_stok_awal'], 0.005);
+        $this->assertGreaterThan(1000000, $seg['revaluasi_stok_rp']);
+        $this->assertEqualsWithDelta(2968050.0, $s['gaji_operator_terdeteksi_rp'], 1.0);
         $this->assertEqualsWithDelta(500000.0, $s['gaji_admin_terdeteksi_rp'], 1.0);
     }
 }

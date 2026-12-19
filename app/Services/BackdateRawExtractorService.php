@@ -931,6 +931,7 @@ class BackdateRawExtractorService
         $hargaBeli = [];
         $hargaJual = [];
         $tebusPairs = [];
+        $openingStockBuyPrice = 0.0;
 
         foreach ($spreadsheet->getAllSheets() as $sh) {
             $titleLow = strtolower($sh->getTitle());
@@ -939,8 +940,19 @@ class BackdateRawExtractorService
                 str_contains($titleLow, 'laba ktr') ||
                 str_contains($titleLow, 'klb')
             ) {
-                $slice = self::readSheetSliceSafe($sh, 10, 15);
+                $slice = self::readSheetSliceSafe($sh, 22, 16);
                 foreach ($slice as $row) {
+                    $col0Low = strtolower(trim((string) ($row[0] ?? '')));
+                    if ($openingStockBuyPrice <= 0 && str_contains($col0Low, 'stok awal')) {
+                        for ($ci = 8; $ci <= 13; $ci++) {
+                            $cand = BackdateExcelSummaryService::cleanNumeric($row[$ci] ?? 0);
+                            if ($cand >= 5000 && $cand <= 25000) {
+                                $openingStockBuyPrice = round(BackdateExcelSummaryService::normalizeFuelPrice($cand), 3);
+                                break;
+                            }
+                        }
+                    }
+
                     foreach ($row as $cell) {
                         if (!is_string($cell)) {
                             continue;
@@ -952,6 +964,21 @@ class BackdateRawExtractorService
                         if (preg_match('/Harga Jual\s*(\d+)?\s*[:=]\s*Rp\s*([0-9\.,]+)/i', $cell, $m)) {
                             $idx = !empty($m[1]) ? (int) $m[1] : 1;
                             $hargaJual[$idx] = BackdateExcelSummaryService::normalizeFuelPrice(BackdateExcelSummaryService::cleanNumeric($m[2]));
+                        }
+                    }
+                }
+
+                // Ambil presisi 3 desimal dari tabel histori harga (terbaru lebih dulu) di bawah sheet Stok-Penjualan.
+                $highest = min($sh->getHighestRow(), 145);
+                if ($highest >= 85) {
+                    for ($hr = $highest; $hr >= 85; $hr--) {
+                        $hbCell = self::readNumeric($sh, 13, $hr);
+                        $hjCell = self::readNumeric($sh, 14, $hr);
+                        if ($hbCell >= 5000 && $hbCell <= 25000 && $hjCell >= 5000 && $hjCell <= 25000) {
+                            $tebusPairs[] = [
+                                'harga_beli' => BackdateExcelSummaryService::normalizeFuelPrice($hbCell),
+                                'harga_jual' => BackdateExcelSummaryService::normalizeFuelPrice($hjCell),
+                            ];
                         }
                     }
                 }
@@ -979,6 +1006,7 @@ class BackdateRawExtractorService
             'harga_beli' => $hargaBeli,
             'harga_jual' => $hargaJual,
             'tebus_pairs' => $tebusPairs,
+            'opening_stock_buy_price' => $openingStockBuyPrice,
         ];
     }
 
@@ -1036,11 +1064,11 @@ class BackdateRawExtractorService
                     } elseif (
                         str_contains($low, 'total gaji') ||
                         str_contains($low, 'pengeluaran gaji') ||
-                        preg_match('/^(?:\d+\.\s*)?gaji\s*(?:\d+\s+)?(operator|karyawan|opr)\b/i', $low)
+                        preg_match('/^(?:\d+\.\s*)?gaji\b.*\b(operator|karyawan|opr)\b/i', $low)
                     ) {
                         $explicitTotalGaji = $num;
                         $source = $sh->getTitle();
-                    } elseif (preg_match('/^(?:\d+\.\s*)?gaji\s+\S+/i', $low) && !str_contains($low, 'admin') && !str_contains($low, 'bersih')) {
+                    } elseif (preg_match('/^(?:\d+\.\s*)?gaji(?:[\s\+\-\/]+\S+|\b)/i', $low) && !str_contains($low, 'admin') && !str_contains($low, 'bersih') && !str_contains($low, 'bulanan')) {
                         $opSum += $num;
                         $source = $sh->getTitle();
                     }

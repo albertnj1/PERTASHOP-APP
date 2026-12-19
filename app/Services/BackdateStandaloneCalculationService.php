@@ -214,7 +214,8 @@ class BackdateStandaloneCalculationService
             unset($dr);
         }
 
-        $segments = self::buildPriceSegments($dailyRows);
+        $openingBuyPrice = floatval($headerPrices['opening_stock_buy_price'] ?? 0);
+        $segments = self::buildPriceSegments($dailyRows, $openingBuyPrice);
 
         $totalHari = count($dailyRows);
         $sumKeluarNozzle = round(array_sum(array_column($dailyRows, 'keluar_nozzle_liter')), 3);
@@ -437,23 +438,27 @@ class BackdateStandaloneCalculationService
             $source = 'excel_header';
         }
 
-        // Cocokkan harga beli dari pasangan Harga Tebus (mis. Gumelar REKAP) atau header KLB.
-        if ($hargaJual > 0 && !empty($headerPrices['tebus_pairs'])) {
-            foreach ($headerPrices['tebus_pairs'] as $pair) {
-                if (abs(floatval($pair['harga_jual']) - $hargaJual) <= 50 && floatval($pair['harga_beli']) > 0) {
-                    $hargaBeli = floatval($pair['harga_beli']);
-                    $source = 'excel_harga_tebus';
-                    break;
-                }
-            }
-        }
-
-        if ($hargaBeli <= 0 && $hargaJual > 0 && !empty($headerPrices['harga_jual'])) {
+        if ($hargaJual > 0 && !empty($headerPrices['harga_jual'])) {
             foreach ($headerPrices['harga_jual'] as $idx => $hj) {
                 if (abs(floatval($hj) - $hargaJual) <= 5 && !empty($headerPrices['harga_beli'][$idx])) {
                     $hargaBeli = floatval($headerPrices['harga_beli'][$idx]);
                     $source = $doAvgBuyPrice > 0 ? 'excel_do_and_header' : 'excel_header';
                     break;
+                }
+            }
+        }
+
+        // Cocokkan harga beli dari pasangan Harga Tebus atau tabel riwayat Stok-Penjualan bila harga header belum ketemu
+        // atau memakai presisi 3 desimal dari tabel riwayat jika berselisih < Rp 1.
+        if ($hargaJual > 0 && !empty($headerPrices['tebus_pairs'])) {
+            foreach ($headerPrices['tebus_pairs'] as $pair) {
+                if (abs(floatval($pair['harga_jual']) - $hargaJual) <= 50 && floatval($pair['harga_beli']) > 0) {
+                    $pairHb = floatval($pair['harga_beli']);
+                    if ($hargaBeli <= 0 || abs($pairHb - $hargaBeli) < 1.0) {
+                        $hargaBeli = $pairHb;
+                        $source = $hargaBeli > 0 ? ($source === 'excel_implied' ? 'excel_harga_tebus' : $source) : 'excel_harga_tebus';
+                        break;
+                    }
                 }
             }
         }
@@ -500,7 +505,7 @@ class BackdateStandaloneCalculationService
         return [round($hargaBeli, 3), round($hargaJual, 2), $source];
     }
 
-    protected static function buildPriceSegments(array $dailyRows): array
+    protected static function buildPriceSegments(array $dailyRows, float $openingStockBuyPrice = 0.0): array
     {
         if (empty($dailyRows)) {
             return [];
@@ -539,9 +544,9 @@ class BackdateStandaloneCalculationService
             $losses = round(array_sum(array_column($rows, 'losses_gain_liter')), 3);
             $lossesRp = round(array_sum(array_column($rows, 'losses_gain_rp')), 0);
 
-            // Saat HPP berubah antar-segmen, stok sisa dari segmen sebelumnya masih dinilai dengan HPP lama
-            // sehingga selisih valuasi (HB_baru - HB_lama) * stok_awal masuk ke perhitungan laba kotor periode.
-            $hbStokAwal = $prevSegmentBuyPrice ?? $hb;
+            // Saat HPP berubah antar-segmen (atau dari HPP bulan sebelumnya pada segmen #1),
+            // selisih valuasi (HB_baru - HB_lama) * stok_awal masuk ke perhitungan laba kotor periode.
+            $hbStokAwal = $prevSegmentBuyPrice ?? ($openingStockBuyPrice > 0 ? $openingStockBuyPrice : $hb);
             $endingStockLiter = !empty($last['has_stok_aktual'])
                 ? floatval($last['stok_akhir_aktual_liter'])
                 : floatval($last['stok_akhir_teoritis_liter']);
