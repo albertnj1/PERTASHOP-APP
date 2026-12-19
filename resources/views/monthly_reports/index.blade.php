@@ -31,7 +31,8 @@
 
     <div class="card shadow mb-4">
         <div class="card-body">
-            <div class="table-responsive">
+            @include('partials.backdate_mode_switch', ['modeType' => 'monthly', 'operationalTarget' => '#op-monthly-table-wrap'])
+            <div class="table-responsive" id="op-monthly-table-wrap">
                 <table class="table table-bordered table-hover">
                     <thead class="table-light">
                         <tr>

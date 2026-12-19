@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\BackdateExcelFile;
 use App\Models\Shop;
+use App\Services\BackdateExcelExportService;
 use App\Services\BackdateExcelSummaryService;
+use App\Services\BackdateGridTemplateService;
 use App\Services\BackdateRawExtractorService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -63,7 +65,28 @@ class BackdateExcelFileController extends Controller
             return $shop->backdateExcelFiles->count();
         });
 
-        return view('backdate_excel.index', compact('shops', 'trashedFiles', 'trashedCount', 'totalActiveFilesCount'));
+        $allArchiveFiles = $shops->flatMap(function ($shop) {
+            return $shop->backdateExcelFiles->map(function ($file) use ($shop) {
+                $file->setRelation('shop', $shop);
+                return $file;
+            });
+        })->sortByDesc('bulan_tahun')->values();
+
+        $availableYears = $allArchiveFiles->map(function ($file) {
+            if (preg_match('/^(\d{4})/', (string) $file->bulan_tahun, $m)) {
+                return (int) $m[1];
+            }
+            return null;
+        })->filter()->unique()->sortDesc()->values();
+
+        return view('backdate_excel.index', compact(
+            'shops',
+            'trashedFiles',
+            'trashedCount',
+            'totalActiveFilesCount',
+            'allArchiveFiles',
+            'availableYears'
+        ));
     }
 
     /**
@@ -224,6 +247,21 @@ class BackdateExcelFileController extends Controller
         $backdateExcelFile->load('shop');
 
         try {
+            $existingSummary = $backdateExcelFile->processing_result;
+            if (($existingSummary['source_type'] ?? null) === 'grid_template' && !empty($existingSummary['grid_input'])) {
+                $summary = BackdateGridTemplateService::calculateFromGrid(
+                    $existingSummary['grid_input'],
+                    $backdateExcelFile->shop
+                );
+                $backdateExcelFile->update([
+                    'processing_result' => $summary,
+                    'processing_status' => 'completed',
+                    'processed_at' => now(),
+                ]);
+                $days = $summary['meta']['total_days'] ?? 0;
+                return redirect()->back()->with('success', "Arsip template '{$backdateExcelFile->original_filename}' berhasil dihitung ulang ({$days} hari).");
+            }
+
             $fullPath = $this->resolvePhysicalPath($backdateExcelFile->file_path);
             if (!file_exists($fullPath) || !is_file($fullPath)) {
                 return redirect()->back()->with('error', 'Berkas fisik Excel tidak ditemukan di server.');
@@ -286,6 +324,17 @@ class BackdateExcelFileController extends Controller
     public function download(BackdateExcelFile $backdateExcelFile)
     {
         $this->authorizeShopAccess($backdateExcelFile->shop_id);
+        $backdateExcelFile->loadMissing('shop');
+
+        if ($backdateExcelFile->file_path === 'grid_template' && is_array($backdateExcelFile->processing_result)) {
+            $generatedPath = BackdateExcelExportService::generate(
+                $backdateExcelFile->processing_result,
+                $backdateExcelFile->shop,
+                $backdateExcelFile->bulan_tahun
+            );
+            $downloadName = $backdateExcelFile->original_filename ?: basename($generatedPath);
+            return response()->download($generatedPath, $downloadName)->deleteFileAfterSend(true);
+        }
 
         $filePath = $this->resolvePhysicalPath($backdateExcelFile->file_path);
 
@@ -867,6 +916,221 @@ class BackdateExcelFileController extends Controller
     public function downloadReportExcel(BackdateExcelFile $backdateExcelFile)
     {
         return $this->download($backdateExcelFile);
+    }
+
+    public function templateContext(Request $request)
+    {
+        $request->validate([
+            'shop_id' => 'required|exists:shops,id',
+            'bulan_tahun' => 'required|string|max:7',
+            'edit_file_id' => 'nullable|integer',
+        ]);
+
+        $shop = Shop::findOrFail($request->input('shop_id'));
+        $this->authorizeShopAccess($shop->id);
+
+        $context = BackdateGridTemplateService::getTemplateContext(
+            $shop,
+            (string) $request->input('bulan_tahun'),
+            $request->filled('edit_file_id') ? (int) $request->input('edit_file_id') : null
+        );
+
+        return response()->json($context);
+    }
+
+    public function saveGrid(Request $request)
+    {
+        $validated = $request->validate([
+            'shop_id' => 'required|exists:shops,id',
+            'bulan_tahun' => ['required', 'regex:/^\d{4}-\d{2}$/'],
+            'edit_file_id' => 'nullable|integer',
+            'skala' => 'nullable|numeric|min:0.1',
+            'keterangan' => 'nullable|string|max:500',
+            'opening' => 'required|array',
+            'price_segments_input' => 'required|array|min:1',
+            'rows' => 'required|array|min:1',
+            'monthly' => 'nullable|array',
+        ]);
+
+        $shop = Shop::findOrFail($validated['shop_id']);
+        $this->authorizeShopAccess($shop->id);
+
+        $result = BackdateGridTemplateService::calculateFromGrid($validated, $shop);
+        $period = $validated['bulan_tahun'];
+        $filename = $result['meta']['source_filename'] ?? ("Template_Backdate_{$shop->id}_{$period}.xlsx");
+
+        $record = null;
+        if (!empty($validated['edit_file_id'])) {
+            $record = BackdateExcelFile::where('id', $validated['edit_file_id'])
+                ->where('shop_id', $shop->id)
+                ->first();
+        }
+        if (!$record) {
+            $record = BackdateExcelFile::where('shop_id', $shop->id)
+                ->where('bulan_tahun', $period)
+                ->where('file_path', 'grid_template')
+                ->first();
+        }
+
+        $payload = [
+            'shop_id' => $shop->id,
+            'bulan_tahun' => $period,
+            'original_filename' => $filename,
+            'file_path' => 'grid_template',
+            'file_size' => strlen(json_encode($result)),
+            'keterangan' => $validated['keterangan'] ?? 'Input via Template Grid Backdate',
+            'user_id' => Auth::id(),
+            'processing_status' => 'completed',
+            'processing_result' => $result,
+            'error_message' => null,
+            'processed_at' => now(),
+        ];
+
+        if ($record) {
+            $record->update($payload);
+        } else {
+            $record = BackdateExcelFile::create($payload);
+        }
+
+        return response()->json([
+            'status' => 'ok',
+            'id' => $record->id,
+            'message' => "Arsip Backdate {$shop->nama} ({$result['meta']['period_label']}) berhasil disimpan.",
+            'show_url' => route('backdate-excel-files.show', $record->id),
+            'pdf_url' => route('backdate-excel-files.download-pdf', $record->id),
+            'excel_url' => route('backdate-excel-files.download', $record->id),
+            'summary' => $result['summary'],
+            'profit_sharing' => $result['profit_sharing'],
+            'modal_kerja' => $result['modal_kerja'],
+        ]);
+    }
+
+    public function downloadTemplate(Request $request)
+    {
+        $request->validate([
+            'shop_id' => 'required|exists:shops,id',
+            'bulan_tahun' => ['required', 'regex:/^\d{4}-\d{2}$/'],
+        ]);
+
+        $shop = Shop::findOrFail($request->input('shop_id'));
+        $this->authorizeShopAccess($shop->id);
+
+        $period = (string) $request->input('bulan_tahun');
+        $context = BackdateGridTemplateService::getTemplateContext($shop, $period);
+        $spreadsheet = BackdateGridTemplateService::generateTemplateSpreadsheet($shop, $period, $context);
+
+        $slug = \Illuminate\Support\Str::slug($shop->nama);
+        $filename = "Template_Input_Backdate_{$slug}_{$period}.xlsx";
+        $tempPath = storage_path('app/temp/' . $filename);
+        if (!is_dir(dirname($tempPath))) {
+            mkdir(dirname($tempPath), 0775, true);
+        }
+
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+        $writer->save($tempPath);
+
+        return response()->download($tempPath, $filename)->deleteFileAfterSend(true);
+    }
+
+    public function importTemplate(Request $request)
+    {
+        $request->validate([
+            'shop_id' => 'required|exists:shops,id',
+            'bulan_tahun' => ['required', 'regex:/^\d{4}-\d{2}$/'],
+            'template_file' => 'required|file|mimes:xlsx,xls|max:10240',
+        ]);
+
+        $shop = Shop::findOrFail($request->input('shop_id'));
+        $this->authorizeShopAccess($shop->id);
+
+        $file = $request->file('template_file');
+        $parsed = BackdateGridTemplateService::parseUploadedTemplate(
+            $file->getRealPath(),
+            $shop,
+            (string) $request->input('bulan_tahun')
+        );
+
+        return response()->json([
+            'status' => 'ok',
+            'grid_input' => $parsed,
+            'row_count' => count($parsed['rows'] ?? []),
+        ]);
+    }
+
+    public function archiveData(Request $request)
+    {
+        $shops = $this->getAccessibleShops();
+        $allowedIds = $shops->pluck('id')->map(fn($id) => (int) $id)->toArray();
+
+        $query = BackdateExcelFile::with('shop')
+            ->whereIn('shop_id', $allowedIds)
+            ->orderBy('bulan_tahun', 'desc')
+            ->orderBy('id', 'desc');
+
+        $shopId = $request->input('shop_id');
+        if ($shopId && in_array((int) $shopId, $allowedIds, true)) {
+            $query->where('shop_id', (int) $shopId);
+        }
+
+        $year = $request->input('year');
+        if ($year && preg_match('/^\d{4}$/', (string) $year)) {
+            $query->where('bulan_tahun', 'like', $year . '%');
+        }
+
+        $files = $query->get();
+
+        $items = $files->map(function (BackdateExcelFile $file) {
+            $res = is_array($file->processing_result) ? $file->processing_result : [];
+            $sum = $res['summary'] ?? [];
+            $ps = $res['profit_sharing'] ?? [];
+            $mk = $res['modal_kerja'] ?? [];
+            $labaBersih = floatval($sum['laba_operasional_bersih_rp'] ?? 0);
+            $alokasiModal = isset($ps['alokasi_modal_rp'])
+                ? floatval($ps['alokasi_modal_rp'])
+                : ($labaBersih > 0 ? round($labaBersih * 0.10, 0) : 0.0);
+            $saldoDibagi = isset($ps['saldo_laba_dibagi_rp'])
+                ? floatval($ps['saldo_laba_dibagi_rp'])
+                : round($labaBersih - $alokasiModal, 0);
+
+            return [
+                'id' => $file->id,
+                'shop_id' => $file->shop_id,
+                'shop_nama' => $file->shop?->nama ?? '-',
+                'bulan_tahun' => $file->bulan_tahun,
+                'periode_label' => $file->formatted_period,
+                'original_filename' => $file->original_filename,
+                'source_type' => ($res['source_type'] ?? null) === 'grid_template' ? 'grid_template' : 'excel_upload',
+                'penjualan_liter' => floatval($sum['total_penjualan_liter'] ?? 0),
+                'omset_rp' => floatval($sum['total_omset_rp'] ?? 0),
+                'losses_gain_liter' => floatval($sum['total_losses_gain_liter'] ?? 0),
+                'losses_gain_rp' => floatval($sum['total_losses_gain_rp'] ?? 0),
+                'laba_kotor_rp' => floatval($sum['total_laba_kotor_rp'] ?? 0),
+                'total_biaya_rp' => floatval($sum['total_biaya_operasional_rp'] ?? 0),
+                'laba_bersih_rp' => $labaBersih,
+                'alokasi_modal_rp' => $alokasiModal,
+                'saldo_dibagi_rp' => $saldoDibagi,
+                'total_setoran_rp' => floatval($sum['total_setoran_rp'] ?? 0),
+                'saldo_awal_modal_rp' => floatval($mk['saldo_awal_modal_rp'] ?? 0),
+                'penambahan_modal_rp' => floatval($mk['penambahan_modal_bersih_rp'] ?? $alokasiModal),
+                'saldo_akhir_modal_rp' => floatval($mk['saldo_akhir_modal_rp'] ?? 0),
+                'sisa_do_maos_kl' => floatval($mk['sisa_do_maos_kl'] ?? $sum['sisa_do_maos_kl'] ?? 0),
+                'investors' => $ps['investors'] ?? [],
+                'show_url' => route('backdate-excel-files.show', $file->id),
+                'pdf_url' => route('backdate-excel-files.download-pdf', $file->id),
+                'excel_url' => route('backdate-excel-files.download', $file->id),
+                'edit_grid_url' => route('backdate-excel-files.index', [
+                    'tab' => 'grid',
+                    'shop_id' => $file->shop_id,
+                    'bulan_tahun' => $file->bulan_tahun,
+                    'edit_file_id' => $file->id,
+                ]),
+            ];
+        })->values();
+
+        return response()->json([
+            'items' => $items,
+            'count' => $items->count(),
+        ]);
     }
 
     private function formatPeriodLabel(string $period): string

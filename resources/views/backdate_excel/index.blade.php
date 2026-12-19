@@ -1,34 +1,126 @@
 @extends('layouts.master')
-@section('title', 'UPLOAD FILE BACKDATE - Arsip File Excel per Pertashop')
+@section('title', 'ARSIP BACKDATE - Template Grid & Arsip Laporan Pertashop')
 
 @section('content')
+@php
+  $isInvestor = Auth::user()->role === 'investor';
+  $requestedTab = request('tab');
+  $defaultTab = ($isInvestor || $requestedTab === 'archive') ? 'archive' : 'grid';
+@endphp
+
+<style>
+  .bd-nav-tabs {
+    display: inline-flex;
+    background: #e2e8f0;
+    padding: 4px;
+    border-radius: 10px;
+    gap: 4px;
+  }
+  .bd-nav-tab {
+    border: none;
+    background: transparent;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 8px 16px;
+    border-radius: 7px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+  .bd-nav-tab.active {
+    background: #14261b;
+    color: #ffffff;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.15);
+  }
+  .bd-nav-tab:focus-visible {
+    outline: 2px solid #047857;
+    outline-offset: 2px;
+  }
+  .bd-archive-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .bd-archive-table thead th {
+    background: #14261b;
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 11.5px;
+    padding: 9px 10px;
+    white-space: nowrap;
+    border: 1px solid #1e3a28;
+  }
+  .bd-archive-table td {
+    padding: 8px 10px;
+    border: 1px solid #e2e8f0;
+    vertical-align: middle;
+  }
+  .bd-archive-table tbody tr:nth-child(even) {
+    background: #f8faf8;
+  }
+  .bd-archive-table tbody tr:hover {
+    background: #ecfdf5;
+  }
+  .bd-src-badge {
+    display: inline-block;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 5px;
+  }
+  .bd-src-grid {
+    background: #dcfce7;
+    color: #065f46;
+  }
+  .bd-src-excel {
+    background: #e0f2fe;
+    color: #075985;
+  }
+</style>
+
 <div class="container-fluid py-3">
-  
-  {{-- Header Halaman --}}
-  <div class="d-flex align-items-center justify-content-between mb-4">
+
+  {{-- Header Halaman & 2-Tab Navigation --}}
+  <div class="d-flex flex-wrap align-items-center justify-content-between mb-3" style="gap: 12px;">
     <div>
-      <h1 class="page-title mb-1" style="font-size: 24px; font-weight: 800; color: #1e293b;">UPLOAD FILE BACKDATE</h1>
-      <p class="text-muted mb-0" style="font-size: 14px;">Arsip &amp; Penyimpanan Berkas Excel Backdate Laporan Pertashop</p>
+      <h1 class="page-title mb-1" style="font-size: 22px; font-weight: 800; color: #14261b;">ARSIP BACKDATE PERTASHOP</h1>
+      <p class="text-muted mb-0" style="font-size: 13px;">Input Template Grid (Copy-Paste Excel) &amp; Daftar Arsip Laporan Backdate Mandiri</p>
+    </div>
+
+    <div class="bd-nav-tabs" role="tablist" aria-label="Mode Arsip Backdate">
+      @if(!$isInvestor)
+        <button type="button" id="bd-tab-btn-grid" class="bd-nav-tab {{ $defaultTab === 'grid' ? 'active' : '' }}" role="tab" aria-selected="{{ $defaultTab === 'grid' ? 'true' : 'false' }}" onclick="switchBackdateTab('grid')">
+          <i class="fas fa-table" aria-hidden="true"></i> Input Grid Template
+        </button>
+      @endif
+      <button type="button" id="bd-tab-btn-archive" class="bd-nav-tab {{ $defaultTab === 'archive' ? 'active' : '' }}" role="tab" aria-selected="{{ $defaultTab === 'archive' ? 'true' : 'false' }}" onclick="switchBackdateTab('archive')">
+        <i class="fas fa-archive" aria-hidden="true"></i> Daftar Arsip
+        <span class="badge badge-light ml-1" style="color: #14261b; font-size: 11px;">{{ $totalActiveFilesCount }}</span>
+      </button>
     </div>
   </div>
 
   {{-- Alert Notifikasi --}}
   @if(session('success'))
-    <div class="alert alert-success alert-dismissible fade show mb-4" role="alert" style="border-radius: 8px;">
+    <div class="alert alert-success alert-dismissible fade show mb-3" role="alert" style="border-radius: 8px;">
       {{ session('success') }}
       <button type="button" class="close" data-dismiss="alert"><span>&times;</span></button>
     </div>
   @endif
 
   @if(session('error'))
-    <div class="alert alert-danger alert-dismissible fade show mb-4" role="alert" style="border-radius: 8px;">
+    <div class="alert alert-danger alert-dismissible fade show mb-3" role="alert" style="border-radius: 8px;">
       {{ session('error') }}
       <button type="button" class="close" data-dismiss="alert"><span>&times;</span></button>
     </div>
   @endif
 
   @if ($errors->any())
-    <div class="alert alert-danger alert-dismissible fade show mb-4" role="alert" style="border-radius: 8px;">
+    <div class="alert alert-danger alert-dismissible fade show mb-3" role="alert" style="border-radius: 8px;">
       <ul class="mb-0 pl-3">
         @foreach ($errors->all() as $error)
           <li>{{ $error }}</li>
@@ -38,263 +130,319 @@
     </div>
   @endif
 
-  {{-- ═══════════ PANEL UPLOAD FILE BACKDATE v2 (MULTI-FILE) ═══════════ --}}
-  @if(Auth::user()->role !== 'investor')
-  <div class="panel mb-4" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-    <div class="d-flex align-items-center justify-content-between mb-3">
-      <div>
-        <h5 class="font-weight-bold mb-1" style="font-size: 16px; color: #0f172a;">
-          <i class="fas fa-cloud-upload-alt text-success mr-2"></i>Upload File Excel Backdate
-        </h5>
-        <small class="text-muted" style="font-size: 12px;">Upload hingga 120 file Excel dalam antrean (diproses 1 per 1 secara berurutan agar aman dari timeout server).</small>
-      </div>
-      <span class="badge badge-success" style="font-size: 11px; padding: 5px 10px; border-radius: 12px; font-weight: 700;">v2 ENGINE</span>
+  {{-- TAB 1: INPUT GRID TEMPLATE (MIRIP EXCEL) --}}
+  @if(!$isInvestor)
+    <div id="bd-tab-panel-grid" style="{{ $defaultTab === 'grid' ? '' : 'display:none;' }}">
+      @include('backdate_excel.partials.grid_template', ['shops' => $shops])
     </div>
-
-    <div id="v2-upload-area" style="border: 2px dashed #94a3b8; border-radius: 10px; padding: 24px; text-align: center; background: #f8fafc; transition: all 0.3s ease; cursor: pointer;" onclick="document.getElementById('v2-files-input').click()">
-      <div style="font-size: 34px; color: #475569; margin-bottom: 8px;"><i class="fas fa-folder-open" aria-hidden="true"></i></div>
-      <div style="font-size: 14px; font-weight: 600; color: #334155;">Klik di sini atau drag & drop file Excel</div>
-      <div class="text-muted" style="font-size: 12px; margin-top: 4px;">Maksimal 120 file dalam antrean (proses berurutan 1-per-1) • Format .xlsx atau .xls • Maks 25MB per file</div>
-      <input type="file" id="v2-files-input" name="files[]" multiple accept=".xlsx,.xls" style="display:none;" onchange="onFilesSelected(this)">
-    </div>
-
-    {{-- File List Preview --}}
-    <div id="v2-file-list" class="mt-3" style="display:none;">
-      <div class="d-flex align-items-center justify-content-between mb-2">
-        <small class="font-weight-bold" style="color: #334155;">File Terpilih: <span id="v2-file-count" class="badge badge-primary" style="border-radius:10px;">0</span></small>
-        <button type="button" onclick="clearFileSelection()" class="btn btn-sm btn-outline-secondary" style="font-size:11px; border-radius:6px; padding:3px 10px;">
-          <i class="fas fa-times mr-1"></i>Hapus Semua
-        </button>
-      </div>
-      <div id="v2-file-items" style="max-height: 140px; overflow-y: auto;"></div>
-      <button type="button" onclick="startMultiUpload()" id="v2-upload-btn" class="btn btn-success btn-block mt-3" style="font-weight: 700; border-radius: 8px; padding: 10px; font-size: 14px; letter-spacing:0.3px;">
-        <i class="fas fa-rocket mr-2"></i>Proses & Upload Semua File
-      </button>
-    </div>
-  </div>
-
-  {{-- ═══════════ LOADING OVERLAY MODAL ═══════════ --}}
-  <div id="v2-loading-overlay" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(15,23,42,0.92); z-index:99999; display:none; justify-content:center; align-items:center;">
-    <div style="background:#fff; border-radius:16px; padding:40px 50px; text-align:center; max-width:480px; width:90%; box-shadow:0 25px 60px rgba(0,0,0,0.4);">
-      <div style="margin-bottom:20px;">
-        <div class="spinner-grow text-success" style="width:3rem; height:3rem;" role="status"></div>
-      </div>
-      <h4 style="font-weight:800; color:#0f172a; margin-bottom:8px; font-size:18px;" id="v2-loading-title">Memproses File Excel...</h4>
-      <p style="color:#64748b; font-size:13px; margin-bottom:20px;" id="v2-loading-subtitle">Sistem sedang membaca dan menganalisa data Anda</p>
-      <div style="background:#f1f5f9; border-radius:8px; padding:12px; margin-bottom:16px;">
-        <div id="v2-loading-progress" style="background:#e2e8f0; border-radius:6px; height:8px; overflow:hidden;">
-          <div id="v2-progress-bar" style="background: linear-gradient(90deg, #16a34a, #22c55e); height:100%; width:0%; border-radius:6px; transition: width 0.8s ease;"></div>
-        </div>
-        <div id="v2-loading-step" style="font-size:12px; color:#475569; margin-top:8px; font-weight:600;">Mempersiapkan upload...</div>
-      </div>
-      <small style="color:#94a3b8; font-size:11px;">Jangan tutup halaman ini selama proses berlangsung</small>
-    </div>
-  </div>
-
-  {{-- ═══════════ HASIL PROCESSING (RESULT CONTAINER) ═══════════ --}}
-  <div id="v2-results-container" style="display:none;" class="mb-4">
-    <div class="d-flex align-items-center justify-content-between mb-3">
-      <h5 class="font-weight-bold mb-0" style="font-size: 17px; color: #0f172a;">
-        <i class="fas fa-check-circle text-success mr-2"></i>Hasil Pemrosesan
-      </h5>
-      <button type="button" onclick="hideResults()" class="btn btn-sm btn-outline-secondary" style="border-radius:6px; font-size:12px;">
-        <i class="fas fa-times mr-1"></i>Tutup
-      </button>
-    </div>
-    <div id="v2-results-list"></div>
-    <div id="v2-errors-list" style="display:none;" class="mt-3"></div>
-  </div>
   @endif
 
-  {{-- ═══════════ PANEL UPLOAD LAMA (Single File — tetap dipertahankan) ═══════════ --}}
-  @if(Auth::user()->role !== 'investor')
-  <details class="mb-4">
-    <summary style="cursor:pointer; font-size:13px; color:#64748b; font-weight:600; padding:8px 0;">
-      <i class="fas fa-history mr-1"></i> Upload File Tunggal (Mode Legacy)
-    </summary>
-    <div class="panel mt-2" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-      <h5 class="font-weight-bold mb-3" style="font-size: 14px; color: #475569;">Upload File Excel Backdate Tunggal</h5>
-      <form action="{{ route('backdate-excel-files.store') }}" method="POST" enctype="multipart/form-data">
-        @csrf
-        <div class="row align-items-end">
-          <div class="col-md-3 mb-3">
-            <label for="shop_id" class="form-label" style="font-weight: 600; font-size: 13px; color: #334155;">Target Pertashop</label>
-            <select name="shop_id" id="shop_id" class="form-control form-control-sm" required style="border-radius: 6px;">
-              <option value="">-- Pilih Target Pertashop --</option>
-              <option value="auto_multi" style="font-weight: 700; color: #0284c7;" {{ old('shop_id') == 'auto_multi' ? 'selected' : '' }}>
-                Otomatis Semua Pertashop (Master File Multi-Sheet)
-              </option>
-              <optgroup label="Toko Spesifik">
-                @foreach($shops as $shop)
-                  <option value="{{ $shop->id }}" {{ old('shop_id') == $shop->id ? 'selected' : '' }}>
-                    {{ $shop->nama }} ({{ $shop->kode }})
-                  </option>
-                @endforeach
-              </optgroup>
+  {{-- TAB 2: DAFTAR ARSIP BACKDATE --}}
+  <div id="bd-tab-panel-archive" style="{{ $defaultTab === 'archive' ? '' : 'display:none;' }}">
+
+    <div class="panel mb-3" style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+      {{-- Toolbar Filter & Aksi --}}
+      <div class="d-flex flex-wrap align-items-end justify-content-between mb-3" style="gap: 10px;">
+        <div class="d-flex flex-wrap align-items-end" style="gap: 10px;">
+          <div>
+            <label for="archive-filter-shop" class="mb-1 d-block" style="font-size: 11px; font-weight: 700; color: #475569; text-transform: uppercase;">Pertashop</label>
+            <select id="archive-filter-shop" class="form-control form-control-sm" onchange="filterArchiveTable()" style="min-width: 190px; border-radius: 6px;">
+              <option value="">Semua Pertashop ({{ $shops->count() }})</option>
+              @foreach($shops as $s)
+                <option value="{{ $s->id }}">{{ $s->nama }} ({{ $s->kode }})</option>
+              @endforeach
             </select>
           </div>
-          <div class="col-md-3 mb-3">
-            <label for="bulan_tahun" class="form-label" style="font-weight: 600; font-size: 13px; color: #334155;">
-              Periode <span class="text-muted font-weight-normal" style="font-size: 11px;">(Opsional)</span>
-            </label>
-            <input type="month" name="bulan_tahun" id="bulan_tahun" class="form-control form-control-sm" value="{{ old('bulan_tahun') }}" style="border-radius: 6px;">
+
+          <div>
+            <label for="archive-filter-year" class="mb-1 d-block" style="font-size: 11px; font-weight: 700; color: #475569; text-transform: uppercase;">Tahun</label>
+            <select id="archive-filter-year" class="form-control form-control-sm" onchange="filterArchiveTable()" style="min-width: 115px; border-radius: 6px;">
+              <option value="">Semua Tahun</option>
+              @foreach($availableYears as $yr)
+                <option value="{{ $yr }}">{{ $yr }}</option>
+              @endforeach
+            </select>
           </div>
-          <div class="col-md-4 mb-3">
-            <label class="form-label" style="font-weight: 600; font-size: 13px; color: #334155;">File Excel (.xlsx / .xls)</label>
-            <input type="file" name="file_excel" class="form-control-file form-control-sm" accept=".xlsx,.xls" required style="border-radius: 6px; padding: 3px 0;">
-          </div>
-          <div class="col-md-2 mb-3">
-            <button type="submit" class="btn btn-success btn-sm w-100" style="font-weight: 600; border-radius: 6px; padding: 7px 0;">Upload</button>
-          </div>
-          <div class="col-md-12">
-            <input type="text" name="keterangan" class="form-control form-control-sm" placeholder="Catatan (Opsional)" value="{{ old('keterangan') }}" style="border-radius: 6px;">
+
+          <div>
+            <label for="archive-filter-search" class="mb-1 d-block" style="font-size: 11px; font-weight: 700; color: #475569; text-transform: uppercase;">Cari</label>
+            <input type="text" id="archive-filter-search" class="form-control form-control-sm" placeholder="Cari periode / nama file..." oninput="filterArchiveTable()" style="min-width: 210px; border-radius: 6px;">
           </div>
         </div>
-      </form>
-    </div>
-  </details>
-  @endif
 
-  {{-- KONTAINER UNTUK MASING-MASING PERTASHOP --}}
-  <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap" style="gap: 12px;">
-    <div class="d-flex align-items-center">
-      <h5 class="font-weight-bold mb-0" style="font-size: 17px; color: #0f172a;">Arsip Berkas Per Pertashop</h5>
-      <span class="badge badge-secondary ml-2" style="font-size: 12px; border-radius: 12px; padding: 4px 10px; font-weight: 600;">
-        {{ $totalActiveFilesCount }} File Active
-      </span>
-    </div>
+        @if(!$isInvestor)
+          <div class="d-flex flex-wrap align-items-center" style="gap: 8px;">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-toggle="modal" data-target="#trashModal" style="border-radius: 6px; font-weight: 600; font-size: 12.5px;">
+              <i class="fas fa-trash-alt text-danger mr-1"></i> Tempat Sampah
+              @if($trashedCount > 0)
+                <span class="badge badge-danger ml-1">{{ $trashedCount }}</span>
+              @endif
+            </button>
 
-    @if(Auth::user()->role !== 'investor')
-    <div class="d-flex align-items-center" style="gap: 8px;">
-      {{-- Tombol Tempat Sampah --}}
-      <button type="button" class="btn btn-outline-secondary btn-sm" data-toggle="modal" data-target="#trashModal" style="border-radius: 6px; font-weight: 600; font-size: 13px; border: 1px solid #cbd5e1;">
-        <i class="fas fa-trash-alt text-danger mr-1"></i> Tempat Sampah
-        @if($trashedCount > 0)
-          <span class="badge badge-danger ml-1" style="border-radius: 10px; font-size: 11px;">{{ $trashedCount }}</span>
+            @if($totalActiveFilesCount > 0)
+              <button type="button" onclick="confirmDeleteAllMasterFiles()" class="btn btn-outline-danger btn-sm" style="border-radius: 6px; font-weight: 600; font-size: 12.5px;">
+                <i class="fas fa-trash mr-1"></i> Hapus Semua
+              </button>
+              <form id="delete-all-master-form" action="{{ route('backdate-excel-files.delete-all') }}" method="POST" style="display: none;">
+                @csrf
+                @method('DELETE')
+              </form>
+            @endif
+          </div>
         @endif
-      </button>
+      </div>
 
-      {{-- Tombol Hapus Semua File (Master Global) --}}
-      @if($totalActiveFilesCount > 0)
-        <button type="button" onclick="confirmDeleteAllMasterFiles()" class="btn btn-danger btn-sm" style="border-radius: 6px; font-weight: 600; font-size: 13px;">
-          <i class="fas fa-trash mr-1"></i> Hapus Semua File
-        </button>
-        <form id="delete-all-master-form" action="{{ route('backdate-excel-files.delete-all') }}" method="POST" style="display: none;">
-          @csrf
-          @method('DELETE')
-        </form>
+      {{-- Tabel Daftar Arsip Terpadu --}}
+      @if($allArchiveFiles->count() > 0)
+        <div class="table-responsive">
+          <table class="bd-archive-table" id="bd-archive-master-table">
+            <thead>
+              <tr>
+                <th class="text-center" style="width: 40px;">No</th>
+                <th>Pertashop</th>
+                <th style="width: 125px;">Periode</th>
+                <th style="width: 110px;">Sumber</th>
+                <th class="text-right">Penjualan (ℓ)</th>
+                <th class="text-right">Laba Kotor</th>
+                <th class="text-right">Laba Bersih</th>
+                <th class="text-right">Modal Akhir</th>
+                <th class="text-center" style="width: 245px;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              @foreach($allArchiveFiles as $idx => $file)
+                @php
+                  $res = $file->processing_result ?? [];
+                  $sum = $res['summary'] ?? [];
+                  $mk = $res['modal_kerja'] ?? [];
+                  $isGridSource = ($file->file_path === 'grid_template') || (($res['source_type'] ?? '') === 'grid_template');
+                  $yearStr = substr((string) $file->bulan_tahun, 0, 4);
+                  $penjLiter = floatval($sum['total_penjualan_liter'] ?? $sum['total_liter_terjual'] ?? 0);
+                  $labaKotor = floatval($sum['total_laba_kotor_rp'] ?? 0);
+                  $labaBersih = floatval($sum['laba_operasional_bersih_rp'] ?? 0);
+                  $modalAkhir = floatval($mk['saldo_akhir_modal_rp'] ?? 0);
+                  $searchText = strtolower(($file->shop->nama ?? '') . ' ' . ($file->shop->kode ?? '') . ' ' . $file->formatted_period . ' ' . $file->bulan_tahun . ' ' . $file->original_filename . ' ' . ($file->keterangan ?? ''));
+                @endphp
+                <tr class="bd-archive-row"
+                    data-shop="{{ $file->shop_id }}"
+                    data-year="{{ $yearStr }}"
+                    data-search="{{ $searchText }}">
+                  <td class="text-center">{{ $idx + 1 }}</td>
+                  <td>
+                    <div class="font-weight-bold" style="color: #0f172a;">{{ $file->shop->nama ?? '-' }}</div>
+                    <div style="font-size: 11px; color: #64748b;">{{ $file->shop->kode ?? '-' }} &bull; {{ \Illuminate\Support\Str::limit($file->original_filename, 38) }}</div>
+                  </td>
+                  <td class="font-weight-bold text-nowrap" style="color: #14261b;">{{ $file->formatted_period }}</td>
+                  <td>
+                    @if($isGridSource)
+                      <span class="bd-src-badge bd-src-grid">Grid Template</span>
+                    @else
+                      <span class="bd-src-badge bd-src-excel">Upload Excel</span>
+                    @endif
+                  </td>
+                  <td class="text-right font-weight-bold">{{ number_format($penjLiter, 2, ',', '.') }}</td>
+                  <td class="text-right">Rp {{ number_format($labaKotor, 0, ',', '.') }}</td>
+                  <td class="text-right font-weight-bold" style="color: {{ $labaBersih < 0 ? '#b91c1c' : '#047857' }};">
+                    Rp {{ number_format($labaBersih, 0, ',', '.') }}
+                  </td>
+                  <td class="text-right">
+                    {{ $modalAkhir > 0 ? 'Rp ' . number_format($modalAkhir, 0, ',', '.') : '-' }}
+                  </td>
+                  <td class="text-center text-nowrap">
+                    <a href="{{ route('backdate-excel-files.show', $file->id) }}" class="btn btn-sm btn-info" style="font-size: 11px; font-weight: 600; border-radius: 4px; padding: 3px 8px;" title="Buka Detail Laporan">
+                      Buka
+                    </a>
+                    @if(!$isInvestor && $isGridSource)
+                      <button type="button" onclick="openArchiveInGrid({{ $file->shop_id }}, '{{ $file->bulan_tahun }}', {{ $file->id }})" class="btn btn-sm btn-warning" style="font-size: 11px; font-weight: 600; border-radius: 4px; padding: 3px 8px;" title="Edit Ulang di Grid Template">
+                        <i class="fas fa-edit"></i> Grid
+                      </button>
+                    @endif
+                    <a href="{{ route('backdate-excel-files.download-pdf', $file->id) }}" class="btn btn-sm btn-danger" style="font-size: 11px; font-weight: 600; border-radius: 4px; padding: 3px 8px;" title="Unduh PDF Backdate">
+                      PDF
+                    </a>
+                    <a href="{{ route('backdate-excel-files.download', $file->id) }}" class="btn btn-sm btn-success" style="font-size: 11px; font-weight: 600; border-radius: 4px; padding: 3px 8px;" title="Unduh Excel">
+                      Excel
+                    </a>
+                    @if(!$isInvestor)
+                      <form id="delete-form-{{ $file->id }}" action="{{ route('backdate-excel-files.destroy', $file->id) }}" method="POST" class="d-inline">
+                        @csrf
+                        @method('DELETE')
+                        <button type="button" onclick="confirmDeleteBackdateFile(event, '{{ $file->id }}', '{{ addslashes($file->original_filename) }}')" class="btn btn-sm btn-outline-danger" style="font-size: 11px; font-weight: 600; border-radius: 4px; padding: 3px 7px;" title="Hapus Berkas">
+                          <i class="fas fa-trash"></i>
+                        </button>
+                      </form>
+                    @endif
+                  </td>
+                </tr>
+              @endforeach
+            </tbody>
+          </table>
+        </div>
+        <div id="bd-archive-empty-filter" class="text-center py-4 text-muted" style="display:none; font-size: 13px;">
+          Tidak ada arsip yang cocok dengan filter Pertashop / Tahun / pencarian.
+        </div>
+      @else
+        <div class="text-center py-5" style="background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; color: #64748b;">
+          <div class="font-weight-bold mb-1" style="color: #334155;">Belum ada arsip backdate tersimpan.</div>
+          <div style="font-size: 12.5px;">Gunakan tab <strong>Input Grid Template</strong> untuk menyalin data Excel atau mengunggah template standar.</div>
+        </div>
       @endif
     </div>
-    @endif
-  </div>
 
-  @forelse($shops as $shop)
-    <div class="panel mb-4" style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-      
-      {{-- Header Kontainer Pertashop --}}
-      <div class="d-flex align-items-center justify-content-between p-3" style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
-        <div>
-          <h6 class="mb-0 font-weight-bold" style="font-size: 16px; color: #0f172a;">{{ $shop->nama }}</h6>
-          <small class="text-muted">Kode Outlet: {{ $shop->kode }} | Lokasi: {{ $shop->lokasi ?? '-' }}</small>
-        </div>
-        <div class="d-flex align-items-center" style="gap: 8px;">
-          <span class="badge badge-info" style="font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 20px;">
-            {{ $shop->backdateExcelFiles->count() }} File Tersimpan
-          </span>
+    {{-- UPLOAD EXCEL LEGACY (COLLAPSIBLE — tetap tersedia jika dibutuhkan) --}}
+    @if(!$isInvestor)
+      <details class="mb-3">
+        <summary style="cursor:pointer; font-size:12.5px; color:#475569; font-weight:600; padding:8px 12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px;">
+          <i class="fas fa-cloud-upload-alt mr-1 text-success"></i> Upload File Excel Mentah Lama (Mode Legacy Multi-File &amp; Tunggal)
+        </summary>
+        <div class="mt-2">
+          <div class="panel mb-3" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 18px;">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <div>
+                <h6 class="font-weight-bold mb-0" style="color: #0f172a;">Upload Multi-File Excel Lama (v2 Engine)</h6>
+                <small class="text-muted">Upload hingga 120 file Excel lama dalam antrean (diproses 1 per 1).</small>
+              </div>
+              <span class="badge badge-secondary">LEGACY</span>
+            </div>
 
-          @if(Auth::user()->role !== 'investor' && $shop->backdateExcelFiles->count() > 0)
-            <button type="button" onclick="confirmDeleteShopFiles('{{ $shop->id }}', '{{ addslashes($shop->nama) }}')" class="btn btn-outline-danger btn-sm" style="font-size: 12px; font-weight: 600; border-radius: 6px; padding: 4px 10px;" title="Hapus seluruh file di Pertashop ini">
-              <i class="fas fa-trash-alt mr-1"></i> Hapus Semua
-            </button>
-            <form id="delete-shop-files-form-{{ $shop->id }}" action="{{ route('backdate-excel-files.delete-all') }}" method="POST" style="display: none;">
+            <div id="v2-upload-area" style="border: 2px dashed #94a3b8; border-radius: 10px; padding: 20px; text-align: center; background: #f8fafc; cursor: pointer;" onclick="document.getElementById('v2-files-input').click()">
+              <div style="font-size: 26px; color: #475569; margin-bottom: 6px;"><i class="fas fa-folder-open" aria-hidden="true"></i></div>
+              <div style="font-size: 13px; font-weight: 600; color: #334155;">Klik di sini atau drag &amp; drop file Excel (.xlsx / .xls)</div>
+              <input type="file" id="v2-files-input" name="files[]" multiple accept=".xlsx,.xls" style="display:none;" onchange="onFilesSelected(this)">
+            </div>
+
+            <div id="v2-file-list" class="mt-3" style="display:none;">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <small class="font-weight-bold" style="color: #334155;">File Terpilih: <span id="v2-file-count" class="badge badge-primary">0</span></small>
+                <button type="button" onclick="clearFileSelection()" class="btn btn-sm btn-outline-secondary" style="font-size:11px;">Hapus Semua</button>
+              </div>
+              <div id="v2-file-items" style="max-height: 140px; overflow-y: auto;"></div>
+              <button type="button" onclick="startMultiUpload()" id="v2-upload-btn" class="btn btn-success btn-block mt-2" style="font-weight: 700; border-radius: 8px; font-size: 13px;">
+                Proses &amp; Upload Semua File
+              </button>
+            </div>
+          </div>
+
+          <div id="v2-results-container" style="display:none;" class="mb-3">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <h6 class="font-weight-bold mb-0">Hasil Pemrosesan</h6>
+              <button type="button" onclick="hideResults()" class="btn btn-sm btn-outline-secondary">Tutup</button>
+            </div>
+            <div id="v2-results-list"></div>
+            <div id="v2-errors-list" style="display:none;" class="mt-2"></div>
+          </div>
+
+          <div class="panel" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px;">
+            <h6 class="font-weight-bold mb-2" style="color: #475569;">Upload File Excel Tunggal</h6>
+            <form action="{{ route('backdate-excel-files.store') }}" method="POST" enctype="multipart/form-data">
               @csrf
-              @method('DELETE')
-              <input type="hidden" name="shop_id" value="{{ $shop->id }}">
+              <div class="row align-items-end">
+                <div class="col-md-3 mb-2">
+                  <label for="shop_id" class="form-label" style="font-weight: 600; font-size: 12px;">Target Pertashop</label>
+                  <select name="shop_id" id="shop_id" class="form-control form-control-sm" required>
+                    <option value="">-- Pilih Pertashop --</option>
+                    <option value="auto_multi">Otomatis Semua Pertashop (Multi-Sheet)</option>
+                    @foreach($shops as $shop)
+                      <option value="{{ $shop->id }}">{{ $shop->nama }} ({{ $shop->kode }})</option>
+                    @endforeach
+                  </select>
+                </div>
+                <div class="col-md-3 mb-2">
+                  <label for="bulan_tahun" class="form-label" style="font-weight: 600; font-size: 12px;">Periode (Opsional)</label>
+                  <input type="month" name="bulan_tahun" id="bulan_tahun" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-4 mb-2">
+                  <label class="form-label" style="font-weight: 600; font-size: 12px;">File Excel (.xlsx / .xls)</label>
+                  <input type="file" name="file_excel" class="form-control-file form-control-sm" accept=".xlsx,.xls" required>
+                </div>
+                <div class="col-md-2 mb-2">
+                  <button type="submit" class="btn btn-success btn-sm w-100 font-weight-bold">Upload</button>
+                </div>
+              </div>
             </form>
-          @endif
+          </div>
+        </div>
+      </details>
+
+      {{-- Loading overlay untuk legacy multi-upload --}}
+      <div id="v2-loading-overlay" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(15,23,42,0.92); z-index:99999; justify-content:center; align-items:center;">
+        <div style="background:#fff; border-radius:16px; padding:36px 44px; text-align:center; max-width:460px; width:90%;">
+          <div class="spinner-grow text-success mb-3" style="width:2.8rem; height:2.8rem;" role="status"></div>
+          <h5 style="font-weight:800; color:#0f172a;" id="v2-loading-title">Memproses File Excel...</h5>
+          <p style="color:#64748b; font-size:13px;" id="v2-loading-subtitle">Sistem sedang membaca dan menganalisa data Anda</p>
+          <div style="background:#f1f5f9; border-radius:8px; padding:10px; margin-bottom:12px;">
+            <div style="background:#e2e8f0; border-radius:6px; height:8px; overflow:hidden;">
+              <div id="v2-progress-bar" style="background:#047857; height:100%; width:0%; border-radius:6px; transition: width 0.5s ease;"></div>
+            </div>
+            <div id="v2-loading-step" style="font-size:12px; color:#475569; margin-top:6px; font-weight:600;">Mempersiapkan upload...</div>
+          </div>
         </div>
       </div>
+    @endif
 
-      {{-- Isi Tabel Berkas Excel di Dalam Kontainer --}}
-      <div class="p-3">
-        @if($shop->backdateExcelFiles->count() > 0)
-          <div class="table-responsive">
-            <table class="table table-bordered table-hover mb-0" style="font-size: 13px;">
-              <thead style="background: #f1f5f9; color: #475569;">
-                <tr>
-                  <th style="width: 50px;" class="text-center">No</th>
-                  <th style="width: 140px;">Periode</th>
-                  <th>Nama File Excel</th>
-                  <th style="width: 110px;">Ukuran</th>
-                  <th style="width: 160px;">Tanggal Upload</th>
-                  <th>Keterangan</th>
-                  <th style="width: 220px;" class="text-center">Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                @foreach($shop->backdateExcelFiles as $idx => $file)
-                  <tr>
-                    <td class="text-center align-middle">{{ $idx + 1 }}</td>
-                    <td class="align-middle font-weight-bold" style="color: #1e293b;">
-                      {{ $file->formatted_period }}
-                    </td>
-                    <td class="align-middle">
-                      <span style="font-weight: 600; color: #0f172a;">{{ $file->original_filename }}</span>
-                    </td>
-                    <td class="align-middle text-muted">{{ $file->formatted_file_size }}</td>
-                    <td class="align-middle text-muted">{{ $file->created_at->format('d M Y H:i') }}</td>
-                    <td class="align-middle text-muted">{{ $file->keterangan ?? '-' }}</td>
-                    <td class="text-center align-middle">
-                      <div class="btn-group" role="group">
-                        
-                        {{-- Tombol Buka Detail Ringkasan & Excel --}}
-                        <a href="{{ route('backdate-excel-files.show', $file->id) }}" class="btn btn-sm btn-info" style="font-size: 11px; font-weight: 600; border-radius: 4px; margin-right: 4px;" title="Buka Pratinjau & Rincian Laporan">
-                          Buka
-                        </a>
-
-                        {{-- Tombol Unduh PDF Resmi --}}
-                        <a href="{{ route('backdate-excel-files.download-pdf', $file->id) }}" class="btn btn-sm btn-danger" style="font-size: 11px; font-weight: 600; border-radius: 4px; margin-right: 4px;" title="Download Print Out PDF (4 Halaman A4)">
-                          <i class="fas fa-file-pdf mr-1" aria-hidden="true"></i>PDF
-                        </a>
-
-                        {{-- Tombol Unduh Berkas Excel Asli --}}
-                        <a href="{{ route('backdate-excel-files.download', $file->id) }}" class="btn btn-sm btn-success" style="font-size: 11px; font-weight: 600; border-radius: 4px; margin-right: 4px;" title="Unduh Berkas Excel Asli ({{ $file->original_filename }})">
-                          <i class="fas fa-file-excel mr-1" aria-hidden="true"></i>Excel
-                        </a>
-
-                        {{-- Tombol Hapus File --}}
-                        @if(Auth::user()->role !== 'investor')
-                        <form id="delete-form-{{ $file->id }}" action="{{ route('backdate-excel-files.destroy', $file->id) }}" method="POST" class="d-inline">
-                          @csrf
-                          @method('DELETE')
-                          <button type="button" onclick="confirmDeleteBackdateFile(event, '{{ $file->id }}', '{{ addslashes($file->original_filename) }}')" class="btn btn-sm btn-outline-danger" style="font-size: 11px; font-weight: 600; border-radius: 4px;" title="Hapus Berkas">
-                            <i class="fas fa-trash"></i>
-                          </button>
-                        </form>
-                        @endif
-
-                      </div>
-                    </td>
-                  </tr>
-                @endforeach
-              </tbody>
-            </table>
-          </div>
-        @else
-          <div class="text-center py-4" style="background: #fafafa; border: 1px dashed #e2e8f0; border-radius: 6px; color: #64748b;">
-            Belum ada file Excel backdate yang di-upload untuk Pertashop ini.
-          </div>
-        @endif
-      </div>
-
-    </div>
-  @empty
-    <div class="alert alert-secondary text-center py-4">
-      Belum ada data Pertashop terdaftar.
-    </div>
-  @endforelse
-
+  </div>
 </div>
+
+<script>
+function switchBackdateTab(tab) {
+  const panelGrid = document.getElementById('bd-tab-panel-grid');
+  const panelArchive = document.getElementById('bd-tab-panel-archive');
+  const btnGrid = document.getElementById('bd-tab-btn-grid');
+  const btnArchive = document.getElementById('bd-tab-btn-archive');
+
+  if (tab === 'grid' && panelGrid) {
+    panelGrid.style.display = '';
+    if (panelArchive) panelArchive.style.display = 'none';
+    if (btnGrid) { btnGrid.classList.add('active'); btnGrid.setAttribute('aria-selected', 'true'); }
+    if (btnArchive) { btnArchive.classList.remove('active'); btnArchive.setAttribute('aria-selected', 'false'); }
+  } else {
+    if (panelGrid) panelGrid.style.display = 'none';
+    if (panelArchive) panelArchive.style.display = '';
+    if (btnGrid) { btnGrid.classList.remove('active'); btnGrid.setAttribute('aria-selected', 'false'); }
+    if (btnArchive) { btnArchive.classList.add('active'); btnArchive.setAttribute('aria-selected', 'true'); }
+  }
+}
+
+function filterArchiveTable() {
+  const shopVal = (document.getElementById('archive-filter-shop') || {}).value || '';
+  const yearVal = (document.getElementById('archive-filter-year') || {}).value || '';
+  const searchVal = ((document.getElementById('archive-filter-search') || {}).value || '').trim().toLowerCase();
+  const rows = document.querySelectorAll('#bd-archive-master-table tbody tr.bd-archive-row');
+  let visible = 0;
+  rows.forEach((tr) => {
+    const okShop = !shopVal || tr.dataset.shop === shopVal;
+    const okYear = !yearVal || tr.dataset.year === yearVal;
+    const okSearch = !searchVal || (tr.dataset.search || '').includes(searchVal);
+    if (okShop && okYear && okSearch) {
+      tr.style.display = '';
+      visible++;
+      tr.children[0].textContent = visible;
+    } else {
+      tr.style.display = 'none';
+    }
+  });
+  const emptyEl = document.getElementById('bd-archive-empty-filter');
+  if (emptyEl) emptyEl.style.display = visible === 0 ? '' : 'none';
+}
+
+function openArchiveInGrid(shopId, bulanTahun, fileId) {
+  switchBackdateTab('grid');
+  if (typeof window.bdGridLoadArchive === 'function') {
+    window.bdGridLoadArchive(shopId, bulanTahun, fileId);
+  }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  const params = new URLSearchParams(window.location.search);
+  const editFileId = params.get('edit_file_id');
+  const shopId = params.get('shop_id');
+  const bulanTahun = params.get('bulan_tahun');
+  if (editFileId && shopId && bulanTahun && typeof window.bdGridLoadArchive === 'function') {
+    switchBackdateTab('grid');
+    window.bdGridLoadArchive(parseInt(shopId, 10), bulanTahun, parseInt(editFileId, 10));
+  }
+});
+</script>
 
 {{-- MODAL TEMPAT SAMPAH (TRASH BIN) --}}
 <div class="modal fade" id="trashModal" tabindex="-1" role="dialog" aria-labelledby="trashModalLabel" aria-hidden="true">

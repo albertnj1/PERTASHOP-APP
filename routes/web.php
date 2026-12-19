@@ -161,6 +161,13 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
             Route::get('/', [ProfitSharingController::class, 'index'])->name('profit-sharing.index');
             Route::get('/{shop_id}/{year_month}', [ProfitSharingController::class, 'edit'])->name('profit-sharing.edit');
         });
+
+        // Akses baca Arsip Backdate untuk switch Operasional Web | Arsip Backdate (termasuk Investor sesuai cabang miliknya)
+        Route::get('backdate-excel-files/archive-data', [\App\Http\Controllers\BackdateExcelFileController::class, 'archiveData'])->name('backdate-excel-files.archive-data');
+        Route::get('backdate-excel-files/{backdateExcelFile}/download-pdf', [\App\Http\Controllers\BackdateExcelFileController::class, 'downloadPdf'])->whereNumber('backdateExcelFile')->name('backdate-excel-files.download-pdf');
+        Route::get('backdate-excel-files/{backdateExcelFile}/download-report-excel', [\App\Http\Controllers\BackdateExcelFileController::class, 'downloadReportExcel'])->whereNumber('backdateExcelFile')->name('backdate-excel-files.download-report-excel');
+        Route::get('backdate-excel-files/{backdateExcelFile}/download', [\App\Http\Controllers\BackdateExcelFileController::class, 'download'])->whereNumber('backdateExcelFile')->name('backdate-excel-files.download');
+        Route::get('backdate-excel-files/{backdateExcelFile}', [\App\Http\Controllers\BackdateExcelFileController::class, 'show'])->whereNumber('backdateExcelFile')->name('backdate-excel-files.show');
     });
 
     Route::middleware('role:super-admin,admin')->group(function () {
@@ -181,8 +188,12 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::get('action-center', [\App\Http\Controllers\ActionCenterController::class, 'index'])->name('action-center.index');
         Route::get('action-center/activity-logs', [\App\Http\Controllers\ActionCenterController::class, 'activityLogs'])->name('action-center.activity-logs');
 
-        // Arsip Upload File Excel Backdate (per Pertashop Container) & Engine v2
+        // Arsip Upload File Excel Backdate (per Pertashop Container) & Grid Template
         Route::get('backdate-excel-files', [\App\Http\Controllers\BackdateExcelFileController::class, 'index'])->name('backdate-excel-files.index');
+        Route::get('backdate-excel-files/template-context', [\App\Http\Controllers\BackdateExcelFileController::class, 'templateContext'])->name('backdate-excel-files.template-context');
+        Route::post('backdate-excel-files/save-grid', [\App\Http\Controllers\BackdateExcelFileController::class, 'saveGrid'])->name('backdate-excel-files.save-grid');
+        Route::get('backdate-excel-files/download-template', [\App\Http\Controllers\BackdateExcelFileController::class, 'downloadTemplate'])->name('backdate-excel-files.download-template');
+        Route::post('backdate-excel-files/import-template', [\App\Http\Controllers\BackdateExcelFileController::class, 'importTemplate'])->name('backdate-excel-files.import-template');
         Route::post('backdate-excel-files', [\App\Http\Controllers\BackdateExcelFileController::class, 'store'])->name('backdate-excel-files.store');
         Route::post('backdate-excel-files/upload-multi', [\App\Http\Controllers\BackdateExcelFileController::class, 'storeMulti'])->name('backdate-excel-files.upload-multi');
         Route::post('backdate-excel-files/recalculate-balances', [\App\Http\Controllers\BackdateExcelFileController::class, 'recalculateBalances'])->name('backdate-excel-files.recalculate-balances');
@@ -190,15 +201,11 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::delete('backdate-excel-files/delete-all', [\App\Http\Controllers\BackdateExcelFileController::class, 'deleteAll'])->name('backdate-excel-files.delete-all');
         Route::post('backdate-excel-files/restore-all', [\App\Http\Controllers\BackdateExcelFileController::class, 'restoreAll'])->name('backdate-excel-files.restore-all');
         Route::delete('backdate-excel-files/empty-trash', [\App\Http\Controllers\BackdateExcelFileController::class, 'emptyTrash'])->name('backdate-excel-files.empty-trash');
-        Route::get('backdate-excel-files/{backdateExcelFile}/download-pdf', [\App\Http\Controllers\BackdateExcelFileController::class, 'downloadPdf'])->name('backdate-excel-files.download-pdf');
-        Route::get('backdate-excel-files/{backdateExcelFile}/download-report-excel', [\App\Http\Controllers\BackdateExcelFileController::class, 'downloadReportExcel'])->name('backdate-excel-files.download-report-excel');
         Route::post('backdate-excel-files/{id}/restore', [\App\Http\Controllers\BackdateExcelFileController::class, 'restore'])->name('backdate-excel-files.restore');
         Route::delete('backdate-excel-files/{id}/force-delete', [\App\Http\Controllers\BackdateExcelFileController::class, 'forceDelete'])->name('backdate-excel-files.force-delete');
         Route::post('backdate-excel-files/{backdateExcelFile}/sync', [\App\Http\Controllers\BackdateExcelFileController::class, 'sync'])->name('backdate-excel-files.sync');
         Route::get('backdate-excel-files/{backdateExcelFile}/stream', [\App\Http\Controllers\BackdateExcelFileController::class, 'stream'])->name('backdate-excel-files.stream');
-        Route::get('backdate-excel-files/{backdateExcelFile}/download', [\App\Http\Controllers\BackdateExcelFileController::class, 'download'])->name('backdate-excel-files.download');
         Route::get('backdate-excel-files/{fileId}/download-original', [\App\Http\Controllers\BackdateExcelFileController::class, 'downloadOriginalBackdateExcel'])->name('backdate-excel-files.download-original');
-        Route::get('backdate-excel-files/{backdateExcelFile}', [\App\Http\Controllers\BackdateExcelFileController::class, 'show'])->name('backdate-excel-files.show');
         Route::delete('backdate-excel-files/{backdateExcelFile}', [\App\Http\Controllers\BackdateExcelFileController::class, 'destroy'])->name('backdate-excel-files.destroy');
 
         // ─── Penggajian Operator ────────────────────────────────────────────

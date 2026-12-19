@@ -12,6 +12,9 @@
     $pembelianDoLiter = floatval($s['total_pembelian_do_liter'] ?? array_sum(array_column($dailyRows, 'pembelian_do_liter')));
     $fieldAudit = $summary['field_audit'] ?? [];
     $rincianBiaya = $s['pengeluaran_harian_rincian'] ?? [];
+    $profitSharing = $summary['profit_sharing'] ?? null;
+    $modalKerja = $summary['modal_kerja'] ?? null;
+    $isGridTemplate = ($backdateExcelFile->file_path === 'grid_template') || (($summary['source_type'] ?? '') === 'grid_template');
 
     $omsetRp = floatval($s['total_omset_rp'] ?? 0);
     $labaKotorRp = floatval($s['total_laba_kotor_rp'] ?? 0);
@@ -337,16 +340,21 @@
       </div>
 
       <div class="d-flex flex-wrap align-items-center" style="gap: 8px;">
+        @if(Auth::user()->role !== 'investor' && $isGridTemplate)
+          <a href="{{ route('backdate-excel-files.index', ['shop_id' => $backdateExcelFile->shop_id, 'bulan_tahun' => $backdateExcelFile->bulan_tahun, 'edit_file_id' => $backdateExcelFile->id]) }}" class="bd-btn-light" style="border-color: #f59e0b; color: #92400e; background: #fffbeb;">
+            <i class="fas fa-edit" aria-hidden="true"></i> Edit di Grid
+          </a>
+        @endif
         <a href="{{ route('backdate-excel-files.download-pdf', $backdateExcelFile->id) }}" class="bd-btn-primary">
           <i class="fas fa-file-pdf" aria-hidden="true"></i> Unduh PDF Backdate
         </a>
         <a href="{{ route('backdate-excel-files.download', $backdateExcelFile->id) }}" class="bd-btn-light">
-          <i class="fas fa-file-excel" aria-hidden="true"></i> Unduh Excel Asli
+          <i class="fas fa-file-excel" aria-hidden="true"></i> {{ $isGridTemplate ? 'Unduh Excel' : 'Unduh Excel Asli' }}
         </a>
         @if(Auth::user()->role !== 'investor')
           <form action="{{ route('backdate-excel-files.sync', $backdateExcelFile->id) }}" method="POST" class="d-inline">
             @csrf
-            <button type="submit" class="bd-btn-light" title="Baca ulang berkas Excel dan hitung ulang metrik arsip backdate">
+            <button type="submit" class="bd-btn-light" title="Hitung ulang metrik arsip backdate">
               <i class="fas fa-sync-alt" aria-hidden="true"></i> Hitung Ulang
             </button>
           </form>
@@ -610,6 +618,106 @@
       </div>
     </div>
   </div>
+
+  {{-- Profit Sharing & Posisi Akhir Modal Kerja (jika tersedia dari Grid Template) --}}
+  @if($profitSharing || $modalKerja)
+    <div class="row mb-3">
+      @if($profitSharing)
+        <div class="col-lg-6 mb-3 mb-lg-0">
+          <div class="bd-card p-3 h-100">
+            <div class="bd-section-head">
+              <h2 class="bd-section-title">Pembagian Laba Bersih (Profit Sharing)</h2>
+              <span style="font-size: 12px; color: #475569;">Alokasi Modal {{ number_format($profitSharing['alokasi_modal_persen'] ?? 10, 1, ',', '.') }}%</span>
+            </div>
+            <div class="table-responsive">
+              <table class="bd-table mb-2">
+                <tbody>
+                  <tr>
+                    <td>Laba Bersih Periode Ini</td>
+                    <td class="text-right font-weight-bold">Rp {{ number_format($profitSharing['laba_bersih_rp'] ?? 0, 0, ',', '.') }}</td>
+                  </tr>
+                  <tr>
+                    <td>Alokasi Penambahan Modal ({{ number_format($profitSharing['alokasi_modal_persen'] ?? 10, 1, ',', '.') }}%)</td>
+                    <td class="text-right" style="color: #b45309;">- Rp {{ number_format($profitSharing['alokasi_modal_rp'] ?? 0, 0, ',', '.') }}</td>
+                  </tr>
+                  <tr class="bd-table-total">
+                    <td>Total Saldo Laba Dibagi</td>
+                    <td class="text-right" style="color: #047857;">Rp {{ number_format($profitSharing['saldo_laba_dibagi_rp'] ?? 0, 0, ',', '.') }}</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              @if(!empty($profitSharing['investors']))
+                <table class="bd-table">
+                  <thead>
+                    <tr>
+                      <th>Investor</th>
+                      <th class="text-right">Porsi (%)</th>
+                      <th class="text-right">Nominal Bagian</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @foreach($profitSharing['investors'] as $inv)
+                      <tr>
+                        <td class="font-weight-bold">{{ $inv['nama'] ?? '-' }}</td>
+                        <td class="text-right">{{ number_format($inv['persentase'] ?? 0, 2, ',', '.') }}%</td>
+                        <td class="text-right font-weight-bold" style="color: #047857;">Rp {{ number_format($inv['nominal_rp'] ?? 0, 0, ',', '.') }}</td>
+                      </tr>
+                    @endforeach
+                  </tbody>
+                </table>
+              @endif
+            </div>
+          </div>
+        </div>
+      @endif
+
+      @if($modalKerja)
+        <div class="col-lg-6">
+          <div class="bd-card p-3 h-100">
+            <div class="bd-section-head">
+              <h2 class="bd-section-title">Posisi Akhir Modal Kerja &amp; DO</h2>
+              <span style="font-size: 12px; color: #475569;">Sisa DO Maos: <strong>{{ number_format($modalKerja['sisa_do_maos_kl'] ?? 0, 2, ',', '.') }} KL</strong></span>
+            </div>
+            <div class="table-responsive">
+              <table class="bd-table">
+                <tbody>
+                  <tr>
+                    <td>Saldo Awal Modal Kerja</td>
+                    <td class="text-right font-weight-bold">Rp {{ number_format($modalKerja['saldo_awal_modal_rp'] ?? 0, 0, ',', '.') }}</td>
+                  </tr>
+                  <tr>
+                    <td>Alokasi Penambahan Modal dari Profit</td>
+                    <td class="text-right" style="color: #047857;">+ Rp {{ number_format($modalKerja['alokasi_modal_rp'] ?? 0, 0, ',', '.') }}</td>
+                  </tr>
+                  <tr>
+                    <td>Bunga Bank / Pajak Bank</td>
+                    <td class="text-right">+Rp {{ number_format($modalKerja['bunga_bank_rp'] ?? 0, 0, ',', '.') }} / -Rp {{ number_format($modalKerja['pajak_bank_rp'] ?? 0, 0, ',', '.') }}</td>
+                  </tr>
+                  <tr class="bd-table-total">
+                    <td>Saldo Akhir Modal Kerja</td>
+                    <td class="text-right" style="color: #14261b;">Rp {{ number_format($modalKerja['saldo_akhir_modal_rp'] ?? 0, 0, ',', '.') }}</td>
+                  </tr>
+                  <tr>
+                    <td>Nilai Sisa Stok Akhir ({{ number_format($modalKerja['sisa_stok_akhir_liter'] ?? 0, 2, ',', '.') }} ℓ)</td>
+                    <td class="text-right">Rp {{ number_format($modalKerja['sisa_stok_akhir_rp'] ?? 0, 0, ',', '.') }}</td>
+                  </tr>
+                  <tr>
+                    <td>Nilai Sisa DO di Maos ({{ number_format($modalKerja['sisa_do_maos_kl'] ?? 0, 2, ',', '.') }} KL)</td>
+                    <td class="text-right">Rp {{ number_format($modalKerja['sisa_do_maos_rp'] ?? 0, 0, ',', '.') }}</td>
+                  </tr>
+                  <tr>
+                    <td>Konversi Modal ke Liter (@ Rp {{ number_format($modalKerja['harga_beli_akhir'] ?? 0, 2, ',', '.') }})</td>
+                    <td class="text-right font-weight-bold">{{ number_format($modalKerja['konversi_modal_liter'] ?? 0, 2, ',', '.') }} ℓ</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      @endif
+    </div>
+  @endif
 
   {{-- Tabel Harian Lengkap Hasil Hitung Sistem + Filter Interaktif --}}
   <div class="bd-card p-3">

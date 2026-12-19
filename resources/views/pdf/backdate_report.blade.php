@@ -8,6 +8,8 @@
     $pembelianDoLiter = floatval($s['total_pembelian_do_liter'] ?? array_sum(array_column($dailyRows, 'pembelian_do_liter')));
     $fieldAudit = $summary['field_audit'] ?? [];
     $rincianBiaya = $s['pengeluaran_harian_rincian'] ?? [];
+    $profitSharing = $summary['profit_sharing'] ?? null;
+    $modalKerja = $summary['modal_kerja'] ?? null;
 
     $outletName = $shop->nama ?? 'Pertashop';
     $outletCode = $shop->kode ?? '-';
@@ -366,6 +368,69 @@
         </tr>
     </table>
 
+    @if($profitSharing || $modalKerja)
+    <table class="split-2 avoid-break" style="margin-top: 6px;">
+        <tr>
+            <td style="width: 50%; padding-right: 7px;">
+                @if($profitSharing)
+                    <div class="section-bar">
+                        <table><tr><td class="section-title">4. Pembagian Laba Bersih (Profit Sharing)</td><td class="section-note">Alokasi {{ number_format($profitSharing['alokasi_modal_persen'] ?? 10, 1, ',', '.') }}%</td></tr></table>
+                    </div>
+                    <table class="ledger">
+                        <tbody>
+                            <tr>
+                                <td>Laba Bersih / Alokasi Modal</td>
+                                <td class="text-right nowrap">Rp {{ number_format($profitSharing['laba_bersih_rp'] ?? 0, 0, ',', '.') }} / -Rp {{ number_format($profitSharing['alokasi_modal_rp'] ?? 0, 0, ',', '.') }}</td>
+                            </tr>
+                            <tr class="row-total">
+                                <td>Saldo Laba Dibagi</td>
+                                <td class="text-right ink-green nowrap">Rp {{ number_format($profitSharing['saldo_laba_dibagi_rp'] ?? 0, 0, ',', '.') }}</td>
+                            </tr>
+                            @foreach($profitSharing['investors'] ?? [] as $invIdx => $inv)
+                                <tr class="{{ $invIdx % 2 === 1 ? 'zebra' : '' }}">
+                                    <td>{{ $inv['nama'] ?? '-' }} ({{ number_format($inv['persentase'] ?? 0, 2, ',', '.') }}%)</td>
+                                    <td class="text-right font-bold nowrap">Rp {{ number_format($inv['nominal_rp'] ?? 0, 0, ',', '.') }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                @endif
+            </td>
+            <td style="width: 50%; padding-left: 7px;">
+                @if($modalKerja)
+                    <div class="section-bar">
+                        <table><tr><td class="section-title">5. Posisi Modal Kerja &amp; Sisa DO</td><td class="section-note">Sisa DO {{ number_format($modalKerja['sisa_do_maos_kl'] ?? 0, 2, ',', '.') }} KL</td></tr></table>
+                    </div>
+                    <table class="ledger">
+                        <tbody>
+                            <tr>
+                                <td>Saldo Awal Modal Kerja</td>
+                                <td class="text-right nowrap">Rp {{ number_format($modalKerja['saldo_awal_modal_rp'] ?? 0, 0, ',', '.') }}</td>
+                            </tr>
+                            <tr class="zebra">
+                                <td>Alokasi Modal / Bunga / Pajak Bank</td>
+                                <td class="text-right nowrap">+{{ number_format($modalKerja['alokasi_modal_rp'] ?? 0, 0, ',', '.') }} / +{{ number_format($modalKerja['bunga_bank_rp'] ?? 0, 0, ',', '.') }} / -{{ number_format($modalKerja['pajak_bank_rp'] ?? 0, 0, ',', '.') }}</td>
+                            </tr>
+                            <tr class="row-total">
+                                <td>Saldo Akhir Modal Kerja</td>
+                                <td class="text-right nowrap">Rp {{ number_format($modalKerja['saldo_akhir_modal_rp'] ?? 0, 0, ',', '.') }}</td>
+                            </tr>
+                            <tr>
+                                <td>Sisa Stok Akhir / Sisa DO Maos</td>
+                                <td class="text-right nowrap">Rp {{ number_format($modalKerja['sisa_stok_akhir_rp'] ?? 0, 0, ',', '.') }} / Rp {{ number_format($modalKerja['sisa_do_maos_rp'] ?? 0, 0, ',', '.') }}</td>
+                            </tr>
+                            <tr class="zebra">
+                                <td>Konversi Modal ke Liter</td>
+                                <td class="text-right font-bold nowrap">{{ number_format($modalKerja['konversi_modal_liter'] ?? 0, 2, ',', '.') }} L</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                @endif
+            </td>
+        </tr>
+    </table>
+    @endif
+
     <div class="section-bar">
         <table>
             <tr>
@@ -517,6 +582,69 @@
             </td>
         </tr>
     </table>
+
+    @if($profitSharing || $modalKerja)
+    <table class="split-2 avoid-break" style="margin-top: 6px;">
+        <tr>
+            <td style="width: 50%; padding-right: 7px;">
+                @if($profitSharing)
+                    <div class="section-bar">
+                        <table><tr><td class="section-title">4. Pembagian Laba Bersih (Profit Sharing)</td><td class="section-note">Alokasi {{ number_format($profitSharing['alokasi_modal_persen'] ?? 10, 1, ',', '.') }}%</td></tr></table>
+                    </div>
+                    <table class="ledger">
+                        <tbody>
+                            <tr>
+                                <td>Laba Bersih / Alokasi Modal</td>
+                                <td class="text-right nowrap">Rp {{ number_format($profitSharing['laba_bersih_rp'] ?? 0, 0, ',', '.') }} / -Rp {{ number_format($profitSharing['alokasi_modal_rp'] ?? 0, 0, ',', '.') }}</td>
+                            </tr>
+                            <tr class="row-total">
+                                <td>Saldo Laba Dibagi</td>
+                                <td class="text-right ink-green nowrap">Rp {{ number_format($profitSharing['saldo_laba_dibagi_rp'] ?? 0, 0, ',', '.') }}</td>
+                            </tr>
+                            @foreach($profitSharing['investors'] ?? [] as $invIdx => $inv)
+                                <tr class="{{ $invIdx % 2 === 1 ? 'zebra' : '' }}">
+                                    <td>{{ $inv['nama'] ?? '-' }} ({{ number_format($inv['persentase'] ?? 0, 2, ',', '.') }}%)</td>
+                                    <td class="text-right font-bold nowrap">Rp {{ number_format($inv['nominal_rp'] ?? 0, 0, ',', '.') }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                @endif
+            </td>
+            <td style="width: 50%; padding-left: 7px;">
+                @if($modalKerja)
+                    <div class="section-bar">
+                        <table><tr><td class="section-title">5. Posisi Modal Kerja &amp; Sisa DO</td><td class="section-note">Sisa DO {{ number_format($modalKerja['sisa_do_maos_kl'] ?? 0, 2, ',', '.') }} KL</td></tr></table>
+                    </div>
+                    <table class="ledger">
+                        <tbody>
+                            <tr>
+                                <td>Saldo Awal Modal Kerja</td>
+                                <td class="text-right nowrap">Rp {{ number_format($modalKerja['saldo_awal_modal_rp'] ?? 0, 0, ',', '.') }}</td>
+                            </tr>
+                            <tr class="zebra">
+                                <td>Alokasi Modal / Bunga / Pajak Bank</td>
+                                <td class="text-right nowrap">+{{ number_format($modalKerja['alokasi_modal_rp'] ?? 0, 0, ',', '.') }} / +{{ number_format($modalKerja['bunga_bank_rp'] ?? 0, 0, ',', '.') }} / -{{ number_format($modalKerja['pajak_bank_rp'] ?? 0, 0, ',', '.') }}</td>
+                            </tr>
+                            <tr class="row-total">
+                                <td>Saldo Akhir Modal Kerja</td>
+                                <td class="text-right nowrap">Rp {{ number_format($modalKerja['saldo_akhir_modal_rp'] ?? 0, 0, ',', '.') }}</td>
+                            </tr>
+                            <tr>
+                                <td>Sisa Stok Akhir / Sisa DO Maos</td>
+                                <td class="text-right nowrap">Rp {{ number_format($modalKerja['sisa_stok_akhir_rp'] ?? 0, 0, ',', '.') }} / Rp {{ number_format($modalKerja['sisa_do_maos_rp'] ?? 0, 0, ',', '.') }}</td>
+                            </tr>
+                            <tr class="zebra">
+                                <td>Konversi Modal ke Liter</td>
+                                <td class="text-right font-bold nowrap">{{ number_format($modalKerja['konversi_modal_liter'] ?? 0, 2, ',', '.') }} L</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                @endif
+            </td>
+        </tr>
+    </table>
+    @endif
 
     <div class="doc-footer">
         PT. Serayu Agung Mandiri | {{ $outletName }} ({{ $outletCode }}) | Dicetak {{ date('d/m/Y H:i') }} WIB | Halaman 1
