@@ -320,8 +320,8 @@
   <div class="bd-masthead mb-3">
     <div class="d-flex flex-wrap align-items-center justify-content-between" style="gap: 14px;">
       <div>
-        <a href="{{ Auth::user()->role === 'investor' ? route('monthly-reports.index') : route('backdate-excel-files.index', ['tab' => 'archive']) }}" class="bd-back-link">
-          <i class="fas fa-arrow-left" aria-hidden="true"></i> {{ Auth::user()->role === 'investor' ? 'Kembali ke Laporan Bulanan' : 'Kembali ke Arsip Backdate' }}
+        <a href="{{ Auth::user()->role === 'investor' ? route('investor.dashboard') : route('backdate-excel-files.index', ['tab' => 'archive']) }}" class="bd-back-link">
+          <i class="fas fa-arrow-left" aria-hidden="true"></i> {{ Auth::user()->role === 'investor' ? 'Kembali ke Dashboard Investor' : 'Kembali ke Arsip Backdate' }}
         </a>
         <div class="bd-kicker">Murni Arsip Backdate | Format Workbook Resmi PT Serayu Agung Mandiri</div>
         <h1 class="mb-1 mt-1" style="font-size: 22px; font-weight: 700; color: #ffffff;">
@@ -344,6 +344,11 @@
         <a href="{{ route('backdate-excel-files.download-pdf', $backdateExcelFile->id) }}" class="bd-btn-primary">
           <i class="fas fa-file-pdf" aria-hidden="true"></i> Unduh PDF Backdate
         </a>
+        @if(Auth::user()->role === 'investor')
+          <a href="{{ route('investor.dashboard') }}" class="bd-btn-light">
+            <i class="fas fa-compress" aria-hidden="true"></i> Keluar Layar Penuh
+          </a>
+        @endif
         @if(Auth::user()->role !== 'investor')
           <form action="{{ route('backdate-excel-files.sync', $backdateExcelFile->id) }}" method="POST" class="d-inline">
             @csrf
