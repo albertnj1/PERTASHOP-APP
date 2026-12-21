@@ -2445,7 +2445,6 @@
             <div class="d-flex flex-wrap" style="gap:6px;">
               <a href="${escHtml(res.show_url)}" class="btn btn-sm btn-dark font-weight-bold">Buka Laporan Resmi</a>
               <a href="${escHtml(res.pdf_url)}" class="btn btn-sm btn-danger font-weight-bold">Unduh PDF</a>
-              <a href="${escHtml(res.excel_url)}" class="btn btn-sm btn-success font-weight-bold">Unduh Excel (4 Sheet)</a>
             </div>
           </div>
         `);

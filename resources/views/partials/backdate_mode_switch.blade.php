@@ -172,7 +172,7 @@
         tbody.append(`<tr>${shopCell}${perCell}<td class="text-right font-weight-bold">${fmtRp(s.laba_operasional_bersih_rp)}</td><td class="text-right">${ps.alokasi_modal_rp != null ? fmtRp(ps.alokasi_modal_rp) : '-'}</td><td class="text-right font-weight-bold" style="color:#047857;">${ps.saldo_laba_dibagi_rp != null ? fmtRp(ps.saldo_laba_dibagi_rp) : '-'}</td><td>${invList || '<span class="text-muted">-</span>'}</td><td class="text-center text-nowrap">${actions}</td></tr>`);
       } else {
         const lb = Number(s.laba_operasional_bersih_rp || 0);
-        tbody.append(`<tr>${shopCell}${perCell}<td class="text-right font-weight-bold">${fmtNum(s.total_penjualan_liter ?? s.total_liter_terjual ?? 0)}</td><td class="text-right">${fmtRp(s.total_omset_rp)}</td><td class="text-right">${fmtRp(s.total_laba_kotor_rp)}</td><td class="text-right font-weight-bold" style="color:${lb < 0 ? '#b91c1c' : '#047857'}">${fmtRp(lb)}</td><td class="text-right">${fmtRp(s.total_setoran_rp ?? s.total_disetorkan_rp ?? 0)}</td><td class="text-center text-nowrap">${actions} <a href="${item.excel_url}" class="btn btn-sm btn-success text-white" style="font-size:11px; padding:2px 7px;">Excel</a></td></tr>`);
+        tbody.append(`<tr>${shopCell}${perCell}<td class="text-right font-weight-bold">${fmtNum(s.total_penjualan_liter ?? s.total_liter_terjual ?? 0)}</td><td class="text-right">${fmtRp(s.total_omset_rp)}</td><td class="text-right">${fmtRp(s.total_laba_kotor_rp)}</td><td class="text-right font-weight-bold" style="color:${lb < 0 ? '#b91c1c' : '#047857'}">${fmtRp(lb)}</td><td class="text-right">${fmtRp(s.total_setoran_rp ?? s.total_disetorkan_rp ?? 0)}</td><td class="text-center text-nowrap">${actions}</td></tr>`);
       }
     });
   }

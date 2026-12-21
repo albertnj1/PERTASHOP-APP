@@ -261,9 +261,6 @@
                     <a href="{{ route('backdate-excel-files.download-pdf', $file->id) }}" class="btn btn-sm btn-danger" style="font-size: 11px; font-weight: 600; border-radius: 4px; padding: 3px 8px;" title="Unduh PDF Backdate">
                       PDF
                     </a>
-                    <a href="{{ route('backdate-excel-files.download', $file->id) }}" class="btn btn-sm btn-success" style="font-size: 11px; font-weight: 600; border-radius: 4px; padding: 3px 8px;" title="Unduh Excel">
-                      Excel
-                    </a>
                     @if(!$isInvestor)
                       <form id="delete-form-{{ $file->id }}" action="{{ route('backdate-excel-files.destroy', $file->id) }}" method="POST" class="d-inline">
                         @csrf

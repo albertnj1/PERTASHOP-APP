@@ -344,9 +344,6 @@
         <a href="{{ route('backdate-excel-files.download-pdf', $backdateExcelFile->id) }}" class="bd-btn-primary">
           <i class="fas fa-file-pdf" aria-hidden="true"></i> Unduh PDF Backdate
         </a>
-        <a href="{{ route('backdate-excel-files.download', $backdateExcelFile->id) }}" class="bd-btn-light">
-          <i class="fas fa-file-excel" aria-hidden="true"></i> {{ $isGridTemplate ? 'Unduh Excel (4 Sheet)' : 'Unduh Excel Asli' }}
-        </a>
         @if(Auth::user()->role !== 'investor')
           <form action="{{ route('backdate-excel-files.sync', $backdateExcelFile->id) }}" method="POST" class="d-inline">
             @csrf
