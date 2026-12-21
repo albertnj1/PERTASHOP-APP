@@ -13,22 +13,22 @@
   }
 
   body {
-    background-color: #f8fafc;
+    background-color: #f4f6f3;
   }
 
   /* ==========================================================================
-     SHOWCASE WRAPPER & RODA BACKGROUND (FULL WIDTH EXPANSIVE)
+     CAROUSEL PEMODAL (SERAGAM DENGAN HALAMAN OPERATOR)
      ========================================================================== */
   .showcase-wrapper {
     position: relative;
     width: 100%;
     max-width: 100%;
-    margin: 0 0 36px 0;
-    padding: 44px 28px 52px;
-    background: radial-gradient(circle at 50% 25%, #d1fae5 0%, #f0fdf4 45%, #f8fafc 85%);
-    border-radius: 28px;
-    border: 1px solid rgba(16, 185, 129, 0.2);
-    box-shadow: 0 10px 30px -10px rgba(0, 98, 65, 0.08);
+    margin: 0 0 28px 0;
+    padding: 20px 16px 28px;
+    background: #ffffff;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     overflow: hidden;
   }
 
@@ -87,39 +87,48 @@
   }
 
   /* ==========================================================================
-     SWIPER SLIDE & CARD STYLING (420PX WIDE & 1.08 SCALE ACTIVE)
+     SWIPER SLIDE & CARD STYLING (SERAGAM DENGAN OPERATOR)
      ========================================================================== */
   .investor-swiper {
     position: relative;
     z-index: 10;
     width: 100%;
-    padding-top: 28px;
-    padding-bottom: 40px;
+    padding-top: 12px;
+    padding-bottom: 16px;
   }
 
-  /* 1. Perlebar Ukuran Slide Kartu */
   .investor-swiper .swiper-slide {
-    width: 420px !important; /* Diperlebar ke 420px agar gagah dan mengisi kontainer luas */
-    max-width: 90vw;
-    transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    width: 360px !important;
+    max-width: 88vw;
+    transition: opacity 0.2s ease, transform 0.2s ease;
     cursor: pointer;
   }
 
-  /* 2. Beri Tinggi Kartu yang Cukup & Hilangkan Scrollbar Jelek */
   .investor-card {
-    border-radius: 24px;
-    padding: 26px;
-    transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-    border: 1px solid rgba(203, 213, 225, 0.8);
+    border-radius: 12px;
+    padding: 22px;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+    border: 1px solid #e2e8f0;
     background: #ffffff;
-    color: #1e293b;
-    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.06);
-    transform: scale(0.9);
-    opacity: 0.7;
-    min-height: 480px;
+    color: #0f172a;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    min-height: 410px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
+  }
+
+  .investor-card .card-title {
+    display: block;
+    font-size: 16px;
+    font-weight: 800;
+    line-height: 1.3;
+    margin: 0 0 4px 0;
+  }
+
+  .investor-card .card-subtext {
+    display: block;
+    margin: 0 0 14px 0;
   }
 
   /* Hilangkan scrollbar bawaan browser tapi tetap bisa scroll halus jika cabang banyak */
@@ -215,12 +224,10 @@
      ACTIVE STATE KARTU DI TENGAH (STARBUCKS EMERALD SIGNATURE)
      ========================================================================== */
   .swiper-slide-active .investor-card {
-    background-color: #064e3b !important; /* Hijau Starbucks */
+    background-color: #14261b !important;
     color: #ffffff !important;
-    transform: scale(1.08) !important;
-    opacity: 1 !important;
-    box-shadow: 0 25px 50px -12px rgba(6, 78, 59, 0.45), 0 0 0 1px rgba(52, 211, 153, 0.4) !important;
-    border-color: rgba(52, 211, 153, 0.5) !important;
+    border-color: #047857 !important;
+    box-shadow: 0 4px 12px rgba(20, 38, 27, 0.14) !important;
     z-index: 20;
   }
 
@@ -509,20 +516,13 @@
   </div>
 
   {{-- =========================================================================
-       SHOWCASE WRAPPER (CENTERED ROTATING WHEEL + SWIPER)
+       SHOWCASE WRAPPER (SERAGAM DENGAN HALAMAN OPERATOR)
        ========================================================================= --}}
   <div class="showcase-wrapper">
-    
-    <!-- 1. RODA BACKGROUND BERPUTAR (Tepat di Tengah & di Belakang Card) -->
-    <div class="wheel-backdrop-container">
-      <div id="gear-wheel-bg">
-        <div class="wheel-inner-circle"></div>
-      </div>
-      
-      <!-- Angka Persentase di Atas Roda (Bebas Tabrakan Teks) -->
-      <div class="wheel-percent-badge">
-        <span style="font-size: 11px; font-weight: 700; color: #065f46; text-transform: uppercase;">Porsi Modal:</span>
-        <span id="wheel-percent-label" style="font-size: 14px; font-weight: 900; color: #059669;">0%</span>
+    <div class="d-flex align-items-center justify-content-between mb-2 px-2">
+      <h2 class="h6 font-weight-bold mb-0" style="color: #0f172a;">Kartu Pemodal Aktif</h2>
+      <div style="font-size: 12.5px; color: #475569;">
+        Porsi Modal: <strong id="wheel-percent-label" style="color: #047857;">0%</strong>
       </div>
     </div>
 
@@ -583,8 +583,8 @@
                 <h3 class="card-title text-truncate" title="{{ $inv->user->name ?? $inv->name }}">
                   {{ $inv->user->name ?? $inv->name }}
                 </h3>
-                <p class="card-subtext mb-3" style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: #64748b;">
-                  Portfolio Pemodal • ID: #{{ str_pad($inv->id, 3, '0', STR_PAD_LEFT) }}
+                <p class="card-subtext" style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: #64748b;">
+                  Portfolio Pemodal &bull; ID: #{{ str_pad($inv->id, 3, '0', STR_PAD_LEFT) }}
                 </p>
                 
                 <!-- Nominal Box -->
