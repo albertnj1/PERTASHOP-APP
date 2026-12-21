@@ -51,6 +51,23 @@
 
 @push('scripts')
 <script>
+if (typeof window.bdShowSheet !== 'function') {
+  window.bdShowSheet = function(rootId, key, btn) {
+    var root = document.getElementById(rootId);
+    if (!root) return;
+    root.querySelectorAll('.bd-sheet-btn').forEach(function(b) {
+      b.classList.remove('active');
+      b.setAttribute('aria-selected', 'false');
+    });
+    if (btn) {
+      btn.classList.add('active');
+      btn.setAttribute('aria-selected', 'true');
+    }
+    root.querySelectorAll('.bd-sheet-section').forEach(function(sec) {
+      sec.style.display = (key === 'all' || sec.dataset.sheet === key) ? '' : 'none';
+    });
+  };
+}
 (function() {
   const URL_REPORT = @json(route('backdate-excel-files.investor-report'));
   const shopSel = document.getElementById('inv-bd-shop');
