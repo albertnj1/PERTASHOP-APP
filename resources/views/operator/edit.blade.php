@@ -147,7 +147,7 @@
                                             <label for="pas_foto">Pas Foto (Opsional)</label>
                                             @if($operator->pas_foto)
                                                 <div class="mb-2">
-                                                    <img src="{{ Storage::url($operator->pas_foto) }}" alt="Pas Foto" class="img-thumbnail" style="max-height: 150px">
+                                                    <img src="{{ route('storage.file', ['path' => $operator->pas_foto]) }}" alt="Pas Foto" class="img-thumbnail" style="max-height: 150px">
                                                 </div>
                                             @endif
                                             <input type="file" class="form-control-file @error('pas_foto') is-invalid @enderror" id="pas_foto" name="pas_foto" accept="image/png, image/jpeg, image/jpg">

@@ -50,7 +50,7 @@
                             <div class="row">
                                 <div class="col-md-3 text-center mb-4">
                                     @if($operator->pas_foto)
-                                        <img src="{{ Storage::url($operator->pas_foto) }}" alt="Pas Foto" class="img-fluid img-thumbnail rounded shadow-sm" style="max-height: 250px;">
+                                        <img src="{{ route('storage.file', ['path' => $operator->pas_foto]) }}" alt="Pas Foto" class="img-fluid img-thumbnail rounded shadow-sm" style="max-height: 250px;">
                                     @else
                                         <div class="bg-light d-flex align-items-center justify-content-center rounded shadow-sm text-muted" style="height: 250px; width: 100%;">
                                             <div class="text-center">

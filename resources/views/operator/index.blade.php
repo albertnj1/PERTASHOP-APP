@@ -477,8 +477,12 @@
                 <!-- Header: Avatar + Status Pill + Toggle Switch -->
                 <div class="d-flex align-items-center justify-content-between mb-3">
                   <div class="d-flex align-items-center" style="gap: 8px;">
-                    <div class="avatar-box shadow-inner">
-                      {{ $initials }}
+                    <div class="avatar-box shadow-inner" style="overflow: hidden;">
+                      @if($op->pas_foto)
+                        <img src="{{ route('storage.file', ['path' => $op->pas_foto]) }}" alt="{{ $op->user->name ?? 'Operator' }}" style="width: 100%; height: 100%; object-fit: cover; border-radius: inherit;">
+                      @else
+                        {{ $initials }}
+                      @endif
                     </div>
                     <span id="badge-status-{{ $op->id }}" class="status-badge-pill {{ $isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600' }}" style="padding: 3px 9px; border-radius: 6px; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;">
                       @if($isActive)
@@ -627,8 +631,12 @@
               
               <td class="align-middle font-weight-bold" style="font-size: 14px; color: #0f172a;">
                 <div class="d-flex align-items-center" style="gap: 10px;">
-                  <div style="width: 32px; height: 32px; border-radius: 10px; background: #ecfdf5; color: #059669; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800;">
-                    {{ strtoupper(substr($opName, 0, 2)) }}
+                  <div style="width: 32px; height: 32px; border-radius: 10px; background: #ecfdf5; color: #059669; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; overflow: hidden; flex-shrink: 0;">
+                    @if($op->pas_foto)
+                      <img src="{{ route('storage.file', ['path' => $op->pas_foto]) }}" alt="{{ $opName }}" style="width: 100%; height: 100%; object-fit: cover;">
+                    @else
+                      {{ strtoupper(substr($opName, 0, 2)) }}
+                    @endif
                   </div>
                   <span>{{ $opName }}</span>
                 </div>

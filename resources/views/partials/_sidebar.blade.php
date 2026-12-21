@@ -4,7 +4,18 @@
 </a>
 
 <div class="profile">
-  <div class="avatar">{{ strtoupper(substr(Auth::user()->name ?? 'User', 0, 2)) }}</div>
+  @php
+    $sidebarAvatar = (Auth::user()?->role === 'operator' && Auth::user()?->operator?->pas_foto)
+        ? route('storage.file', ['path' => Auth::user()->operator->pas_foto])
+        : null;
+  @endphp
+  <div class="avatar" style="overflow: hidden;">
+    @if($sidebarAvatar)
+      <img src="{{ $sidebarAvatar }}" alt="{{ Auth::user()->name ?? 'User' }}" style="width: 100%; height: 100%; object-fit: cover; border-radius: inherit;">
+    @else
+      {{ strtoupper(substr(Auth::user()->name ?? 'User', 0, 2)) }}
+    @endif
+  </div>
   <div>
     <div class="name">{{ Auth::user()->name ?? 'User' }}</div>
     <div class="role text-uppercase">
