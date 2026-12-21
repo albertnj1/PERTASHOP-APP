@@ -133,6 +133,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
             'shops' => ShopController::class,
             'operators' => OperatorController::class,
         ]);
+        Route::delete('operators/{operator}/pas-foto', [OperatorController::class, 'deletePasFoto'])->name('operators.delete-pas-foto');
 
         Route::post('monthly-reports/generate', [\App\Http\Controllers\MonthlyReportController::class, 'generateFromDailyReports'])->name('monthly-reports.generate');
         Route::post('monthly-reports/recalculate-cascade/{shop}', [\App\Http\Controllers\MonthlyReportController::class, 'recalculateCascade'])->name('monthly-reports.recalculate-cascade');

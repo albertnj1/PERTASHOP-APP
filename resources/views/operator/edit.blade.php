@@ -146,12 +146,16 @@
                                         <div class="form-group">
                                             <label for="pas_foto">Pas Foto (Opsional)</label>
                                             @if($operator->pas_foto)
-                                                <div class="mb-2">
+                                                <div class="mb-2 d-flex align-items-end" style="gap: 12px;">
                                                     <img src="{{ route('storage.file', ['path' => $operator->pas_foto]) }}" alt="Pas Foto" class="img-thumbnail" style="max-height: 150px">
+                                                    <button type="submit" form="delete-pas-foto-form" class="btn btn-sm btn-outline-danger"
+                                                        onclick="return confirm('Yakin ingin menghapus foto profil operator ini?');">
+                                                        <i class="fas fa-trash-alt mr-1"></i> Hapus Foto
+                                                    </button>
                                                 </div>
                                             @endif
                                             <input type="file" class="form-control-file @error('pas_foto') is-invalid @enderror" id="pas_foto" name="pas_foto" accept="image/png, image/jpeg, image/jpg">
-                                            <small class="text-muted">Biarkan kosong jika tidak ingin mengubah foto.</small>
+                                            <small class="form-text text-muted">Format: <strong>JPG, JPEG, atau PNG</strong> &bull; Maksimal ukuran file: <strong>2 MB (2.048 KB)</strong>. Biarkan kosong jika tidak ingin mengubah foto.</small>
                                             @error('pas_foto')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                                         </div>
                                         <div class="form-group">
@@ -326,6 +330,12 @@
                         <button type="submit" class="btn btn-primary"><i class="fas fa-save mr-1"></i> Update Operator</button>
                     </div>
                 </form>
+                @if($operator->pas_foto)
+                    <form id="delete-pas-foto-form" action="{{ route('operators.delete-pas-foto', $operator) }}" method="POST" class="d-none">
+                        @csrf
+                        @method('DELETE')
+                    </form>
+                @endif
             </div>
         </div>
     </section>

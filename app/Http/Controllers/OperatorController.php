@@ -371,4 +371,16 @@ class OperatorController extends Controller
             'is_active' => $user->is_active
         ]);
     }
+
+    public function deletePasFoto(Operator $operator)
+    {
+        $this->abortIfInvestor('Investor hanya memiliki akses baca pada data operator.');
+
+        if ($operator->pas_foto) {
+            Storage::disk('public')->delete($operator->pas_foto);
+            $operator->update(['pas_foto' => null]);
+        }
+
+        return redirect()->route('operators.edit', $operator)->with('success', 'Pas foto operator berhasil dihapus.');
+    }
 }

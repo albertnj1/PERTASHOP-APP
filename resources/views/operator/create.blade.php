@@ -129,6 +129,7 @@
                                         <div class="form-group">
                                             <label for="pas_foto">Pas Foto (Opsional)</label>
                                             <input type="file" class="form-control-file @error('pas_foto') is-invalid @enderror" id="pas_foto" name="pas_foto" accept="image/png, image/jpeg, image/jpg">
+                                            <small class="form-text text-muted">Format: <strong>JPG, JPEG, atau PNG</strong> &bull; Maksimal ukuran file: <strong>2 MB (2.048 KB)</strong>.</small>
                                             @error('pas_foto')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                                         </div>
                                         <div class="form-group">
