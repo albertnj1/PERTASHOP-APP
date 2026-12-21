@@ -1164,6 +1164,82 @@ class BackdateExcelFileController extends Controller
         ]);
     }
 
+    /**
+     * Read-only 4-sheet viewer endpoint for Investor Dashboard (plus admin/super-admin preview).
+     */
+    public function investorReport(Request $request)
+    {
+        $shops = $this->getAccessibleShops();
+        $allowedIds = $shops->pluck('id')->map(fn($id) => (int) $id)->toArray();
+
+        $shopId = (int) ($request->input('shop_id') ?: ($allowedIds[0] ?? 0));
+        if ($shopId <= 0 || !in_array($shopId, $allowedIds, true)) {
+            return response()->json([
+                'found' => false,
+                'periods' => [],
+                'selected_period' => null,
+                'html' => '',
+            ]);
+        }
+
+        $this->authorizeShopAccess($shopId);
+
+        $allForShop = BackdateExcelFile::with('shop')
+            ->where('shop_id', $shopId)
+            ->orderBy('bulan_tahun', 'desc')
+            ->orderBy('id', 'desc')
+            ->get();
+
+        $periods = $allForShop->map(fn($f) => [
+            'bulan_tahun' => $f->bulan_tahun,
+            'label' => $f->formatted_period,
+        ])->unique('bulan_tahun')->values()->all();
+
+        $requestedPeriod = trim((string) $request->input('bulan_tahun', ''));
+        $file = $requestedPeriod !== ''
+            ? $allForShop->firstWhere('bulan_tahun', $requestedPeriod)
+            : $allForShop->first();
+
+        if (!$file) {
+            return response()->json([
+                'found' => false,
+                'periods' => $periods,
+                'selected_period' => $requestedPeriod ?: null,
+                'html' => '',
+            ]);
+        }
+
+        $summary = $file->processing_result;
+        if (empty($summary) || ($summary['engine'] ?? null) !== 'standalone_v1') {
+            $fullPath = $this->resolvePhysicalPath($file->file_path);
+            if (file_exists($fullPath) && is_file($fullPath)) {
+                $summary = BackdateRawExtractorService::extractAndCalculateFromFile(
+                    $fullPath,
+                    $file->shop,
+                    $file->bulan_tahun,
+                    $file->original_filename
+                );
+            }
+        }
+
+        $html = view('backdate_excel.partials.four_sheets_readonly', [
+            'backdateExcelFile' => $file,
+            'summary' => is_array($summary) ? $summary : [],
+            'viewerUid' => 'inv-viewer-' . $file->id,
+        ])->render();
+
+        return response()->json([
+            'found' => true,
+            'periods' => $periods,
+            'selected_period' => $file->bulan_tahun,
+            'period_label' => $file->formatted_period,
+            'shop_nama' => $file->shop?->nama ?? '-',
+            'pdf_url' => route('backdate-excel-files.download-pdf', $file->id),
+            'show_url' => route('backdate-excel-files.show', $file->id),
+            'html' => $html,
+        ]);
+    }
+
     private function formatPeriodLabel(string $period): string
     {
         try {

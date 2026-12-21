@@ -1,0 +1,452 @@
+@php
+    $meta = $summary['meta'] ?? [];
+    $s = $summary['summary'] ?? [];
+    $segments = $summary['segments'] ?? [];
+    $dailyRows = $summary['daily_rows'] ?? [];
+    $pembelianDoLiter = floatval($s['total_pembelian_do_liter'] ?? array_sum(array_column($dailyRows, 'pembelian_do_liter')));
+    $rincianBiaya = $s['pengeluaran_harian_rincian'] ?? [];
+    $profitSharing = $summary['profit_sharing'] ?? null;
+    $modalKerja = $summary['modal_kerja'] ?? null;
+
+    $shopName = $backdateExcelFile->shop->nama ?? 'Pertashop';
+    $shopCode = $backdateExcelFile->shop->kode ?? '-';
+    $periodFormatted = $backdateExcelFile->formatted_period;
+    $skala = floatval($meta['skala_tangki'] ?? ($meta['shop_skala'] ?? 21.49));
+
+    $omsetRp = floatval($s['total_omset_rp'] ?? 0);
+    $labaKotorRp = floatval($s['total_laba_kotor_rp'] ?? 0);
+    $totalBiayaRp = floatval($s['total_biaya_operasional_rp'] ?? 0);
+    $labaOpsRp = floatval($s['laba_operasional_bersih_rp'] ?? 0);
+    $lgLiter = floatval($s['total_losses_gain_liter'] ?? 0);
+    $lgRp = floatval($s['total_losses_gain_rp'] ?? 0);
+    $sisaDoAwalKl = floatval($modalKerja['sisa_do_awal_kl'] ?? ($s['sisa_do_awal_kl'] ?? 0));
+    $sisaDoMaosKl = floatval($modalKerja['sisa_do_maos_kl'] ?? ($s['sisa_do_maos_kl'] ?? (($sisaDoAwalKl + ($pembelianDoLiter / 1000)) - (($s['total_bbm_datang_liter'] ?? 0) / 1000))));
+
+    $officialExpenses = [
+        ['1.', 'GAJI OPERATOR' . (floatval($s['thr_operator_rp'] ?? 0) > 0 ? ' + THR / BONUS' : ''), floatval($s['gaji_operator_terdeteksi_rp'] ?? 0)],
+        ['2.', 'GAJI ADMIN', floatval($s['gaji_admin_terdeteksi_rp'] ?? 0)],
+        ['3.', 'BIAYA CURAH / ONGKOS BONGKAR', floatval($rincianBiaya['ongkos_bongkar'] ?? 0)],
+        ['4.', 'BIAYA TRANSFER BANK', floatval($rincianBiaya['biaya_tf'] ?? 0)],
+        ['5.', 'LISTRIK', floatval($rincianBiaya['listrik'] ?? 0)],
+        ['6.', 'AIR BERSIH', floatval($rincianBiaya['air'] ?? 0)],
+        ['7.', 'FOTOCOPY & ATK', floatval($rincianBiaya['atk'] ?? 0)],
+        ['8.', 'CASHBACK KULAKAN & DISCOUNT', floatval($rincianBiaya['cashback'] ?? 0) + floatval($rincianBiaya['discount'] ?? 0)],
+        ['9.', 'INTERNET', floatval($rincianBiaya['internet'] ?? 0)],
+        ['10.', 'LAIN-LAIN OPERASIONAL HARIAN', floatval($rincianBiaya['lain_lain'] ?? 0)],
+    ];
+
+    $alokasiPct = floatval($profitSharing['alokasi_modal_persen'] ?? 10);
+    $alokasiModalRp = isset($profitSharing['alokasi_modal_rp']) ? floatval($profitSharing['alokasi_modal_rp']) : ($labaOpsRp > 0 ? round($labaOpsRp * ($alokasiPct / 100)) : 0);
+    $saldoLaba90Rp = isset($profitSharing['saldo_laba_90_rp']) ? floatval($profitSharing['saldo_laba_90_rp']) : ($labaOpsRp > 0 ? round($labaOpsRp - $alokasiModalRp) : 0);
+    $saldoLabaLaluRp = floatval($profitSharing['saldo_laba_belum_dibagi_lalu_rp'] ?? 0);
+    $totalLabaDibagiRp = isset($profitSharing['saldo_laba_dibagi_rp']) ? floatval($profitSharing['saldo_laba_dibagi_rp']) : round($saldoLaba90Rp + $saldoLabaLaluRp);
+    $uid = $viewerUid ?? ('bdv-' . $backdateExcelFile->id);
+@endphp
+
+<style>
+  .bd-sheet-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    background: #e2e8f0;
+    padding: 5px;
+    border-radius: 10px;
+  }
+  .bd-sheet-btn {
+    min-height: 44px;
+    padding: 8px 14px;
+    border-radius: 7px;
+    border: none;
+    background: transparent;
+    color: #1e293b;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+  .bd-sheet-btn:hover { background: #f8fafc; }
+  .bd-sheet-btn.active { background: #14261b; color: #ffffff; }
+  .bd-paper {
+    background: #ffffff;
+    border: 1px solid #94a3b8;
+    border-radius: 12px;
+    padding: 20px 22px;
+    margin-bottom: 14px;
+    font-variant-numeric: tabular-nums;
+  }
+  .bd-doc-head {
+    text-align: center;
+    border-bottom: 3px double #0f172a;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+  }
+  .bd-doc-title { font-size: 15.5px; font-weight: 800; margin: 0 0 2px 0; color: #0f172a; }
+  .bd-doc-sub { font-size: 13px; font-weight: 700; margin: 0 0 2px 0; color: #1e293b; }
+  .bd-doc-pt { font-size: 12px; font-weight: 800; margin: 0; color: #0f172a; }
+  .bd-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .bd-table th, .bd-table td { padding: 7px 9px; border: 1px solid #cbd5e1; vertical-align: middle; }
+  .bd-table thead th { background: #14261b; color: #ffffff; font-weight: 700; font-size: 11.5px; white-space: nowrap; }
+  .bd-table tbody tr:nth-child(even) { background: #fbfdfb; }
+  .bd-table-total td { background: #e2e8f0 !important; font-weight: 700; border-top: 2px solid #0f172a; }
+  .bd-table-highlight td { background: #ecfdf5 !important; font-weight: 800; color: #065f46; border-top: 2px solid #047857; }
+  .bd-seg-box { border: 1.5px solid #64748b; border-radius: 8px; padding: 14px 16px; margin-bottom: 16px; }
+  .bd-row-delivery { background: #ecfdf5 !important; }
+  .bd-row-alert { background: #fef2f2 !important; }
+  .bd-scroll-daily { max-height: 520px; overflow: auto; }
+  .bd-scroll-daily thead th { position: sticky; top: 0; z-index: 2; }
+</style>
+
+<div class="bd-viewer-root" id="{{ $uid }}">
+  <div class="bd-sheet-bar mb-3" role="tablist" aria-label="Sheet laporan backdate">
+    <button type="button" class="bd-sheet-btn active" role="tab" aria-selected="true" onclick="bdShowSheet('{{ $uid }}', 'rekap', this)">1. Sheet Rekap Harian</button>
+    <button type="button" class="bd-sheet-btn" role="tab" aria-selected="false" onclick="bdShowSheet('{{ $uid }}', 'hal1', this)">2. Stok &amp; Laba Kotor</button>
+    <button type="button" class="bd-sheet-btn" role="tab" aria-selected="false" onclick="bdShowSheet('{{ $uid }}', 'hal2', this)">3. Laba Bersih &amp; Bagi Hasil</button>
+    @if($modalKerja)
+      <button type="button" class="bd-sheet-btn" role="tab" aria-selected="false" onclick="bdShowSheet('{{ $uid }}', 'hal3', this)">4. Posisi Modal Kerja</button>
+    @endif
+    <button type="button" class="bd-sheet-btn" role="tab" aria-selected="false" onclick="bdShowSheet('{{ $uid }}', 'all', this)">Semua Sheet</button>
+  </div>
+
+  {{-- 1. SHEET REKAP HARIAN --}}
+  <div class="bd-paper bd-sheet-section" data-sheet="rekap">
+    <div class="bd-doc-head">
+      <h3 class="bd-doc-title">REKAP OPERASIONAL HARIAN PERIODE {{ strtoupper($periodFormatted) }}</h3>
+      <p class="bd-doc-sub">PERTASHOP {{ $shopCode }} {{ strtoupper($shopName) }} | SKALA {{ number_format($skala, 2, ',', '.') }} ℓ/CM</p>
+      <p class="bd-doc-pt">PT SERAYU AGUNG MANDIRI</p>
+    </div>
+
+    <div class="bd-scroll-daily">
+      <table class="bd-table">
+        <thead>
+          <tr>
+            <th>Tanggal</th>
+            <th>Operator</th>
+            <th class="text-right">Tot. Awal</th>
+            <th class="text-right">Tot. Akhir</th>
+            <th class="text-right">Test Pump</th>
+            <th class="text-right">Jual Aktual (ℓ)</th>
+            <th class="text-right">Harga Jual</th>
+            <th class="text-right">Omset (Rp)</th>
+            <th class="text-right">Beli DO (ℓ)</th>
+            <th class="text-right">Terima BBM</th>
+            <th class="text-right">Stik / Stok Aktual</th>
+            <th class="text-right">Stok Teoritis</th>
+            <th class="text-right">Losses / Gain</th>
+            <th class="text-right">Pengeluaran</th>
+            <th class="text-right">Setoran Masuk</th>
+          </tr>
+        </thead>
+        <tbody>
+          @forelse($dailyRows as $row)
+            @php
+                $hasDoOrder = ($row['pembelian_do_liter'] ?? 0) > 0;
+                $isDelivery = ($row['bbm_datang_liter'] ?? 0) > 0;
+                $isHighLoss = !empty($row['has_stok_aktual']) && ($row['losses_gain_liter'] ?? 0) <= -10;
+                $hasExpense = ($row['pengeluaran_rp'] ?? 0) > 0;
+                $rowCls = $isDelivery ? 'bd-row-delivery' : ($isHighLoss ? 'bd-row-alert' : '');
+                $ketNote = $row['keterangan_pengeluaran'] ?? ($row['ket_pengeluaran'] ?? '');
+            @endphp
+            <tr class="{{ $rowCls }}">
+              <td class="text-nowrap font-weight-bold">{{ \Carbon\Carbon::parse($row['tanggal'])->format('d M Y') }}</td>
+              <td>{{ $row['operator'] ?? '-' }}</td>
+              <td class="text-right">{{ number_format($row['totalisator_awal'] ?? 0, 2, ',', '.') }}</td>
+              <td class="text-right">{{ number_format($row['totalisator_akhir'] ?? 0, 2, ',', '.') }}</td>
+              <td class="text-right">{{ number_format($row['test_pump_liter'] ?? 0, 2, ',', '.') }}</td>
+              <td class="text-right font-weight-bold">{{ number_format($row['penjualan_liter'] ?? 0, 2, ',', '.') }}</td>
+              <td class="text-right">Rp {{ number_format($row['harga_jual'] ?? 0, 0, ',', '.') }}</td>
+              <td class="text-right font-weight-bold">Rp {{ number_format($row['penjualan_rp'] ?? 0, 0, ',', '.') }}</td>
+              <td class="text-right font-weight-bold" style="color: #b45309;">{{ $hasDoOrder ? number_format($row['pembelian_do_liter'], 0, ',', '.') . ' ℓ' : '-' }}</td>
+              <td class="text-right font-weight-bold" style="color: #047857;">{{ $isDelivery ? number_format($row['bbm_datang_liter'], 0, ',', '.') . ' ℓ' : '-' }}</td>
+              <td class="text-right">
+                @if(!empty($row['has_stok_aktual']))
+                  {{ number_format($row['stok_akhir_aktual_liter'], 2, ',', '.') }} ℓ
+                  @if(($row['stik_akhir_cm'] ?? 0) > 0)
+                    <span style="font-size: 11px; color: #475569;">({{ number_format($row['stik_akhir_cm'], 1, ',', '.') }} cm)</span>
+                  @endif
+                @else
+                  -
+                @endif
+              </td>
+              <td class="text-right">{{ number_format($row['stok_akhir_teoritis_liter'] ?? 0, 2, ',', '.') }} ℓ</td>
+              <td class="text-right font-weight-bold" style="color: {{ ($row['losses_gain_liter'] ?? 0) < 0 ? '#b91c1c' : (($row['losses_gain_liter'] ?? 0) > 0 ? '#047857' : '#334155') }};">
+                @if(!empty($row['has_stok_aktual']))
+                  {{ (($row['losses_gain_liter'] ?? 0) > 0 ? '+' : '') . number_format($row['losses_gain_liter'] ?? 0, 2, ',', '.') }} ℓ
+                @else
+                  -
+                @endif
+              </td>
+              <td class="text-right">
+                {{ $hasExpense ? 'Rp ' . number_format($row['pengeluaran_rp'], 0, ',', '.') : '-' }}
+                @if(!empty($ketNote))
+                  <div style="font-size: 11px; color: #475569;">{{ $ketNote }}</div>
+                @endif
+              </td>
+              <td class="text-right">Rp {{ number_format($row['total_setoran_rp'] ?? 0, 0, ',', '.') }}</td>
+            </tr>
+          @empty
+            <tr><td colspan="15" class="text-center text-muted py-4">Belum ada baris harian pada arsip ini.</td></tr>
+          @endforelse
+        </tbody>
+        @if(!empty($dailyRows))
+          <tfoot>
+            <tr class="bd-table-total">
+              <td colspan="4">TOTAL PERIODE ({{ $s['total_hari_aktif'] ?? 0 }} HARI AKTIF)</td>
+              <td class="text-right">{{ number_format($s['total_test_pump_liter'] ?? 0, 2, ',', '.') }}</td>
+              <td class="text-right">{{ number_format($s['total_liter_terjual'] ?? 0, 2, ',', '.') }} ℓ</td>
+              <td></td>
+              <td class="text-right">Rp {{ number_format($omsetRp, 0, ',', '.') }}</td>
+              <td class="text-right" style="color: #b45309;">{{ number_format($pembelianDoLiter, 0, ',', '.') }} ℓ</td>
+              <td class="text-right">{{ number_format($s['total_bbm_datang_liter'] ?? 0, 0, ',', '.') }} ℓ</td>
+              <td class="text-right">{{ number_format($s['stok_akhir_aktual_liter'] ?? 0, 2, ',', '.') }} ℓ</td>
+              <td class="text-right">{{ number_format($s['stok_akhir_teoritis_liter'] ?? 0, 2, ',', '.') }} ℓ</td>
+              <td class="text-right" style="color: {{ $lgLiter < 0 ? '#b91c1c' : '#047857' }};">{{ ($lgLiter > 0 ? '+' : '') . number_format($lgLiter, 2, ',', '.') }} ℓ</td>
+              <td class="text-right">Rp {{ number_format($s['total_pengeluaran_harian_rp'] ?? 0, 0, ',', '.') }}</td>
+              <td class="text-right">Rp {{ number_format($s['total_disetorkan_rp'] ?? 0, 0, ',', '.') }}</td>
+            </tr>
+          </tfoot>
+        @endif
+      </table>
+    </div>
+  </div>
+
+  {{-- 2. STOK, PENJUALAN & LABA KOTOR --}}
+  <div class="bd-paper bd-sheet-section" data-sheet="hal1" style="display:none;">
+    <div class="bd-doc-head">
+      <h3 class="bd-doc-title">LAPORAN STOK, PENJUALAN &amp; LABA KOTOR PERIODE {{ strtoupper($periodFormatted) }}</h3>
+      <p class="bd-doc-sub">PERTASHOP {{ $shopCode }} {{ strtoupper($shopName) }}</p>
+      <p class="bd-doc-pt">PT SERAYU AGUNG MANDIRI</p>
+    </div>
+
+    @forelse($segments as $seg)
+      @php
+          $idx = $seg['segmen_index'];
+          $hb = floatval($seg['harga_beli']);
+          $hbAwal = floatval($seg['harga_beli_stok_awal'] ?? $hb);
+          $hj = floatval($seg['harga_jual']);
+          $stokAwal = floatval($seg['stok_awal_liter'] ?? 0);
+          $stokAwalRp = floatval($seg['stok_awal_rp'] ?? round($stokAwal * $hbAwal));
+          $datang = floatval($seg['bbm_datang_liter'] ?? 0);
+          $datangRp = floatval($seg['bbm_datang_rp'] ?? round($datang * $hb));
+          $jmlBeliL = floatval($seg['jumlah_pembelian_liter'] ?? ($stokAwal + $datang));
+          $jmlBeliRp = floatval($seg['jumlah_pembelian_rp'] ?? round(($stokAwal * $hbAwal) + ($datang * $hb)));
+          $totAwal = floatval($seg['totalisator_awal'] ?? 0);
+          $totAkhir = floatval($seg['totalisator_akhir'] ?? 0);
+          $tp = floatval($seg['test_pump_liter'] ?? 0);
+          $kl = floatval($seg['keluar_lain_liter'] ?? 0);
+          $nozzle = floatval($seg['keluar_nozzle_liter'] ?? max(0, $totAkhir - $totAwal));
+          $jualL = floatval($seg['penjualan_liter'] ?? 0);
+          $jualRp = floatval($seg['penjualan_rp'] ?? round($jualL * $hj));
+          $sisaTeoritisL = floatval($seg['stok_akhir_teoritis_liter'] ?? 0);
+          $sisaTeoritisRp = floatval($seg['sisa_stok_teoritis_rp'] ?? round($sisaTeoritisL * $hb));
+          $akhirAktualL = floatval($seg['stok_akhir_aktual_liter'] ?? $sisaTeoritisL);
+          $akhirAktualRp = floatval($seg['sisa_stok_akhir_rp'] ?? round($akhirAktualL * $hb));
+          $segLgL = floatval($seg['losses_gain_liter'] ?? 0);
+          $segLgPct = floatval($seg['losses_gain_persen'] ?? 0);
+          $segLgRp = floatval($seg['losses_gain_rp'] ?? 0);
+          $penjualanBersihRp = floatval($seg['jumlah_penjualan_bersih_rp'] ?? round($jualRp + $akhirAktualRp));
+      @endphp
+      <div class="bd-seg-box">
+        <div class="d-flex justify-content-between align-items-center mb-2 pb-1" style="border-bottom: 1.5px solid #14261b;">
+          <strong style="font-size: 13.5px; color: #14261b;">SEGMEN HARGA #{{ $idx }} ({{ \Carbon\Carbon::parse($seg['start_date'])->format('d M Y') }} s/d {{ \Carbon\Carbon::parse($seg['end_date'])->format('d M Y') }})</strong>
+          <span class="badge badge-dark px-2 py-1">SEGMEN {{ $idx }}</span>
+        </div>
+        <div class="table-responsive">
+          <table class="bd-table">
+            <tbody>
+              <tr style="background:#f8fafc;"><td colspan="4" class="font-weight-bold">I. PEMBELIAN {{ $idx }}</td></tr>
+              <tr><td>Stok Awal</td><td class="text-right">{{ number_format($stokAwal, 2, ',', '.') }} ℓ</td><td class="text-right">@ Rp {{ number_format($hbAwal, 3, ',', '.') }}</td><td class="text-right font-weight-bold">Rp {{ number_format($stokAwalRp, 0, ',', '.') }}</td></tr>
+              <tr><td>BBM Datang ({{ number_format($datang / 1000, 2, ',', '.') }} KL)</td><td class="text-right">{{ number_format($datang, 2, ',', '.') }} ℓ</td><td class="text-right">@ Rp {{ number_format($hb, 3, ',', '.') }}</td><td class="text-right font-weight-bold">Rp {{ number_format($datangRp, 0, ',', '.') }}</td></tr>
+              <tr class="bd-table-total"><td>A. Jumlah Pembelian {{ $idx }}</td><td class="text-right">{{ number_format($jmlBeliL, 2, ',', '.') }} ℓ</td><td></td><td class="text-right">Rp {{ number_format($jmlBeliRp, 0, ',', '.') }}</td></tr>
+              <tr style="background:#f8fafc;"><td colspan="4" class="font-weight-bold">II. PENJUALAN {{ $idx }}</td></tr>
+              <tr><td>a. Totalisator Akhir</td><td class="text-right">{{ number_format($totAkhir, 3, ',', '.') }} ℓ</td><td>b. Totalisator Awal: {{ number_format($totAwal, 3, ',', '.') }} ℓ</td><td></td></tr>
+              <tr><td>c. Total Keluar Nozzle (a - b)</td><td class="text-right">{{ number_format($nozzle, 2, ',', '.') }} ℓ</td><td>d. Test Pump &amp; Keluar Lain: {{ number_format($tp + $kl, 2, ',', '.') }} ℓ</td><td></td></tr>
+              <tr><td class="font-weight-bold">B. Jumlah Penjualan Aktual {{ $idx }}</td><td class="text-right font-weight-bold">{{ number_format($jualL, 2, ',', '.') }} ℓ</td><td class="text-right">@ Rp {{ number_format($hj, 0, ',', '.') }}</td><td class="text-right font-weight-bold">Rp {{ number_format($jualRp, 0, ',', '.') }}</td></tr>
+              <tr><td>Sisa Stok Teoritis {{ $idx }} (A - B)</td><td class="text-right">{{ number_format($sisaTeoritisL, 2, ',', '.') }} ℓ</td><td class="text-right">@ Rp {{ number_format($hb, 3, ',', '.') }}</td><td class="text-right">Rp {{ number_format($sisaTeoritisRp, 0, ',', '.') }}</td></tr>
+              <tr><td>Losses / Gain ({{ number_format($segLgPct, 2, ',', '.') }}%)</td><td class="text-right font-weight-bold" style="color: {{ $segLgL < 0 ? '#b91c1c' : '#047857' }};">{{ ($segLgL > 0 ? '+' : '') . number_format($segLgL, 2, ',', '.') }} ℓ</td><td class="text-right">@ Rp {{ number_format($hb, 3, ',', '.') }}</td><td class="text-right font-weight-bold" style="color: {{ $segLgRp < 0 ? '#b91c1c' : '#047857' }};">{{ ($segLgRp < 0 ? '-Rp ' : 'Rp ') . number_format(abs($segLgRp), 0, ',', '.') }}</td></tr>
+              <tr><td>III. Sisa Stok Akhir Fisik {{ $idx }}</td><td class="text-right font-weight-bold">{{ number_format($akhirAktualL, 2, ',', '.') }} ℓ</td><td class="text-right">@ Rp {{ number_format($hb, 3, ',', '.') }}</td><td class="text-right font-weight-bold">Rp {{ number_format($akhirAktualRp, 0, ',', '.') }}</td></tr>
+              <tr class="bd-table-total"><td colspan="3">C. Jumlah Penjualan Bersih {{ $idx }} (Penjualan + Nilai Sisa Stok Akhir)</td><td class="text-right">Rp {{ number_format($penjualanBersihRp, 0, ',', '.') }}</td></tr>
+              <tr class="bd-table-highlight"><td colspan="3">TOTAL LABA KOTOR SEGMEN {{ $idx }} (C - A)</td><td class="text-right">Rp {{ number_format($seg['laba_kotor_rp'], 0, ',', '.') }}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    @empty
+      <div class="text-center text-muted py-3">Belum ada segmen harga terbaca pada periode ini.</div>
+    @endforelse
+
+    <div class="row">
+      <div class="col-md-6 mb-3 mb-md-0">
+        <table class="bd-table">
+          <thead><tr><th colspan="2">IV. Sisa Stock DO di Maos (PERTAMAX)</th></tr></thead>
+          <tbody>
+            <tr><td>Stok DO Awal</td><td class="text-right">{{ number_format($sisaDoAwalKl, 2, ',', '.') }} KL</td></tr>
+            <tr><td>Setor / Pembelian DO Bulan Ini</td><td class="text-right">{{ number_format($pembelianDoLiter / 1000, 2, ',', '.') }} KL</td></tr>
+            <tr class="bd-table-total"><td>Jumlah DO Tersedia</td><td class="text-right">{{ number_format($sisaDoAwalKl + ($pembelianDoLiter / 1000), 2, ',', '.') }} KL</td></tr>
+            <tr><td>BBM Datang Masuk Tangki</td><td class="text-right">{{ number_format(($s['total_bbm_datang_liter'] ?? 0) / 1000, 2, ',', '.') }} KL</td></tr>
+            <tr class="bd-table-highlight"><td>Sisa Stock DO di Maos</td><td class="text-right">{{ number_format($sisaDoMaosKl, 2, ',', '.') }} KL</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="col-md-6">
+        <table class="bd-table">
+          <thead><tr><th colspan="2">Rekapitulasi Grand Total Laba Kotor</th></tr></thead>
+          <tbody>
+            <tr><td>Total Penjualan Aktual</td><td class="text-right font-weight-bold">{{ number_format($s['total_liter_terjual'] ?? 0, 2, ',', '.') }} ℓ</td></tr>
+            <tr><td>Total Omset Penjualan BBM</td><td class="text-right font-weight-bold">Rp {{ number_format($omsetRp, 0, ',', '.') }}</td></tr>
+            <tr><td>Total Losses / Gain Periode</td><td class="text-right" style="color: {{ $lgLiter < 0 ? '#b91c1c' : '#047857' }};">{{ ($lgLiter > 0 ? '+' : '') . number_format($lgLiter, 2, ',', '.') }} ℓ ({{ ($lgRp < 0 ? '-Rp ' : 'Rp ') . number_format(abs($lgRp), 0, ',', '.') }})</td></tr>
+            <tr class="bd-table-highlight"><td style="font-size: 14px;">GRAND TOTAL LABA KOTOR</td><td class="text-right" style="font-size: 15px;">Rp {{ number_format($labaKotorRp, 0, ',', '.') }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  {{-- 3. LABA BERSIH & BAGI HASIL --}}
+  <div class="bd-paper bd-sheet-section" data-sheet="hal2" style="display:none;">
+    <div class="bd-doc-head">
+      <h3 class="bd-doc-title">PERHITUNGAN LABA BERSIH &amp; BAGI HASIL PERIODE {{ strtoupper($periodFormatted) }}</h3>
+      <p class="bd-doc-sub">PERTASHOP {{ $shopCode }} {{ strtoupper($shopName) }}</p>
+      <p class="bd-doc-pt">PT SERAYU AGUNG MANDIRI</p>
+    </div>
+
+    <div class="row">
+      <div class="col-lg-6 mb-3 mb-lg-0">
+        <table class="bd-table">
+          <thead><tr><th style="width: 42px;">No</th><th>Uraian Pendapatan &amp; Biaya</th><th class="text-right">Nominal (Rp)</th></tr></thead>
+          <tbody>
+            <tr style="background:#f8fafc;"><td colspan="3" class="font-weight-bold">PENDAPATAN</td></tr>
+            <tr class="bd-table-total"><td>A.</td><td>TOTAL LABA KOTOR</td><td class="text-right">Rp {{ number_format($labaKotorRp, 0, ',', '.') }}</td></tr>
+            <tr style="background:#f8fafc;"><td colspan="3" class="font-weight-bold">PENGELUARAN OPERASIONAL</td></tr>
+            @foreach($officialExpenses as [$no, $lbl, $nom])
+              <tr><td>{{ $no }}</td><td>{{ $lbl }}</td><td class="text-right">Rp {{ number_format($nom, 0, ',', '.') }}</td></tr>
+            @endforeach
+            <tr class="bd-table-total"><td>B.</td><td>TOTAL BIAYA OPERASIONAL</td><td class="text-right" style="color: #b91c1c;">Rp {{ number_format($totalBiayaRp, 0, ',', '.') }}</td></tr>
+            <tr class="bd-table-highlight"><td colspan="2">LABA BERSIH PERIODE INI (A - B)</td><td class="text-right">Rp {{ number_format($labaOpsRp, 0, ',', '.') }}</td></tr>
+            <tr><td colspan="2">Alokasi Penambahan Modal Dasar ({{ number_format($alokasiPct, 1, ',', '.') }}% Profit)</td><td class="text-right">- Rp {{ number_format($alokasiModalRp, 0, ',', '.') }}</td></tr>
+            <tr><td colspan="2">Saldo Laba Bersih Dibagi ({{ number_format(max(0, 100 - $alokasiPct), 1, ',', '.') }}% Profit)</td><td class="text-right font-weight-bold">Rp {{ number_format($saldoLaba90Rp, 0, ',', '.') }}</td></tr>
+            @if($saldoLabaLaluRp != 0)
+              <tr><td colspan="2">Saldo Laba Bulan Sebelumnya yg Belum Dibagi</td><td class="text-right">Rp {{ number_format($saldoLabaLaluRp, 0, ',', '.') }}</td></tr>
+            @endif
+            <tr class="bd-table-highlight"><td colspan="2">TOTAL SALDO LABA BERSIH YANG DIBAGI</td><td class="text-right">Rp {{ number_format($totalLabaDibagiRp, 0, ',', '.') }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="col-lg-6">
+        <h4 style="font-size: 14px; font-weight: 800; color: #14261b; margin-bottom: 8px;">Pembagian Laba Bersih (Profit Sharing)</h4>
+        @if(!empty($profitSharing['investors']))
+          <div class="table-responsive mb-3">
+            <table class="bd-table">
+              <thead><tr><th style="width: 38px;">No</th><th>Investor</th><th class="text-right">Porsi (%)</th><th class="text-right">Nominal Bagian</th><th>Rekening</th></tr></thead>
+              <tbody>
+                @foreach($profitSharing['investors'] as $iIdx => $inv)
+                  <tr>
+                    <td class="text-center">{{ $iIdx + 1 }}.</td>
+                    <td class="font-weight-bold">{{ $inv['nama'] ?? '-' }}</td>
+                    <td class="text-right">{{ number_format($inv['persentase'] ?? 0, 2, ',', '.') }}%</td>
+                    <td class="text-right font-weight-bold" style="color: #047857;">Rp {{ number_format($inv['nominal_rp'] ?? 0, 0, ',', '.') }}</td>
+                    <td>{{ !empty($inv['rekening']) ? $inv['rekening'] : '-' }}</td>
+                  </tr>
+                @endforeach
+              </tbody>
+            </table>
+          </div>
+        @endif
+        <h4 style="font-size: 14px; font-weight: 800; color: #14261b; margin-bottom: 8px;">Rekap Setoran Kas Periode Ini</h4>
+        <table class="bd-table">
+          <tbody>
+            <tr><td>Setoran Tunai / Mandiri</td><td class="text-right">Rp {{ number_format($s['total_setor_tunai_rp'] ?? 0, 0, ',', '.') }}</td></tr>
+            <tr><td>Setoran Transfer Customer</td><td class="text-right">Rp {{ number_format($s['total_setor_transfer_rp'] ?? 0, 0, ',', '.') }}</td></tr>
+            <tr><td>Setoran QRIS</td><td class="text-right">Rp {{ number_format($s['total_setor_qris_rp'] ?? 0, 0, ',', '.') }}</td></tr>
+            <tr><td>Piutang Tercatat Harian</td><td class="text-right">Rp {{ number_format($s['total_piutang_harian_rp'] ?? ($s['total_piutang_rp'] ?? 0), 0, ',', '.') }}</td></tr>
+            <tr class="bd-table-total"><td>Total Setoran Masuk</td><td class="text-right">Rp {{ number_format($s['total_disetorkan_rp'] ?? 0, 0, ',', '.') }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  {{-- 4. POSISI MODAL KERJA --}}
+  @if($modalKerja)
+    @php
+        $mkOpen = floatval($modalKerja['saldo_awal_modal_rp'] ?? 0);
+        $mkDoRp = floatval($modalKerja['sisa_do_maos_rp'] ?? 0);
+        $mkStokL = floatval($modalKerja['sisa_stok_akhir_liter'] ?? 0);
+        $mkStokRp = floatval($modalKerja['sisa_stok_akhir_rp'] ?? 0);
+        $mkKasKecil = floatval($modalKerja['kas_kecil_rp'] ?? 0);
+        $mkPiutang = floatval($modalKerja['piutang_akhir_rp'] ?? 0);
+        $mkUnsetorAkhir = floatval($modalKerja['belum_disetor_akhir_rp'] ?? 0);
+        $mkKasUnsetor = isset($modalKerja['kas_belum_disetor_diluar_bank_rp']) ? floatval($modalKerja['kas_belum_disetor_diluar_bank_rp']) : -$mkUnsetorAkhir;
+        $mkUangBankA = isset($modalKerja['uang_di_bank_komponen_a_rp']) ? floatval($modalKerja['uang_di_bank_komponen_a_rp']) : round($mkOpen - $mkDoRp - $mkStokRp - $mkKasUnsetor - $mkKasKecil - $mkPiutang);
+        $mkBunga = floatval($modalKerja['bunga_bank_rp'] ?? 0);
+        $mkPajak = floatval($modalKerja['pajak_bank_rp'] ?? 0);
+        $mkPsDibagi = isset($modalKerja['profit_sharing_dibagi_rp']) ? floatval($modalKerja['profit_sharing_dibagi_rp']) : $saldoLaba90Rp;
+        $mkAddLaba = isset($modalKerja['penambahan_modal_dari_laba_rp']) ? floatval($modalKerja['penambahan_modal_dari_laba_rp']) : ($labaOpsRp >= 0 ? floatval($modalKerja['alokasi_modal_rp'] ?? 0) : floatval($modalKerja['penyusutan_rugi_rp'] ?? 0));
+        $mkSubB = isset($modalKerja['subtotal_b_rp']) ? floatval($modalKerja['subtotal_b_rp']) : round($mkBunga - $mkPajak + $mkPsDibagi + $mkAddLaba);
+        $mkSubC = isset($modalKerja['subtotal_c_rp']) ? floatval($modalKerja['subtotal_c_rp']) : round($mkOpen + $mkSubB);
+        $mkAkhir = floatval($modalKerja['saldo_akhir_modal_rp'] ?? 0);
+        $mkHbAkhir = floatval($modalKerja['harga_beli_akhir'] ?? 0);
+    @endphp
+    <div class="bd-paper bd-sheet-section" data-sheet="hal3" style="display:none;">
+      <div class="bd-doc-head">
+        <h3 class="bd-doc-title">POSISI AKHIR MODAL KERJA PERIODE {{ strtoupper($periodFormatted) }}</h3>
+        <p class="bd-doc-sub">PERTASHOP {{ $shopCode }} {{ strtoupper($shopName) }}</p>
+        <p class="bd-doc-pt">PT SERAYU AGUNG MANDIRI</p>
+      </div>
+      <div class="row">
+        <div class="col-lg-7 mb-3 mb-lg-0">
+          <table class="bd-table">
+            <thead><tr><th style="width: 40px;">No</th><th>Uraian Posisi Akhir Modal Kerja</th><th>Rincian</th><th class="text-right">Nominal (Rp)</th></tr></thead>
+            <tbody>
+              <tr class="bd-table-total"><td></td><td colspan="2">Saldo Awal Modal Periode Bulan Sebelumnya</td><td class="text-right">Rp {{ number_format($mkOpen, 0, ',', '.') }}</td></tr>
+              <tr><td>1</td><td>DO yang Masih Ada di Pertamina</td><td>{{ number_format($sisaDoMaosKl * 1000, 0, ',', '.') }} ℓ × Rp {{ number_format($mkHbAkhir, 3, ',', '.') }}</td><td class="text-right">Rp {{ number_format($mkDoRp, 0, ',', '.') }}</td></tr>
+              <tr><td>2</td><td>Uang di Bank Periode Bulan Ini</td><td>Komponen Modal Awal</td><td class="text-right">Rp {{ number_format($mkUangBankA, 0, ',', '.') }}</td></tr>
+              <tr><td>3</td><td>Kas Kecil di Pertashop (Tunai)</td><td>Kas Tunai</td><td class="text-right">Rp {{ number_format($mkKasKecil, 0, ',', '.') }}</td></tr>
+              <tr><td>4</td><td>Sisa Stok yang Masih Ada di Pertashop</td><td>{{ number_format($mkStokL, 2, ',', '.') }} ℓ × Rp {{ number_format($mkHbAkhir, 3, ',', '.') }}</td><td class="text-right">Rp {{ number_format($mkStokRp, 0, ',', '.') }}</td></tr>
+              <tr><td>5</td><td>Hasil Penjualan yang Belum Disetor</td><td>{{ $mkUnsetorAkhir < 0 ? 'Kurang Setor' : ($mkUnsetorAkhir > 0 ? 'Lebih Setor' : 'Klop') }}</td><td class="text-right">Rp {{ number_format($mkKasUnsetor, 0, ',', '.') }}</td></tr>
+              <tr><td>6</td><td>Piutang Akhir Periode</td><td>Piutang Pelanggan</td><td class="text-right">Rp {{ number_format($mkPiutang, 0, ',', '.') }}</td></tr>
+              <tr class="bd-table-total"><td>A.</td><td colspan="2">Sub Total Saldo Akhir Modal (1 s/d 6)</td><td class="text-right">Rp {{ number_format($mkOpen, 0, ',', '.') }}</td></tr>
+              <tr><td>7</td><td colspan="2">Bunga Bank Periode Bulan Ini (+)</td><td class="text-right" style="color: #047857;">Rp {{ number_format($mkBunga, 0, ',', '.') }}</td></tr>
+              <tr><td>8</td><td colspan="2">Pajak &amp; Biaya Bank Periode Bulan Ini (-)</td><td class="text-right" style="color: #b91c1c;">- Rp {{ number_format($mkPajak, 0, ',', '.') }}</td></tr>
+              <tr><td>9</td><td colspan="2">Profit Sharing yang Dibagi ke Investor</td><td class="text-right">Rp {{ number_format($mkPsDibagi, 0, ',', '.') }}</td></tr>
+              <tr><td>10</td><td colspan="2">Penambahan / Pengurangan Modal dari Keuntungan Bulan Ini</td><td class="text-right" style="color: {{ $mkAddLaba < 0 ? '#b91c1c' : '#047857' }};">Rp {{ number_format($mkAddLaba, 0, ',', '.') }}</td></tr>
+              <tr class="bd-table-total"><td>B.</td><td colspan="2">Sub Total Penambahan Modal (7 + 8 + 9 + 10)</td><td class="text-right">Rp {{ number_format($mkSubB, 0, ',', '.') }}</td></tr>
+              <tr class="bd-table-total"><td>C.</td><td colspan="2">Sub Total Saldo Akhir Modal (A + B)</td><td class="text-right">Rp {{ number_format($mkSubC, 0, ',', '.') }}</td></tr>
+              <tr class="bd-table-highlight"><td>D.</td><td colspan="2">TOTAL SALDO AKHIR MODAL (C - 9)</td><td class="text-right">Rp {{ number_format($mkAkhir, 0, ',', '.') }}</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="col-lg-5">
+          <table class="bd-table">
+            <thead><tr><th colspan="2">Rekonsiliasi Rekening Bank &amp; Konversi Liter</th></tr></thead>
+            <tbody>
+              <tr><td>Estimasi Uang di Bank (Sebelum Bagi Hasil)</td><td class="text-right font-weight-bold">Rp {{ number_format($modalKerja['estimasi_uang_bank_rp'] ?? 0, 0, ',', '.') }}</td></tr>
+              <tr><td>Real Saldo di Bank</td><td class="text-right">{{ ($modalKerja['real_uang_bank_rp'] ?? 0) > 0 ? 'Rp ' . number_format($modalKerja['real_uang_bank_rp'], 0, ',', '.') : '-' }}</td></tr>
+              <tr class="bd-table-total"><td>Selisih Rekening Bank</td><td class="text-right">{{ ($modalKerja['real_uang_bank_rp'] ?? 0) > 0 ? 'Rp ' . number_format($modalKerja['selisih_bank_rp'] ?? 0, 0, ',', '.') : 'Belum diisi' }}</td></tr>
+              <tr><td>Konversi Modal ke Liter (@ Rp {{ number_format($mkHbAkhir, 3, ',', '.') }})</td><td class="text-right font-weight-bold">{{ number_format($modalKerja['konversi_modal_liter'] ?? 0, 2, ',', '.') }} ℓ</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  @endif
+</div>
+
+<script>
+if (typeof window.bdShowSheet !== 'function') {
+  window.bdShowSheet = function(rootId, key, btn) {
+    var root = document.getElementById(rootId);
+    if (!root) return;
+    root.querySelectorAll('.bd-sheet-btn').forEach(function(b) {
+      b.classList.remove('active');
+      b.setAttribute('aria-selected', 'false');
+    });
+    if (btn) {
+      btn.classList.add('active');
+      btn.setAttribute('aria-selected', 'true');
+    }
+    root.querySelectorAll('.bd-sheet-section').forEach(function(sec) {
+      sec.style.display = (key === 'all' || sec.dataset.sheet === key) ? '' : 'none';
+    });
+  };
+}
+</script>

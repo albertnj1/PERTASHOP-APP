@@ -450,5 +450,31 @@ class BackdateGridTemplateTest extends TestCase
 
         $this->actingAs($investorUser)->get(route('backdate-excel-files.index'))->assertStatus(403);
         $this->actingAs($investorUser)->postJson(route('backdate-excel-files.save-grid'), [])->assertStatus(403);
+
+        // Investor Dashboard includes the 4-sheet read-only viewer & month selector
+        $this->actingAs($investorUser)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('investor-backdate-viewer');
+
+        $this->actingAs($investorUser)->get(route('investor.dashboard'))
+            ->assertOk()
+            ->assertSee('investor-backdate-viewer');
+
+        // Investor report endpoint returns 4-sheet HTML + available periods for their shop
+        $repRes = $this->actingAs($investorUser)->getJson(route('backdate-excel-files.investor-report', [
+            'shop_id' => $this->shop->id,
+            'bulan_tahun' => '2026-03',
+        ]));
+        $repRes->assertOk()->assertJson(['found' => true, 'selected_period' => '2026-03']);
+        $this->assertStringContainsString('1. Sheet Rekap Harian', (string) $repRes->json('html'));
+        $this->assertStringContainsString('2. Stok &amp; Laba Kotor', (string) $repRes->json('html'));
+        $this->assertStringContainsString('3. Laba Bersih &amp; Bagi Hasil', (string) $repRes->json('html'));
+        $this->assertStringContainsString('4. Posisi Modal Kerja', (string) $repRes->json('html'));
+
+        // Investor cannot query another shop's backdate report
+        $otherRes = $this->actingAs($investorUser)->getJson(route('backdate-excel-files.investor-report', [
+            'shop_id' => $this->otherShop->id,
+        ]));
+        $otherRes->assertOk()->assertJson(['found' => false]);
     }
 }

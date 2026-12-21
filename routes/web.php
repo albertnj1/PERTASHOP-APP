@@ -164,6 +164,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
         // Akses baca Arsip Backdate untuk switch Operasional Web | Arsip Backdate (termasuk Investor sesuai cabang miliknya)
         Route::get('backdate-excel-files/archive-data', [\App\Http\Controllers\BackdateExcelFileController::class, 'archiveData'])->name('backdate-excel-files.archive-data');
+        Route::get('backdate-excel-files/investor-report', [\App\Http\Controllers\BackdateExcelFileController::class, 'investorReport'])->name('backdate-excel-files.investor-report');
         Route::get('backdate-excel-files/{backdateExcelFile}/download-pdf', [\App\Http\Controllers\BackdateExcelFileController::class, 'downloadPdf'])->whereNumber('backdateExcelFile')->name('backdate-excel-files.download-pdf');
         Route::get('backdate-excel-files/{backdateExcelFile}/download-report-excel', [\App\Http\Controllers\BackdateExcelFileController::class, 'downloadReportExcel'])->whereNumber('backdateExcelFile')->name('backdate-excel-files.download-report-excel');
         Route::get('backdate-excel-files/{backdateExcelFile}/download', [\App\Http\Controllers\BackdateExcelFileController::class, 'download'])->whereNumber('backdateExcelFile')->name('backdate-excel-files.download');

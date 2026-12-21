@@ -164,4 +164,6 @@
     </table>
   </div>
 </div>
+
+@include('partials.investor_backdate_viewer', ['shops' => $shops])
 @endsection

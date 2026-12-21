@@ -636,6 +636,10 @@
   </div>
 </div>
 
+@if(Auth::user()?->role === 'investor')
+  @include('partials.investor_backdate_viewer', ['shops' => $shops ?? collect()])
+@endif
+
 @endsection
 
 @push('scripts')
