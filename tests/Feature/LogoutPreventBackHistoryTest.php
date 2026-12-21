@@ -43,6 +43,8 @@ class LogoutPreventBackHistoryTest extends TestCase
             $loginPage->assertStatus(200);
             $loginPage->assertSee('popstate', false);
             $loginPage->assertSee('loginLock', false);
+            $loginPage->assertSee('toggle-password-btn', false);
+            $loginPage->assertDontSee('Ingat saya');
         }
     }
 }

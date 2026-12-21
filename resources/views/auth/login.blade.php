@@ -144,10 +144,22 @@
 
   .input-wrap{ position:relative; display:flex; align-items:center; }
 
-  .input-wrap svg{
+  .input-wrap > svg{
     position:absolute; left:14px; width:16px; height:16px;
     color: var(--text-muted); pointer-events:none; transition: color 0.2s ease;
   }
+  .toggle-password-btn{
+    position:absolute; right:8px; top:50%; transform:translateY(-50%);
+    width:34px; height:34px; border:none; border-radius:8px;
+    background:transparent; color:var(--text-muted); cursor:pointer;
+    display:flex; align-items:center; justify-content:center; padding:0;
+    transition: color 0.15s ease, background-color 0.15s ease;
+  }
+  .toggle-password-btn:hover{ color:var(--text-dark); background:rgba(0,0,0,0.05); }
+  .toggle-password-btn:focus-visible{ outline:2px solid var(--green); outline-offset:1px; }
+  .toggle-password-btn svg{ width:17px; height:17px; pointer-events:none; }
+  input[type="password"]::-ms-reveal,
+  input[type="password"]::-ms-clear{ display:none; }
 
   input[type="email"], input[type="password"], input[type="text"]{
     width:100%;
@@ -305,8 +317,8 @@
 
         <div class="field">
           <label for="password">Password</label>
-          <div class="input-wrap" style="position: relative;">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <div class="input-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect x="5" y="10" width="14" height="10" rx="2"/>
               <path d="M8 10V7a4 4 0 0 1 8 0v3"/>
             </svg>
@@ -316,16 +328,18 @@
               name="password"
               placeholder="••••••••"
               class="{{ $errors->has('password') ? 'is-invalid' : '' }}"
-              style="padding-right: 42px;"
+              style="padding-right: 46px;"
               required
             >
             <button
               type="button"
               id="togglePassword"
+              class="toggle-password-btn"
               title="Lihat password"
-              style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: var(--text-muted); padding: 4px; display: flex; align-items: center; justify-content: center;"
+              aria-label="Lihat password"
+              aria-pressed="false"
             >
-              <svg id="eyeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg id="eyeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
                 <circle cx="12" cy="12" r="3"></circle>
               </svg>
@@ -336,16 +350,13 @@
           @enderror
         </div>
 
-        <div class="row-between">
-          <label class="remember">
-            <input type="checkbox" name="remember" {{ old('remember') ? 'checked' : '' }}>
-            Ingat saya
-          </label>
-
-          @if (Route::has('password.request'))
+        @if (Route::has('password.request'))
+          <div class="row-between" style="justify-content: flex-end; margin: 14px 0 18px;">
             <a class="forgot" href="{{ route('password.request') }}">Lupa password?</a>
-          @endif
-        </div>
+          </div>
+        @else
+          <div style="margin-bottom: 20px;"></div>
+        @endif
 
         <button class="login" type="submit">Masuk ke Akun</button>
       </form>
@@ -375,6 +386,8 @@
         toggleBtn.addEventListener('click', function () {
           const isPassword = passwordInput.type === 'password';
           passwordInput.type = isPassword ? 'text' : 'password';
+          toggleBtn.setAttribute('aria-pressed', isPassword ? 'true' : 'false');
+          toggleBtn.setAttribute('title', isPassword ? 'Sembunyikan password' : 'Lihat password');
 
           if (isPassword) {
             // Tampilkan ikon mata dicoret (eye-off)
