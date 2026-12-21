@@ -118,6 +118,16 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::post('overtime-requests/{overtimeRequest}/reject', [\App\Http\Controllers\OvertimeRequestController::class, 'reject'])->name('overtime-requests.reject');
     Route::delete('overtime-requests/{overtimeRequest}', [\App\Http\Controllers\OvertimeRequestController::class, 'destroy'])->name('overtime-requests.destroy');
 
+    // Penyajian file dari storage/app/public agar selalu terbaca di cPanel meski symlink public/storage tidak aktif
+    Route::get('storage-file/{path}', function (string $path) {
+        $baseDir = realpath(storage_path('app/public'));
+        $target = $baseDir ? realpath($baseDir . DIRECTORY_SEPARATOR . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, ltrim($path, '/\\'))) : false;
+        if (!$baseDir || !$target || strpos($target, $baseDir . DIRECTORY_SEPARATOR) !== 0 || !is_file($target)) {
+            abort(404);
+        }
+        return response()->file($target);
+    })->where('path', '.*')->name('storage.file');
+
     Route::middleware('role:super-admin,admin,investor')->group(function () {
         Route::resources([
             'shops' => ShopController::class,
@@ -567,6 +577,15 @@ Route::get('/migrasi-server', function () {
         $log[] = "Skema tabel pertashop, laporan harian (setor_tunai/qris/transfer), shift, dan penggajian berhasil dipastikan.";
     } catch (\Throwable $e) {
         $log[] = "Catatan skema penggajian: " . $e->getMessage();
+    }
+
+    try {
+        if (!file_exists(public_path('storage'))) {
+            \Illuminate\Support\Facades\Artisan::call('storage:link');
+            $log[] = "Symlink public/storage berhasil dibuat.";
+        }
+    } catch (\Throwable $e) {
+        $log[] = "Catatan storage:link: " . $e->getMessage();
     }
 
     try {

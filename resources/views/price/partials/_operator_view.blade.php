@@ -198,8 +198,9 @@
                         </div>
                         <div class="col-12 col-md-4 mt-3 mt-md-0 text-md-right">
                             @if($confirmation->foto_bukti)
-                                <a href="{{ asset('storage/' . $confirmation->foto_bukti) }}" target="_blank" class="d-inline-block text-center border p-1 rounded bg-light shadow-sm" style="text-decoration: none;">
-                                    <img src="{{ asset('storage/' . $confirmation->foto_bukti) }}" alt="Foto Bukti" class="rounded" style="height: 90px; width: 120px; object-fit: cover;">
+                                @php $fotoUrl = route('storage.file', ['path' => $confirmation->foto_bukti]); @endphp
+                                <a href="{{ $fotoUrl }}" target="_blank" class="d-inline-block text-center border p-1 rounded bg-light shadow-sm" style="text-decoration: none;">
+                                    <img src="{{ $fotoUrl }}" alt="Foto Bukti" class="rounded" style="height: 90px; width: 120px; object-fit: cover;">
                                     <div class="mt-1 text-primary font-weight-bold" style="font-size: 11px;">
                                         <i class="fas fa-search-plus mr-1"></i> Lihat Foto Bukti
                                     </div>
