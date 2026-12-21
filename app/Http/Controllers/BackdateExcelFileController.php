@@ -1033,7 +1033,14 @@ class BackdateExcelFileController extends Controller
         $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
         $writer->save($tempPath);
 
-        return response()->download($tempPath, $filename)->deleteFileAfterSend(true);
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+
+        return response()->download($tempPath, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Cache-Control' => 'max-age=0',
+        ])->deleteFileAfterSend(true);
     }
 
     public function importTemplate(Request $request)
