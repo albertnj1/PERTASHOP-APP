@@ -1056,6 +1056,21 @@
     {{-- Auto-Logout: Idle Detection 15 Menit --}}
     @include('components.idle-timeout')
 
+    @auth
+    <script>
+        // Paksa muat ulang jika browser memulihkan halaman dari back-forward cache (bfcache) setelah logout
+        window.addEventListener('pageshow', function (event) {
+            var navEntries = window.performance && window.performance.getEntriesByType
+                ? window.performance.getEntriesByType('navigation')
+                : [];
+            var isBackForward = event.persisted || (navEntries.length > 0 && navEntries[0].type === 'back_forward');
+            if (isBackForward) {
+                window.location.reload();
+            }
+        });
+    </script>
+    @endauth
+
 </body>
 
 </html>
