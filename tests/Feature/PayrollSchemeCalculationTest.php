@@ -573,6 +573,16 @@ class PayrollSchemeCalculationTest extends TestCase
             'jam_selesai' => '21:00:00',
             'status'      => 'hadir',
         ]);
+        \App\Models\OvertimeRequest::create([
+            'shop_id'     => $shop->id,
+            'operator_id' => $operator->id,
+            'tanggal'     => '2026-06-10',
+            'jam_lembur'  => 4,
+            'jenis'       => 'biasa',
+            'sumber'      => 'penugasan_admin',
+            'status'      => 'approved',
+            'alasan'      => 'Penugasan long shift 4 jam',
+        ]);
 
         $period = app(PayrollCalculationService::class)->generate($shop->id, 6, 2026, $this->user->id);
         $detail = $period->details->first();

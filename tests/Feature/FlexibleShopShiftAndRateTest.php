@@ -216,6 +216,18 @@ class FlexibleShopShiftAndRateTest extends TestCase
             'status'      => 'hadir',
         ]);
 
+        // Penugasan lembur 4 jam yang disetujui untuk Op1
+        \App\Models\OvertimeRequest::create([
+            'shop_id'     => $shop->id,
+            'operator_id' => $op1->id,
+            'tanggal'     => '2026-12-10',
+            'jam_lembur'  => 4,
+            'jenis'       => 'biasa',
+            'sumber'      => 'penugasan_admin',
+            'status'      => 'approved',
+            'alasan'      => 'Penugasan long shift',
+        ]);
+
         $this->actingAs($this->superAdmin)->get(route('payroll.index', ['shop_id' => $shop->id]))->assertOk();
 
         // Generate dengan mengubah ke Hibrid + Shift Proporsional + Tarif 250/L (bukan 200) + Gaji Pokok 1.000.000

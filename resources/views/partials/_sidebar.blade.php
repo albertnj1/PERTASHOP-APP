@@ -80,6 +80,22 @@
   <a href="{{ route('shift-schedules.index') }}" class="nav-item {{ request()->routeIs('shift-schedules.*') ? 'active' : '' }}">JADWAL SHIFT</a>
   <a href="{{ route('payroll-systems.index') }}" class="nav-item {{ request()->routeIs('payroll-systems.*') || request()->routeIs('payroll.*') ? 'active' : '' }}">SISTEM PENGGAJIAN</a>
   <a href="{{ route('employee-loans.index') }}" class="nav-item {{ request()->routeIs('employee-loans.*') ? 'active' : '' }}">KASBON &amp; APPROVAL</a>
+  @php
+    $pendingOvertimeCount = 0;
+    try {
+        if (\Illuminate\Support\Facades\Schema::hasTable('overtime_requests')) {
+            $pendingOvertimeCount = \App\Models\OvertimeRequest::where('status', 'pending')->count();
+        }
+    } catch (\Throwable $e) {
+        $pendingOvertimeCount = 0;
+    }
+  @endphp
+  <a href="{{ route('overtime-requests.index') }}" class="nav-item d-flex align-items-center justify-content-between {{ request()->routeIs('overtime-requests.*') ? 'active' : '' }}">
+    <span>LEMBUR &amp; APPROVAL</span>
+    @if($pendingOvertimeCount > 0)
+      <span class="badge badge-warning" style="font-size: 10px; padding: 2px 7px; border-radius: 9999px; font-weight: 800; background: #f59e0b; color: #ffffff;">{{ $pendingOvertimeCount }}</span>
+    @endif
+  </a>
 
 @endif
 
@@ -167,6 +183,9 @@
   </a>
   <a href="{{ route('employee-loans.index') }}" class="nav-item {{ request()->routeIs('employee-loans.*') ? 'active' : '' }}">
     KASBON SAYA
+  </a>
+  <a href="{{ route('overtime-requests.index') }}" class="nav-item {{ request()->routeIs('overtime-requests.*') ? 'active' : '' }}">
+    IZIN LEMBUR SAYA
   </a>
 
 @endif

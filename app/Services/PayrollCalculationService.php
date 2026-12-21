@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\DailyReport;
 use App\Models\EmployeeLoan;
+use App\Models\OvertimeRequest;
 use App\Models\PayrollDailySplit;
 use App\Models\PayrollDetail;
 use App\Models\PayrollLoanDeduction;
@@ -15,6 +16,7 @@ use App\Models\Shop;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class PayrollCalculationService
 {
@@ -246,6 +248,25 @@ class PayrollCalculationService
             // Pembagi hari kerja efektif (HK) bulanan untuk skema Hibrid: jumlah hari bulan - jatah_libur (default 4)
             $hkBulanIni = $payrollSystem->hitungHariKerjaEfektif($tahun, $bulan);
 
+            // Ambil data lembur yang sudah disetujui (baik penugasan Super Admin maupun pengajuan operator yang disetujui)
+            $approvedOvertimeByOp = [];
+            if (Schema::hasTable('overtime_requests')) {
+                $overtimeRequests = OvertimeRequest::where('shop_id', $shopId)
+                    ->where('status', 'approved')
+                    ->whereYear('tanggal', $tahun)
+                    ->whereMonth('tanggal', $bulan)
+                    ->get();
+
+                foreach ($overtimeRequests as $ot) {
+                    $otOpId = (int) $ot->operator_id;
+                    $jenis  = $ot->jenis === 'hari_raya' ? 'hari_raya' : 'biasa';
+                    if (!isset($approvedOvertimeByOp[$otOpId])) {
+                        $approvedOvertimeByOp[$otOpId] = ['biasa' => 0.0, 'hari_raya' => 0.0];
+                    }
+                    $approvedOvertimeByOp[$otOpId][$jenis] += floatval($ot->jam_lembur ?? 0);
+                }
+            }
+
             // Buat payroll_detail per operator
             foreach ($operatorTotals as $opId => $totals) {
                 $literBagian = round($totals['liter'], 3);
@@ -266,32 +287,33 @@ class PayrollCalculationService
                     $gajiVariable = 0.0;
                 }
 
-                // 2. Gaji Pokok & Lembur Otomatis (> 8 jam kerja harian khusus Hibrid)
+                // 2. Gaji Pokok & Lembur (hanya dari penugasan Super Admin atau pengajuan izin lembur yang disetujui)
+                // Bekerja > 8 jam tanpa penugasan atau izin lembur yang disetujui TIDAK dihitung lembur.
                 // Desimal murni — tidak ada round() di sini.
-                $lemburOtomatis = 0.0;
+                $nominalGajiPokok = floatval($payrollSystem->nominal_gaji_pokok ?? 0);
+                $rateHarian       = $hkBulanIni > 0 ? ($nominalGajiPokok / $hkBulanIni) : 0.0;
+                $rateJam          = $rateHarian / 8.0;
+
                 if ($tipeSkema === 'hibrid' && ($payrollSystem->ada_gaji_pokok ?? true)) {
                     // Hibrid:
                     //   Rate_Harian = Nominal_Gaji_Pokok / HK (Hari Bulan - Jatah Libur)
                     //   Gaji_Pokok  = Rate_Harian × Total_Hari_Hadir
-                    //   Rate_Jam    = Rate_Harian / 8
-                    //   Lembur      = Total_Jam_Lembur (>8j/hari) × Rate_Jam
-                    $nominalGajiPokok = floatval($payrollSystem->nominal_gaji_pokok ?? 0);
-                    $rateHarian       = $hkBulanIni > 0 ? ($nominalGajiPokok / $hkBulanIni) : 0.0;
-                    $gajiPokok        = $rateHarian * $totals['hari'];
-                    $rateJam          = $rateHarian / 8.0;
-                    $lemburOtomatis   = floatval($totals['jam_lembur'] ?? 0.0) * $rateJam;
+                    $gajiPokok = $rateHarian * $totals['hari'];
                 } elseif ($tipeSkema === 'gaji_pokok_murni' && ($payrollSystem->ada_gaji_pokok ?? true)) {
-                    $nominalGajiPokok = floatval($payrollSystem->nominal_gaji_pokok ?? 0);
                     if ($payrollSystem->metode_split === 'flat_bulanan_prorata_hari') {
-                        $rateHarian = $hkBulanIni > 0 ? ($nominalGajiPokok / $hkBulanIni) : 0.0;
-                        $gajiPokok  = $rateHarian * $totals['hari'];
+                        $gajiPokok = $rateHarian * $totals['hari'];
                     } else {
-                        $gajiPokok  = $nominalGajiPokok;
+                        $gajiPokok = $nominalGajiPokok;
                     }
                 } else {
-                    // Skema 'komisi_murni': Tanpa gaji pokok & tanpa lembur otomatis
+                    // Skema 'komisi_murni': Tanpa gaji pokok
                     $gajiPokok = 0.0;
                 }
+
+                $jamLemburBiasa     = floatval($approvedOvertimeByOp[$opId]['biasa'] ?? 0.0);
+                $jamLemburHariRaya  = floatval($approvedOvertimeByOp[$opId]['hari_raya'] ?? 0.0);
+                $lemburBiasa        = $jamLemburBiasa * $rateJam;
+                $lemburHariRaya     = $jamLemburHariRaya * $rateJam;
 
                 // === Uang Transport ===
                 // Dihitung per hari kerja, TIDAK masuk basis prorata potongan alpha.
@@ -332,9 +354,9 @@ class PayrollCalculationService
                 // Auto-pull potongan hutang / kasbon yang sudah APPROVED / ACTIVE (desimal murni)
                 $potonganHutang  = floatval($loanTotals[$opId] ?? 0.0);
 
-                // THP = (Gaji_Pokok + Gaji_Variable + Uang_Transport + Lembur) - Total_Potongan
+                // THP = (Gaji_Pokok + Gaji_Variable + Uang_Transport + Lembur + Lembur_Hari_Raya) - Total_Potongan
                 // Desimal murni — tidak ada round() di sini. Pembulatan hanya di tampilan.
-                $gajiKotor     = $gajiPokok + $gajiVariable + $uangTransport + $lemburOtomatis;
+                $gajiKotor     = $gajiPokok + $gajiVariable + $uangTransport + $lemburBiasa + $lemburHariRaya;
                 $totalPotongan = $potonganAlpha + $kurangSetoran + $tabunganSetoran + $potonganHutang;
                 $thp           = $gajiKotor - $totalPotongan;
                 $sisaKurangBayar = $thp < 0 ? abs($thp) : 0.0;
@@ -346,8 +368,8 @@ class PayrollCalculationService
                     'liter_bagian'          => $literBagian,
                     'gaji_variable'         => $gajiVariable,
                     'gaji_pokok'            => $gajiPokok,
-                    'lembur'                => $lemburOtomatis,
-                    'lembur_hari_raya'      => 0,
+                    'lembur'                => $lemburBiasa,
+                    'lembur_hari_raya'      => $lemburHariRaya,
                     'bonus'                 => 0,
                     'thr'                   => 0,
                     'uang_transport'        => $uangTransport,
@@ -589,7 +611,8 @@ class PayrollCalculationService
     }
 
     /**
-     * Catat kehadiran 1 hari kerja dan akumulasi jam lembur (> 8 jam) tepat 1 kali per tanggal.
+     * Catat kehadiran 1 hari kerja tepat 1 kali per tanggal.
+     * Jam kerja > 8 jam tidak otomatis dihitung sebagai lembur (harus ada penugasan / izin lembur yang disetujui).
      */
     private function recordOperatorAttendanceDay(
         array &$operatorTotals,
@@ -604,6 +627,5 @@ class PayrollCalculationService
 
         $recordedWorkDates[$opId][$tanggal] = true;
         $operatorTotals[$opId]['hari']++;
-        $operatorTotals[$opId]['jam_lembur'] += max(0.0, $jamKerjaHari - 8.0);
     }
 }

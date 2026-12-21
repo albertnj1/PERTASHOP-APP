@@ -111,6 +111,13 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::post('employee-loans/{employeeLoan}/pay-full', [\App\Http\Controllers\EmployeeLoanController::class, 'payFull'])->name('employee-loans.pay-full');
     Route::post('employee-loans/{employeeLoan}/update-tenor', [\App\Http\Controllers\EmployeeLoanController::class, 'updateTenor'])->name('employee-loans.update-tenor');
 
+    // Lembur Operator & Approval Super Admin
+    Route::get('overtime-requests', [\App\Http\Controllers\OvertimeRequestController::class, 'index'])->name('overtime-requests.index');
+    Route::post('overtime-requests', [\App\Http\Controllers\OvertimeRequestController::class, 'store'])->name('overtime-requests.store');
+    Route::post('overtime-requests/{overtimeRequest}/approve', [\App\Http\Controllers\OvertimeRequestController::class, 'approve'])->name('overtime-requests.approve');
+    Route::post('overtime-requests/{overtimeRequest}/reject', [\App\Http\Controllers\OvertimeRequestController::class, 'reject'])->name('overtime-requests.reject');
+    Route::delete('overtime-requests/{overtimeRequest}', [\App\Http\Controllers\OvertimeRequestController::class, 'destroy'])->name('overtime-requests.destroy');
+
     Route::middleware('role:super-admin,admin,investor')->group(function () {
         Route::resources([
             'shops' => ShopController::class,
@@ -434,6 +441,27 @@ Route::get('/migrasi-server', function () {
                 $table->foreign('incoming_id')->references('id')->on('incomings')->onDelete('set null');
             });
             $log[] = "Tabel 'so_order_trips' berhasil dipastikan ada.";
+        }
+        if (!\Illuminate\Support\Facades\Schema::hasTable('overtime_requests')) {
+            \Illuminate\Support\Facades\Schema::create('overtime_requests', function (\Illuminate\Database\Schema\Blueprint $table) {
+                $table->id();
+                $table->unsignedBigInteger('shop_id');
+                $table->unsignedBigInteger('operator_id');
+                $table->date('tanggal');
+                $table->decimal('jam_lembur', 5, 2);
+                $table->string('jenis', 20)->default('biasa');
+                $table->string('sumber', 30)->default('pengajuan_operator');
+                $table->string('status', 20)->default('pending');
+                $table->text('alasan')->nullable();
+                $table->text('catatan_admin')->nullable();
+                $table->unsignedBigInteger('requested_by')->nullable();
+                $table->unsignedBigInteger('approved_by')->nullable();
+                $table->timestamp('approved_at')->nullable();
+                $table->timestamps();
+                $table->index(['shop_id', 'tanggal']);
+                $table->index(['operator_id', 'status']);
+            });
+            $log[] = "Tabel 'overtime_requests' berhasil dipastikan ada.";
         }
     } catch (\Throwable $e) {
         $log[] = "Catatan tabel so_orders: " . $e->getMessage();
