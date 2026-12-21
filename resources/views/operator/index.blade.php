@@ -17,19 +17,71 @@
   }
 
   /* ==========================================================================
-     CAROUSEL PERSONIL OPERATOR (TANPA BLUR/RODA DEKORATIF)
+     CAROUSEL PERSONIL OPERATOR (STARBUCKS EMERALD SHOWCASE + RODA PUTAR)
      ========================================================================== */
   .operator-showcase-wrapper {
     position: relative;
     width: 100%;
     max-width: 100%;
-    margin: 0 0 28px 0;
-    padding: 20px 16px 28px;
-    background: #ffffff;
-    border-radius: 12px;
-    border: 1px solid #e2e8f0;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    margin: 0 0 36px 0;
+    padding: 64px 28px 52px;
+    background: radial-gradient(circle at 50% 25%, #d1fae5 0%, #f0fdf4 45%, #f8fafc 85%);
+    border-radius: 28px;
+    border: 1px solid rgba(16, 185, 129, 0.2);
+    box-shadow: 0 10px 30px -10px rgba(0, 98, 65, 0.08);
     overflow: hidden;
+  }
+
+  .operator-wheel-backdrop {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 580px;
+    height: 580px;
+    pointer-events: none;
+    z-index: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #operator-wheel-bg {
+    width: 580px !important;
+    height: 580px !important;
+    border-radius: 50%;
+    border: 2px dashed rgba(16, 185, 129, 0.45);
+    transition: transform 0.7s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transform-origin: center center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .operator-wheel-inner {
+    width: 460px;
+    height: 460px;
+    border-radius: 50%;
+    border: 1px solid rgba(16, 185, 129, 0.25);
+    background: rgba(236, 253, 245, 0.35);
+  }
+
+  .operator-wheel-badge {
+    position: absolute;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(8px);
+    padding: 6px 18px;
+    border-radius: 9999px;
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    box-shadow: 0 4px 14px rgba(0, 98, 65, 0.12);
+    z-index: 25;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 6px;
   }
 
   /* ==========================================================================
@@ -39,26 +91,28 @@
     position: relative;
     z-index: 10;
     width: 100%;
-    padding-top: 12px;
-    padding-bottom: 16px;
+    padding-top: 28px;
+    padding-bottom: 40px;
   }
 
   .operator-swiper .swiper-slide {
-    width: 360px !important;
-    max-width: 88vw;
-    transition: opacity 0.2s ease, transform 0.2s ease;
+    width: 420px !important;
+    max-width: 90vw;
+    transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
     cursor: pointer;
   }
 
   .operator-card {
-    border-radius: 12px;
-    padding: 22px;
-    transition: background-color 0.2s ease, border-color 0.2s ease;
-    border: 1px solid #e2e8f0;
+    border-radius: 24px;
+    padding: 26px;
+    transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    border: 1px solid rgba(203, 213, 225, 0.8);
     background: #ffffff;
-    color: #0f172a;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-    min-height: 410px;
+    color: #1e293b;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.06);
+    transform: scale(0.9);
+    opacity: 0.7;
+    min-height: 450px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -66,10 +120,12 @@
 
   /* Active State */
   .swiper-slide-active .operator-card {
-    background-color: #14261b !important;
+    background-color: #064e3b !important;
     color: #ffffff !important;
-    border-color: #047857 !important;
-    box-shadow: 0 4px 12px rgba(20, 38, 27, 0.14) !important;
+    transform: scale(1.08) !important;
+    opacity: 1 !important;
+    box-shadow: 0 25px 50px -12px rgba(6, 78, 59, 0.45), 0 0 0 1px rgba(52, 211, 153, 0.4) !important;
+    border-color: rgba(52, 211, 153, 0.5) !important;
     z-index: 20;
   }
 
@@ -448,11 +504,17 @@
        CAROUSEL PERSONIL OPERATOR
        ========================================================================= --}}
   <div class="operator-showcase-wrapper">
-    <div class="d-flex align-items-center justify-content-between mb-2 px-2">
-      <h2 class="h6 font-weight-bold mb-0" style="color: #0f172a;">Kartu Personil Aktif</h2>
-      <div style="font-size: 12.5px; color: #475569;">
-        Dipilih: <strong id="operator-wheel-label" style="color: #047857;">{{ $operators->first()?->user?->name ?? $operators->first()?->nama ?? '-' }}</strong>
+    <!-- Roda Background Berputar -->
+    <div class="operator-wheel-backdrop">
+      <div id="operator-wheel-bg">
+        <div class="operator-wheel-inner"></div>
       </div>
+    </div>
+
+    <!-- Badge Operator Aktif di Atas Showcase (Bebas Tabrakan Card) -->
+    <div class="operator-wheel-badge">
+      <span style="font-size: 11px; font-weight: 700; color: #065f46; text-transform: uppercase;">Operator Aktif:</span>
+      <span id="operator-wheel-label" style="font-size: 13px; font-weight: 900; color: #059669;">{{ $operators->first()?->user?->name ?? $operators->first()?->nama ?? '-' }}</span>
     </div>
 
     <!-- Swiper Carousel -->
