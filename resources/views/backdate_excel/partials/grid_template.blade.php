@@ -942,11 +942,13 @@
       const idx = s.lastIndexOf(',');
       s = s.slice(0, idx).replace(/,/g, '') + '.' + s.slice(idx + 1);
     } else if (s.includes(',')) {
-      const parts = s.split(',');
-      if (parts[1].length === 3 && parts[0].length <= 3 && parseInt(parts[0], 10) > 0) {
-        s = s.replace(/,/g, '');
-      } else {
-        s = s.replace(',', '.');
+      // Aturan sistem: koma (,) selalu desimal
+      s = s.replace(',', '.');
+    } else if (s.includes('.')) {
+      // Aturan sistem: titik (.) adalah pemisah ribuan normalnya rupiah (contoh 14.874 -> 14874)
+      const parts = s.split('.');
+      if (parts.length === 2 && parts[1].length === 3 && parts[0].length <= 3 && parseInt(parts[0], 10) > 0) {
+        s = s.replace(/\./g, '');
       }
     }
     const n = parseFloat(s);
@@ -1035,7 +1037,18 @@
   }
 
   function fmtNum(n, dec = 2) {
-    return (Number(n) || 0).toLocaleString('id-ID', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    const d = Math.min(3, Math.max(0, Number(dec) || 0));
+    return (Number(n) || 0).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+
+  function fmtInput(n, maxDec = 3) {
+    if (n === null || n === undefined || n === '') return '';
+    const num = Number(n);
+    if (!isFinite(num) || num === 0) return '';
+    const d = Math.min(3, Math.max(0, maxDec));
+    const factor = Math.pow(10, d);
+    const rounded = Math.round(num * factor) / factor;
+    return rounded.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: d });
   }
 
   function applyColumnVisibility() {
@@ -1058,7 +1071,7 @@
   }
 
   function addPriceRow(startDate, hb, hj) {
-    const tebusVal = hb > 0 ? Math.round(hb * 2000) : '';
+    const tebusVal = hb > 0 ? fmtInput(Math.round(hb * 2000), 0) : '';
     const html = `
       <div class="form-row align-items-center mb-1 bdg-price-row">
         <div class="col-3 pr-1">
@@ -1068,10 +1081,10 @@
           <input type="text" inputmode="decimal" class="form-control form-control-sm bdg-p-tebus" aria-label="Harga tebus DO 2KL" placeholder="Tebus 2KL" value="${tebusVal}">
         </div>
         <div class="col-3 px-1">
-          <input type="text" inputmode="decimal" class="form-control form-control-sm bdg-p-beli bdg-recalc bdg-input-req" aria-label="Harga beli per liter" placeholder="Harga Beli *" value="${hb > 0 ? hb : ''}">
+          <input type="text" inputmode="decimal" class="form-control form-control-sm bdg-p-beli bdg-recalc bdg-input-req" aria-label="Harga beli per liter" placeholder="Harga Beli *" value="${hb > 0 ? fmtInput(hb, 3) : ''}">
         </div>
         <div class="col-2 px-1">
-          <input type="text" inputmode="decimal" class="form-control form-control-sm bdg-p-jual bdg-recalc bdg-input-req" aria-label="Harga jual per liter" placeholder="Jual *" value="${hj > 0 ? hj : ''}">
+          <input type="text" inputmode="decimal" class="form-control form-control-sm bdg-p-jual bdg-recalc bdg-input-req" aria-label="Harga jual per liter" placeholder="Jual *" value="${hj > 0 ? fmtInput(hj, 3) : ''}">
         </div>
         <div class="col-1 pl-1 text-right">
           <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 bdg-rm-price" aria-label="Hapus baris harga" title="Hapus segmen harga">&times;</button>
@@ -1117,7 +1130,8 @@
 
   function buildRowHtml(rowData) {
     const r = rowData || {};
-    const v = (k) => (r[k] !== undefined && r[k] !== null && r[k] !== 0 && r[k] !== '') ? escHtml(r[k]) : '';
+    const vText = (k) => (r[k] !== undefined && r[k] !== null && r[k] !== 0 && r[k] !== '') ? escHtml(r[k]) : '';
+    const v = (k) => (r[k] !== undefined && r[k] !== null && r[k] !== 0 && r[k] !== '') ? fmtInput(r[k], 3) : '';
     const showShiftCls = (shiftsPerDay > 1 || fullColumnsMode) ? '' : 'bdg-hide-col';
     const optCls = fullColumnsMode ? '' : 'bdg-hide-col';
 
@@ -1125,7 +1139,7 @@
       <tr class="bdg-row" data-date="${escHtml(r.tanggal || '')}">
         <td class="bdg-sticky-1" title="${escHtml(r.tanggal || '')}">${escHtml(formatShortDay(r.tanggal || ''))}</td>
         <td class="text-center bdg-shift-col ${showShiftCls}"><input type="number" min="1" max="3" class="bdg-cell-input bdg-w-xs" data-field="shift_ke" aria-label="Shift" value="${r.shift_ke || 1}"></td>
-        <td class="bdg-shift-col ${showShiftCls}"><input type="text" class="bdg-cell-input bdg-w-sm" data-field="operator" aria-label="Operator" value="${v('operator')}" style="text-align:left;width:84px;"></td>
+        <td class="bdg-shift-col ${showShiftCls}"><input type="text" class="bdg-cell-input bdg-w-sm" data-field="operator" aria-label="Operator" value="${vText('operator')}" style="text-align:left;width:84px;"></td>
         <td class="bdg-opt-col ${optCls}"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-md" data-field="totalisator_awal" aria-label="Totalisator awal" value="${v('totalisator_awal')}" placeholder="Auto"></td>
         <td class="bdg-td-req"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-md" data-field="totalisator_akhir" aria-label="Totalisator akhir" value="${v('totalisator_akhir')}"></td>
         <td class="bdg-td-req"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="test_pump" aria-label="Test pump liter" value="${v('test_pump')}"></td>
@@ -1146,7 +1160,7 @@
         <td><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="cashback" aria-label="Biaya cashback" value="${v('cashback')}"></td>
         <td class="bdg-opt-col ${optCls}"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="discount" aria-label="Biaya discount" value="${v('discount')}"></td>
         <td><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="lain_lain" aria-label="Biaya lain-lain" value="${v('lain_lain')}"></td>
-        <td><input type="text" class="bdg-cell-input bdg-w-lg" data-field="ket_pengeluaran" aria-label="Keterangan biaya" value="${v('ket_pengeluaran')}"></td>
+        <td><input type="text" class="bdg-cell-input bdg-w-lg" data-field="ket_pengeluaran" aria-label="Keterangan biaya" value="${vText('ket_pengeluaran')}"></td>
         <td class="bdg-calc" data-calc="total_biaya">-</td>
         <td class="bdg-opt-col ${optCls}"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="hutang_bakulan" aria-label="Hutang bakulan" value="${v('hutang_bakulan')}"></td>
         <td class="bdg-td-req"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-md" data-field="setor_tunai" aria-label="Setor tunai mandiri" value="${v('setor_tunai')}"></td>
@@ -1184,15 +1198,15 @@
 
   function applyGridInput(gridInput) {
     if (!gridInput) return;
-    if (gridInput.skala) $('#bdg-skala').val(gridInput.skala);
+    if (gridInput.skala) $('#bdg-skala').val(fmtInput(gridInput.skala, 3));
     const op = gridInput.opening || {};
-    $('#bdg-open-tot').val(op.totalisator_awal ? op.totalisator_awal : '');
+    $('#bdg-open-tot').val(op.totalisator_awal ? fmtInput(op.totalisator_awal, 3) : '');
     $('#bdg-open-stik-cm').val('');
-    $('#bdg-open-stok').val(op.stok_awal ? op.stok_awal : '');
-    $('#bdg-open-hpp').val(op.harga_beli_stok_awal ? op.harga_beli_stok_awal : '');
-    $('#bdg-open-modal').val(op.saldo_awal_modal ? op.saldo_awal_modal : '');
-    $('#bdg-open-do').val(op.sisa_do_awal_kl ? op.sisa_do_awal_kl : '');
-    $('#bdg-open-unsetor').val(op.belum_disetor_awal ? op.belum_disetor_awal : '');
+    $('#bdg-open-stok').val(op.stok_awal ? fmtInput(op.stok_awal, 3) : '');
+    $('#bdg-open-hpp').val(op.harga_beli_stok_awal ? fmtInput(op.harga_beli_stok_awal, 3) : '');
+    $('#bdg-open-modal').val(op.saldo_awal_modal ? fmtInput(op.saldo_awal_modal, 3) : '');
+    $('#bdg-open-do').val(op.sisa_do_awal_kl ? fmtInput(op.sisa_do_awal_kl, 3) : '');
+    $('#bdg-open-unsetor').val(op.belum_disetor_awal ? fmtInput(op.belum_disetor_awal, 3) : '');
 
     $('#bdg-price-list').empty();
     const pRules = gridInput.price_segments_input || [];
@@ -2031,14 +2045,14 @@
             banner.addClass('d-none');
           }
 
-          $('#bdg-skala').val(res.shop.skala || 21.49);
+          $('#bdg-skala').val(fmtInput(res.shop.skala || 21.49, 3));
           $('#bdg-open-stik-cm').val('');
-          $('#bdg-open-tot').val(res.opening.totalisator_awal > 0 ? res.opening.totalisator_awal : '');
-          $('#bdg-open-stok').val(res.opening.stok_awal > 0 ? res.opening.stok_awal : '');
-          $('#bdg-open-hpp').val(res.opening.harga_beli_stok_awal > 0 ? res.opening.harga_beli_stok_awal : '');
-          $('#bdg-open-modal').val(res.opening.saldo_awal_modal > 0 ? res.opening.saldo_awal_modal : '');
-          $('#bdg-open-do').val(res.opening.sisa_do_awal_kl > 0 ? res.opening.sisa_do_awal_kl : '');
-          $('#bdg-open-unsetor').val(res.opening.belum_disetor_awal !== 0 ? res.opening.belum_disetor_awal : '');
+          $('#bdg-open-tot').val(res.opening.totalisator_awal > 0 ? fmtInput(res.opening.totalisator_awal, 3) : '');
+          $('#bdg-open-stok').val(res.opening.stok_awal > 0 ? fmtInput(res.opening.stok_awal, 3) : '');
+          $('#bdg-open-hpp').val(res.opening.harga_beli_stok_awal > 0 ? fmtInput(res.opening.harga_beli_stok_awal, 3) : '');
+          $('#bdg-open-modal').val(res.opening.saldo_awal_modal > 0 ? fmtInput(res.opening.saldo_awal_modal, 3) : '');
+          $('#bdg-open-do').val(res.opening.sisa_do_awal_kl > 0 ? fmtInput(res.opening.sisa_do_awal_kl, 3) : '');
+          $('#bdg-open-unsetor').val(res.opening.belum_disetor_awal !== 0 ? fmtInput(res.opening.belum_disetor_awal, 3) : '');
 
           $('#bdg-price-list').empty();
           addPriceRow(
