@@ -158,11 +158,16 @@
     transition: all 0.4s ease;
   }
 
-  .card-title {
+  .investor-name {
+    float: none !important;
+    display: block;
+    width: 100%;
     font-size: 18px;
     font-weight: 800;
     letter-spacing: -0.01em;
-    margin-bottom: 2px;
+    line-height: 1.3;
+    color: #1e293b;
+    margin: 0 0 4px 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -258,6 +263,10 @@
   .swiper-slide-active .btn-action:hover {
     background-color: #d1fae5 !important;
     color: #064e3b !important;
+  }
+
+  .swiper-slide-active .investor-name {
+    color: #ffffff !important;
   }
 
   .swiper-slide-active .card-subtext {
@@ -580,7 +589,7 @@
                 </div>
 
                 <!-- Nama & Subtitle ID -->
-                <h3 class="card-title text-truncate" style="display: block; font-size: 17px; font-weight: 800; line-height: 1.3; margin: 0 0 4px 0;" title="{{ $inv->user->name ?? $inv->name }}">
+                <h3 class="investor-name" title="{{ $inv->user->name ?? $inv->name }}">
                   {{ $inv->user->name ?? $inv->name }}
                 </h3>
                 <p class="card-subtext mb-3" style="display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: #64748b; margin-top: 0;">
