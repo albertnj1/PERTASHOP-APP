@@ -873,7 +873,30 @@
   const URL_SAVE = "{{ route('backdate-excel-files.save-grid') }}";
   const URL_DOWNLOAD_TPL = "{{ route('backdate-excel-files.download-template') }}";
   const URL_IMPORT_TPL = "{{ route('backdate-excel-files.import-template') }}";
-  const CSRF = "{{ csrf_token() }}";
+  const URL_CSRF_REFRESH = "{{ route('csrf.refresh') }}";
+  let CSRF = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || "{{ csrf_token() }}";
+
+  async function refreshCsrfToken() {
+    try {
+      const res = await fetch(URL_CSRF_REFRESH, {
+        method: 'GET',
+        credentials: 'same-origin',
+        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (data && data.token) {
+        CSRF = data.token;
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        if (meta) meta.setAttribute('content', CSRF);
+        return CSRF;
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  // Jaga sesi tetap aktif & token CSRF segar selama halaman input backdate dibuka
+  setInterval(refreshCsrfToken, 10 * 60 * 1000);
 
   const ALL_EDITABLE_FIELDS = [
     'shift_ke', 'operator', 'totalisator_awal', 'totalisator_akhir', 'test_pump', 'bbm_keluar_lain',
@@ -2471,34 +2494,47 @@
     };
 
     btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Menyimpan...');
-    $.ajax({
-      url: URL_SAVE,
-      method: 'POST',
-      contentType: 'application/json',
-      headers: { 'X-CSRF-TOKEN': CSRF },
-      data: JSON.stringify(payload),
-      success: function(res) {
-        editFileId = res.id;
-        $('#bdg-save-result').removeClass('d-none').html(`
-          <div class="d-flex flex-wrap justify-content-between align-items-center" style="gap:10px;">
-            <div>
-              <strong>${escHtml(res.message)}</strong><br>
-              <small>Laba Kotor: <strong>${fmtRp(res.summary.total_laba_kotor_rp)}</strong> | Laba Bersih: <strong>${fmtRp(res.summary.laba_operasional_bersih_rp)}</strong> | Modal Akhir: <strong>${fmtRp(res.modal_kerja.saldo_akhir_modal_rp)}</strong></small>
+    function sendSaveRequest(allowRetry) {
+      payload._token = CSRF;
+      $.ajax({
+        url: URL_SAVE,
+        method: 'POST',
+        contentType: 'application/json',
+        headers: { 'X-CSRF-TOKEN': CSRF },
+        data: JSON.stringify(payload),
+        success: function(res) {
+          editFileId = res.id;
+          $('#bdg-save-result').removeClass('d-none').html(`
+            <div class="d-flex flex-wrap justify-content-between align-items-center" style="gap:10px;">
+              <div>
+                <strong>${escHtml(res.message)}</strong><br>
+                <small>Laba Kotor: <strong>${fmtRp(res.summary.total_laba_kotor_rp)}</strong> | Laba Bersih: <strong>${fmtRp(res.summary.laba_operasional_bersih_rp)}</strong> | Modal Akhir: <strong>${fmtRp(res.modal_kerja.saldo_akhir_modal_rp)}</strong></small>
+              </div>
+              <div class="d-flex flex-wrap" style="gap:6px;">
+                <a href="${escHtml(res.show_url)}" class="btn btn-sm btn-dark font-weight-bold">Buka Laporan Resmi</a>
+                <a href="${escHtml(res.pdf_url)}" class="btn btn-sm btn-danger font-weight-bold">Unduh PDF</a>
+              </div>
             </div>
-            <div class="d-flex flex-wrap" style="gap:6px;">
-              <a href="${escHtml(res.show_url)}" class="btn btn-sm btn-dark font-weight-bold">Buka Laporan Resmi</a>
-              <a href="${escHtml(res.pdf_url)}" class="btn btn-sm btn-danger font-weight-bold">Unduh PDF</a>
-            </div>
-          </div>
-        `);
-      },
-      error: function(xhr) {
-        alert('Gagal menyimpan arsip: ' + (xhr.responseJSON?.message || 'Periksa kembali input Anda.'));
-      },
-      complete: function() {
-        btn.prop('disabled', false).html('<i class="fas fa-save" aria-hidden="true"></i> Simpan Arsip Backdate');
-      }
-    });
+          `);
+          btn.prop('disabled', false).html('<i class="fas fa-save" aria-hidden="true"></i> Simpan Arsip Backdate');
+        },
+        error: async function(xhr) {
+          if (xhr.status === 419 && allowRetry) {
+            const newToken = await refreshCsrfToken();
+            if (newToken) {
+              sendSaveRequest(false);
+              return;
+            }
+          }
+          const msg = xhr.status === 419
+            ? 'Sesi login Anda habis. Buka tab baru untuk login kembali lalu klik Simpan lagi (jangan refresh halaman ini agar data Anda tidak hilang).'
+            : (xhr.responseJSON?.message || 'Periksa kembali input Anda.');
+          alert('Gagal menyimpan arsip: ' + msg);
+          btn.prop('disabled', false).html('<i class="fas fa-save" aria-hidden="true"></i> Simpan Arsip Backdate');
+        }
+      });
+    }
+    sendSaveRequest(true);
   });
 
   window.bdGridLoadArchive = window.openGridForArchive = function(shopId, bulanTahun, fileId) {

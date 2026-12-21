@@ -128,6 +128,11 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         return response()->file($target);
     })->where('path', '.*')->name('storage.file');
 
+    // Keep-alive & refresh CSRF token untuk form input panjang (seperti Grid Backdate)
+    Route::get('csrf-refresh', function () {
+        return response()->json(['token' => csrf_token()]);
+    })->name('csrf.refresh');
+
     Route::middleware('role:super-admin,admin,investor')->group(function () {
         Route::resources([
             'shops' => ShopController::class,
