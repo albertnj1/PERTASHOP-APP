@@ -236,6 +236,43 @@
     background: #1e293b;
     color: #e2e8f0;
   }
+  .bdg-grid thead th.bdg-col-req {
+    background: #92400e;
+    color: #fef3c7;
+    border-bottom: 2px solid #f59e0b;
+  }
+  .bdg-grid td.bdg-td-req {
+    background-color: #fffbeb !important;
+  }
+  .bdg-grid tbody tr.bdg-row-active td.bdg-td-req {
+    background-color: #fef3c7 !important;
+  }
+  .bdg-input-req {
+    background-color: #fffbeb !important;
+    border-color: #fcd34d !important;
+  }
+  .bdg-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    font-size: 12px;
+    color: #334155;
+    margin-bottom: 8px;
+  }
+  .bdg-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+  }
+  .bdg-legend-swatch {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    border: 1px solid #94a3b8;
+    display: inline-block;
+  }
   .bdg-grid td {
     padding: 2px 4px;
     border-right: 1px solid #cbd5e1;
@@ -537,16 +574,16 @@
           </div>
           <div class="row">
             <div class="col-6 col-md-3 mb-2">
-              <label for="bdg-open-tot" class="small font-weight-bold mb-1">Tot. Awal Tgl 1</label>
-              <input type="text" inputmode="decimal" id="bdg-open-tot" class="form-control form-control-sm bdg-recalc" placeholder="0">
+              <label for="bdg-open-tot" class="small font-weight-bold mb-1">Tot. Awal Tgl 1 <span class="text-warning">*</span></label>
+              <input type="text" inputmode="decimal" id="bdg-open-tot" class="form-control form-control-sm bdg-recalc bdg-input-req" placeholder="0">
             </div>
             <div class="col-6 col-md-3 mb-2">
               <label for="bdg-open-stik-cm" class="small font-weight-bold mb-1">Stik Awal (cm, bantu)</label>
               <input type="text" inputmode="decimal" id="bdg-open-stik-cm" class="form-control form-control-sm" placeholder="Ketik cm -> ℓ">
             </div>
             <div class="col-6 col-md-3 mb-2">
-              <label for="bdg-open-stok" class="small font-weight-bold mb-1">Stok Awal (ℓ)</label>
-              <input type="text" inputmode="decimal" id="bdg-open-stok" class="form-control form-control-sm bdg-recalc" placeholder="0">
+              <label for="bdg-open-stok" class="small font-weight-bold mb-1">Stok Awal (ℓ) <span class="text-warning">*</span></label>
+              <input type="text" inputmode="decimal" id="bdg-open-stok" class="form-control form-control-sm bdg-recalc bdg-input-req" placeholder="0">
             </div>
             <div class="col-6 col-md-3 mb-2">
               <label for="bdg-open-hpp" class="small font-weight-bold mb-1">HPP Stok Awal (Rp/ℓ)</label>
@@ -557,8 +594,8 @@
               <input type="text" inputmode="decimal" id="bdg-skala" class="form-control form-control-sm bdg-recalc" value="21">
             </div>
             <div class="col-6 col-md-3 mb-2 mb-md-0">
-              <label for="bdg-open-modal" class="small font-weight-bold mb-1">Saldo Awal Modal (Rp)</label>
-              <input type="text" inputmode="decimal" id="bdg-open-modal" class="form-control form-control-sm bdg-recalc" placeholder="0">
+              <label for="bdg-open-modal" class="small font-weight-bold mb-1">Saldo Awal Modal (Rp) <span class="text-warning">*</span></label>
+              <input type="text" inputmode="decimal" id="bdg-open-modal" class="form-control form-control-sm bdg-recalc bdg-input-req" placeholder="0">
             </div>
             <div class="col-6 col-md-3">
               <label for="bdg-open-do" class="small font-weight-bold mb-1">Sisa DO Awal (KL)</label>
@@ -624,6 +661,12 @@
         </div>
       </div>
 
+      <div class="bdg-legend">
+        <span class="bdg-legend-item"><span class="bdg-legend-swatch" style="background:#fef3c7; border-color:#f59e0b;"></span> Wajib Diisi (Input Super Admin)</span>
+        <span class="bdg-legend-item"><span class="bdg-legend-swatch" style="background:#ffffff;"></span> Opsional / Pengeluaran Harian</span>
+        <span class="bdg-legend-item"><span class="bdg-legend-swatch" style="background:#e2e8f0;"></span> Dihitung Otomatis Sistem</span>
+      </div>
+
       <div class="bdg-table-wrap">
         <table class="bdg-grid" id="bdg-grid-table">
           <thead>
@@ -632,12 +675,12 @@
               <th class="bdg-shift-col bdg-hide-col">Shift</th>
               <th class="bdg-shift-col bdg-hide-col">Operator</th>
               <th class="bdg-opt-col bdg-hide-col">Tot. Awal</th>
-              <th>Tot. Akhir</th>
-              <th>Test Pump</th>
+              <th class="bdg-col-req">Tot. Akhir *</th>
+              <th class="bdg-col-req">Test Pump *</th>
               <th class="bdg-opt-col bdg-hide-col">Keluar Lain</th>
-              <th>Beli DO (ℓ)</th>
-              <th>Terima BBM (ℓ)</th>
-              <th>Stik Akhir (cm)</th>
+              <th class="bdg-col-req">Beli DO (ℓ) *</th>
+              <th class="bdg-col-req">Terima BBM (ℓ) *</th>
+              <th class="bdg-col-req">Stik Akhir (cm) *</th>
               <th class="bdg-col-calc">Jual (ℓ)</th>
               <th class="bdg-col-calc">Omset (Rp)</th>
               <th class="bdg-col-calc">Stok Aktual</th>
@@ -654,9 +697,9 @@
               <th class="bdg-col-exp">Keterangan Biaya</th>
               <th class="bdg-col-calc">Tot. Biaya</th>
               <th class="bdg-col-setor bdg-opt-col bdg-hide-col">Hutang Bakulan</th>
-              <th class="bdg-col-setor">Setor Tunai</th>
-              <th class="bdg-col-setor">Setor Transfer</th>
-              <th class="bdg-col-setor">Setor QRIS</th>
+              <th class="bdg-col-req">Setor Tunai *</th>
+              <th class="bdg-col-req">Setor Transfer *</th>
+              <th class="bdg-col-req">Setor QRIS *</th>
               <th class="bdg-col-setor bdg-opt-col bdg-hide-col">Piutang</th>
               <th class="bdg-col-setor">Baris</th>
             </tr>
@@ -1002,10 +1045,10 @@
           <input type="text" inputmode="decimal" class="form-control form-control-sm bdg-p-tebus" aria-label="Harga tebus DO 2KL" placeholder="Tebus 2KL" value="${tebusVal}">
         </div>
         <div class="col-3 px-1">
-          <input type="text" inputmode="decimal" class="form-control form-control-sm bdg-p-beli bdg-recalc" aria-label="Harga beli per liter" placeholder="Harga Beli" value="${hb > 0 ? hb : ''}">
+          <input type="text" inputmode="decimal" class="form-control form-control-sm bdg-p-beli bdg-recalc bdg-input-req" aria-label="Harga beli per liter" placeholder="Harga Beli *" value="${hb > 0 ? hb : ''}">
         </div>
         <div class="col-2 px-1">
-          <input type="text" inputmode="decimal" class="form-control form-control-sm bdg-p-jual bdg-recalc" aria-label="Harga jual per liter" placeholder="Jual" value="${hj > 0 ? hj : ''}">
+          <input type="text" inputmode="decimal" class="form-control form-control-sm bdg-p-jual bdg-recalc bdg-input-req" aria-label="Harga jual per liter" placeholder="Jual *" value="${hj > 0 ? hj : ''}">
         </div>
         <div class="col-1 pl-1 text-right">
           <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 bdg-rm-price" aria-label="Hapus baris harga" title="Hapus segmen harga">&times;</button>
@@ -1061,12 +1104,12 @@
         <td class="text-center bdg-shift-col ${showShiftCls}"><input type="number" min="1" max="3" class="bdg-cell-input bdg-w-xs" data-field="shift_ke" aria-label="Shift" value="${r.shift_ke || 1}"></td>
         <td class="bdg-shift-col ${showShiftCls}"><input type="text" class="bdg-cell-input bdg-w-sm" data-field="operator" aria-label="Operator" value="${v('operator')}" style="text-align:left;width:84px;"></td>
         <td class="bdg-opt-col ${optCls}"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-md" data-field="totalisator_awal" aria-label="Totalisator awal" value="${v('totalisator_awal')}" placeholder="Auto"></td>
-        <td><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-md" data-field="totalisator_akhir" aria-label="Totalisator akhir" value="${v('totalisator_akhir')}"></td>
-        <td><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="test_pump" aria-label="Test pump liter" value="${v('test_pump')}"></td>
+        <td class="bdg-td-req"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-md" data-field="totalisator_akhir" aria-label="Totalisator akhir" value="${v('totalisator_akhir')}"></td>
+        <td class="bdg-td-req"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="test_pump" aria-label="Test pump liter" value="${v('test_pump')}"></td>
         <td class="bdg-opt-col ${optCls}"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="bbm_keluar_lain" aria-label="BBM keluar lain" value="${v('bbm_keluar_lain')}"></td>
-        <td><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="pembelian_do" aria-label="Pembelian DO liter" value="${v('pembelian_do')}"></td>
-        <td><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="bbm_datang" aria-label="Terima BBM liter" value="${v('bbm_datang')}"></td>
-        <td><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="stik_akhir_cm" aria-label="Stik akhir cm" value="${v('stik_akhir_cm')}"></td>
+        <td class="bdg-td-req"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="pembelian_do" aria-label="Pembelian DO liter" value="${v('pembelian_do')}"></td>
+        <td class="bdg-td-req"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="bbm_datang" aria-label="Terima BBM liter" value="${v('bbm_datang')}"></td>
+        <td class="bdg-td-req"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="stik_akhir_cm" aria-label="Stik akhir cm" value="${v('stik_akhir_cm')}"></td>
         <td class="bdg-calc" data-calc="penjualan_liter">-</td>
         <td class="bdg-calc" data-calc="penjualan_rp">-</td>
         <td class="bdg-calc" data-calc="stok_aktual">-</td>
@@ -1083,9 +1126,9 @@
         <td><input type="text" class="bdg-cell-input bdg-w-lg" data-field="ket_pengeluaran" aria-label="Keterangan biaya" value="${v('ket_pengeluaran')}"></td>
         <td class="bdg-calc" data-calc="total_biaya">-</td>
         <td class="bdg-opt-col ${optCls}"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="hutang_bakulan" aria-label="Hutang bakulan" value="${v('hutang_bakulan')}"></td>
-        <td><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-md" data-field="setor_tunai" aria-label="Setor tunai mandiri" value="${v('setor_tunai')}"></td>
-        <td><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-md" data-field="setor_transfer" aria-label="Setor transfer customer" value="${v('setor_transfer')}"></td>
-        <td><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-md" data-field="setor_qris" aria-label="Setor QRIS" value="${v('setor_qris')}"></td>
+        <td class="bdg-td-req"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-md" data-field="setor_tunai" aria-label="Setor tunai mandiri" value="${v('setor_tunai')}"></td>
+        <td class="bdg-td-req"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-md" data-field="setor_transfer" aria-label="Setor transfer customer" value="${v('setor_transfer')}"></td>
+        <td class="bdg-td-req"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-md" data-field="setor_qris" aria-label="Setor QRIS" value="${v('setor_qris')}"></td>
         <td class="bdg-opt-col ${optCls}"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="piutang" aria-label="Piutang harian" value="${v('piutang')}"></td>
         <td class="text-center">
           <button type="button" class="btn btn-xs btn-outline-success py-0 px-2 bdg-add-shift" aria-label="Tambah shift di tanggal ini" title="Tambah shift di tanggal ini">+</button>

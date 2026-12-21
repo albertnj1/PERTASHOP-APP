@@ -418,4 +418,37 @@ class BackdateGridTemplateTest extends TestCase
         $this->assertGreaterThanOrEqual(25, $res->json('row_count'));
         $this->assertNotEmpty($res->json('grid_input.price_segments_input'));
     }
+
+    public function test_investor_can_only_view_four_read_only_sheets_and_cannot_edit(): void
+    {
+        $file = BackdateExcelFile::create([
+            'shop_id' => $this->shop->id,
+            'bulan_tahun' => '2026-03',
+            'original_filename' => 'Grid_Kalibenda_2026-03.xlsx',
+            'file_path' => 'grid_template',
+            'file_size' => 100,
+            'processing_result' => BackdateGridTemplateService::calculateFromGrid([
+                'bulan_tahun' => '2026-03',
+                'skala' => 21,
+                'opening' => ['totalisator_awal' => 1000, 'stok_awal' => 500, 'harga_beli_stok_awal' => 11000, 'saldo_awal_modal' => 50000000],
+                'price_segments_input' => [['mulai_tanggal' => '2026-03-01', 'harga_beli' => 11000, 'harga_jual' => 12200]],
+                'rows' => [['tanggal' => '2026-03-01', 'shift_ke' => 1, 'totalisator_akhir' => 1100, 'stik_akhir_cm' => 19]],
+                'monthly' => ['gaji_operator_mode' => 'auto', 'alokasi_modal_persen' => 10],
+            ], $this->shop),
+        ]);
+
+        $investorUser = User::where('email', 'inv.grid.0@example.test')->firstOrFail();
+
+        $showRes = $this->actingAs($investorUser)->get(route('backdate-excel-files.show', $file->id));
+        $showRes->assertOk()
+            ->assertSee('1. Sheet Rekap Harian')
+            ->assertSee('2. Stok &amp; Laba Kotor', false)
+            ->assertSee('3. Laba Bersih &amp; Bagi Hasil', false)
+            ->assertSee('4. Posisi Modal Kerja')
+            ->assertDontSee('Edit di Grid')
+            ->assertDontSee('Hitung Ulang');
+
+        $this->actingAs($investorUser)->get(route('backdate-excel-files.index'))->assertStatus(403);
+        $this->actingAs($investorUser)->postJson(route('backdate-excel-files.save-grid'), [])->assertStatus(403);
+    }
 }

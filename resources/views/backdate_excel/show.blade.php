@@ -320,8 +320,8 @@
   <div class="bd-masthead mb-3">
     <div class="d-flex flex-wrap align-items-center justify-content-between" style="gap: 14px;">
       <div>
-        <a href="{{ route('backdate-excel-files.index', ['tab' => 'archive']) }}" class="bd-back-link">
-          <i class="fas fa-arrow-left" aria-hidden="true"></i> Kembali ke Arsip Backdate
+        <a href="{{ Auth::user()->role === 'investor' ? route('monthly-reports.index') : route('backdate-excel-files.index', ['tab' => 'archive']) }}" class="bd-back-link">
+          <i class="fas fa-arrow-left" aria-hidden="true"></i> {{ Auth::user()->role === 'investor' ? 'Kembali ke Laporan Bulanan' : 'Kembali ke Arsip Backdate' }}
         </a>
         <div class="bd-kicker">Murni Arsip Backdate | Format Workbook Resmi PT Serayu Agung Mandiri</div>
         <h1 class="mb-1 mt-1" style="font-size: 22px; font-weight: 700; color: #ffffff;">
@@ -394,12 +394,12 @@
   {{-- Excel Sheet Navigation Bar --}}
   <div class="bd-sheet-bar mb-3" role="tablist" aria-label="Sheet laporan backdate">
     <button type="button" class="bd-sheet-btn active" role="tab" aria-selected="true" onclick="bdShowSheet('all', this)">Semua Sheet</button>
-    <button type="button" class="bd-sheet-btn" role="tab" aria-selected="false" onclick="bdShowSheet('hal1', this)">Sheet 1: Stok &amp; Laba Kotor</button>
-    <button type="button" class="bd-sheet-btn" role="tab" aria-selected="false" onclick="bdShowSheet('hal2', this)">Sheet 2: Laba Bersih &amp; Bagi Hasil</button>
+    <button type="button" class="bd-sheet-btn" role="tab" aria-selected="false" onclick="bdShowSheet('rekap', this)">1. Sheet Rekap Harian</button>
+    <button type="button" class="bd-sheet-btn" role="tab" aria-selected="false" onclick="bdShowSheet('hal1', this)">2. Stok &amp; Laba Kotor</button>
+    <button type="button" class="bd-sheet-btn" role="tab" aria-selected="false" onclick="bdShowSheet('hal2', this)">3. Laba Bersih &amp; Bagi Hasil</button>
     @if($modalKerja)
-      <button type="button" class="bd-sheet-btn" role="tab" aria-selected="false" onclick="bdShowSheet('hal3', this)">Sheet 3: Posisi Akhir Modal Kerja</button>
+      <button type="button" class="bd-sheet-btn" role="tab" aria-selected="false" onclick="bdShowSheet('hal3', this)">4. Posisi Modal Kerja</button>
     @endif
-    <button type="button" class="bd-sheet-btn" role="tab" aria-selected="false" onclick="bdShowSheet('rekap', this)">Sheet 4: Rekap Harian</button>
   </div>
 
   {{-- SHEET 1: STOK, PENJUALAN & LABA KOTOR --}}
