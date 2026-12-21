@@ -356,6 +356,16 @@
   <div class="foot"><span style="font-size: 1.3em; vertical-align: -0.1em; margin-right: 2px;">&copy;</span> PertashopApp 2026</div>
 
   <script>
+    // Kunci riwayat browser agar tombol Back setelah logout tetap berada di halaman login
+    (function () {
+      if (window.history && window.history.pushState) {
+        window.history.pushState({ loginLock: true }, '', window.location.href);
+        window.addEventListener('popstate', function () {
+          window.history.pushState({ loginLock: true }, '', window.location.href);
+        });
+      }
+    })();
+
     document.addEventListener('DOMContentLoaded', function () {
       const toggleBtn = document.getElementById('togglePassword');
       const passwordInput = document.getElementById('password');

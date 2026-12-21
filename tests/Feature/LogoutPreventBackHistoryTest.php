@@ -38,6 +38,11 @@ class LogoutPreventBackHistoryTest extends TestCase
 
             $afterLogout = $this->get('/');
             $afterLogout->assertRedirect(route('login'));
+
+            $loginPage = $this->get(route('login'));
+            $loginPage->assertStatus(200);
+            $loginPage->assertSee('popstate', false);
+            $loginPage->assertSee('loginLock', false);
         }
     }
 }
