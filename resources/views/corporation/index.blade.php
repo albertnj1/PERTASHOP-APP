@@ -98,17 +98,22 @@
     padding-bottom: 38px;
   }
 
+  .company-swiper .swiper-wrapper {
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
+  }
+
   .company-swiper .swiper-slide {
-    width: 400px !important;
-    max-width: 90vw;
-    transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    width: 400px;
+    max-width: 88vw;
+    flex-shrink: 0;
     cursor: pointer;
+    user-select: none;
   }
 
   .company-card {
     border-radius: 24px;
     padding: 26px;
-    transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease, background-color 0.45s ease, box-shadow 0.45s ease;
     border: 1px solid rgba(203, 213, 225, 0.8);
     background: #ffffff;
     color: #1e293b;
@@ -751,16 +756,26 @@ document.addEventListener('DOMContentLoaded', function () {
   const swiper = new Swiper('.company-swiper', {
     centeredSlides: true,
     slidesPerView: 'auto',
-    spaceBetween: 28,
+    spaceBetween: 24,
+    speed: 550,
     slideToClickedSlide: true,
     initialSlide: 0,
     grabCursor: true,
+    simulateTouch: true,
+    touchRatio: 1.15,
+    threshold: 4,
+    resistanceRatio: 0.65,
+    observer: true,
+    observeParents: true,
+    observeSlideChildren: true,
+    watchSlidesProgress: true,
     navigation: {
       nextEl: '.swiper-button-next',
       prevEl: '.swiper-button-prev',
     },
     on: {
       init: function () {
+        this.update();
         syncCompanyWheel(this);
       },
       slideChange: function () {
@@ -768,6 +783,8 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     }
   });
+  window.addEventListener('load', function () { swiper.update(); swiper.slideTo(swiper.activeIndex, 0); });
+  setTimeout(function () { swiper.update(); }, 150);
 
   function syncCompanyWheel(swiperInstance) {
     const activeIndex = swiperInstance.realIndex;
