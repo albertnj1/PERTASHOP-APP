@@ -1,284 +1,335 @@
 @extends('layouts.master')
+@section('title', 'Tambah Penerimaan BBM')
 
+@push('style')
+<style>
+  .inc-masthead {
+    background: #14261b;
+    color: #ffffff;
+    border-radius: 14px;
+    padding: 18px 24px;
+    box-shadow: 0 4px 16px rgba(20, 38, 27, 0.14);
+  }
+  .inc-kicker {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #a7f3d0;
+  }
+  .inc-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    overflow: hidden;
+    height: 100%;
+  }
+  .inc-card-header {
+    padding: 14px 20px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .inc-card-title {
+    font-size: 14.5px;
+    font-weight: 800;
+    color: #0f172a;
+    margin: 0;
+  }
+  .inc-label {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #334155;
+    margin-bottom: 6px;
+    display: block;
+  }
+  .inc-input, .inc-card .form-control {
+    min-height: 44px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    font-size: 13.5px;
+    color: #0f172a;
+  }
+  .inc-card .form-control:focus {
+    border-color: #047857;
+    box-shadow: 0 0 0 3px rgba(4, 120, 87, 0.14);
+  }
+  .inc-card .input-group-text {
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    color: #475569;
+    font-weight: 700;
+    font-size: 12.5px;
+  }
+  .inc-real-box {
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .inc-btn-submit {
+    min-height: 46px;
+    padding: 0 28px;
+    border-radius: 10px;
+    background: #047857;
+    border-color: #047857;
+    color: #ffffff;
+    font-weight: 800;
+    font-size: 14px;
+  }
+  .inc-btn-submit:hover {
+    background: #065f46;
+    border-color: #065f46;
+    color: #ffffff;
+  }
+  .tabular-nums { font-variant-numeric: tabular-nums; }
+</style>
+@endpush
 
 @section('content')
-    <section class="content-header">
-        <div class="container-fluid">
-            <div class="row mb-2">
-                <div class="col-sm-6">
-                    <h1>Tambah Penerimaan</h1>
-                </div>
-                <div class="col-sm-6">
-                    <ol class="breadcrumb float-sm-right">
-                        <li class="breadcrumb-item"><a href="/">Home</a></li>
-                        <li class="breadcrumb-item"><a href="{{ route('incomings.index') }}">Penerimaan</a></li>
-                        <li class="breadcrumb-item active">Tambah</li>
-                    </ol>
-                </div>
+<div class="container-fluid py-2">
+  {{-- Masthead --}}
+  <div class="inc-masthead mb-4">
+    <div class="d-flex flex-wrap align-items-center justify-content-between" style="gap: 12px;">
+      <div>
+        <div class="inc-kicker">Operasional Penerimaan BBM</div>
+        <h1 class="mb-1 mt-1" style="font-size: 22px; font-weight: 800; color: #ffffff;">Tambah Penerimaan BBM</h1>
+        <p class="mb-0" style="font-size: 13px; color: #cbd5e1;">
+          Catat pengiriman DO/SO, pengukuran stik sebelum &amp; sesudah curah, serta density terima lapangan.
+        </p>
+      </div>
+      <a href="{{ route('incomings.index') }}" class="btn btn-sm btn-light font-weight-bold px-3" style="min-height: 38px; border-radius: 8px; display: inline-flex; align-items: center;">
+        <i class="fas fa-arrow-left mr-1"></i> Kembali ke Penerimaan
+      </a>
+    </div>
+  </div>
+
+  <form id="insertForm" action="{{ route('incomings.store') }}" method="POST" class="needs-validation" novalidate>
+    @csrf
+
+    <div class="row">
+      {{-- Kolom Kiri: Data Pengiriman & Order SO --}}
+      <div class="col-lg-6 mb-4">
+        <div class="inc-card">
+          <div class="inc-card-header">
+            <h2 class="inc-card-title"><i class="fas fa-truck-loading text-success mr-2"></i>Data Pengiriman &amp; Order SO</h2>
+          </div>
+          <div class="p-4">
+            <div class="form-row">
+              <div class="form-group col-md-5">
+                <label for="incoming_date" class="inc-label">Hari / Tanggal</label>
+                <input type="date" class="form-control @error('incoming_date') is-invalid @enderror"
+                  id="incoming_date" name="incoming_date" value="{{ old('incoming_date', date('Y-m-d')) }}">
+                @error('incoming_date')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+              </div>
+
+              <div class="form-group col-md-7">
+                <label for="purchase_id" class="inc-label">Order (No. SO)</label>
+                <select name="purchase_id" id="purchase_id" class="form-control @error('purchase_id') is-invalid @enderror">
+                  <option value="">-- Pilih No. SO --</option>
+
+                  @if(isset($pendingSoTrips) && $pendingSoTrips->count() > 0)
+                    <optgroup label="Order SO (Multi-Trip)">
+                      @foreach ($pendingSoTrips as $trip)
+                        <option value="so_trip_{{ $trip->id }}"
+                          @selected(old('so_order_trip_id') == $trip->id)
+                          data-type="so_trip"
+                          data-trip-id="{{ $trip->id }}"
+                          data-volume="{{ $trip->quantity_liter }}"
+                          data-so-number="{{ $trip->soOrder->so_number }}"
+                          data-supplier="{{ $trip->soOrder->supplier->nama ?? '-' }}">
+                          [{{ $trip->soOrder->so_number }}] - Trip {{ $trip->trip_number }}/{{ $trip->soOrder->total_trips }} ({{ number_format($trip->quantity_liter, 0, ',', '.') }} L | {{ $trip->estimated_delivery_date->format('d/m/Y') }})
+                        </option>
+                      @endforeach
+                    </optgroup>
+                  @endif
+
+                  @if($purchases->count() > 0)
+                    <optgroup label="Pembelian DO (Legacy)">
+                      @foreach ($purchases as $purchase)
+                        <option value="{{ $purchase->id }}" @selected($purchase->id == old('purchase_id'))
+                          data-type="purchase"
+                          data-purchase='@json($purchase)'>
+                          {{ $purchase->no_so }}
+                        </option>
+                      @endforeach
+                    </optgroup>
+                  @endif
+                </select>
+                <input type="hidden" name="so_order_trip_id" id="so_order_trip_id" value="{{ old('so_order_trip_id') }}">
+                @error('purchase_id')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                @error('so_order_trip_id')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+              </div>
             </div>
-        </div>
-    </section>
 
-    <section class="content">
-        <div class="container-fluid">
-            <div class="card card-primary card-outline">
-                <div class="card-header">
-                    <div class=" d-flex justify-content-between align-items-center">
-                        <h3 class="card-title">Penerimaan</h3>
-                    </div>
-
-                </div>
-                <form id="insertForm" action="{{ route('incomings.store') }}" method="POST" class="needs-validation"
-                    novalidate>
-                    @csrf
-                    <div class="card-body">
-
-                        <div class="form-group row">
-                            <label for="incoming_date" class="col-sm-4 col-form-label">Hari/Tanggal</label>
-                            <div class="col-sm-8">
-                                <input type="date" class="form-control @error('incoming_date') is-invalid @enderror"
-                                    id="incoming_date" name="incoming_date" value="{{ old('incoming_date', date('Y-m-d')) }}">
-                                @error('incoming_date')
-                                    <div class="invalid-feedback d-block">{{ $message }}</div>
-                                @enderror
-                            </div>
-                        </div>
-
-                        <div class="form-group row">
-                            <label for="no_so" class="col-sm-4 col-form-label">Order (No. SO)</label>
-                            <div class="col-sm-8">
-                                <select name="purchase_id" id="purchase_id"
-                                    class="form-control @error('purchase_id') is-invalid @enderror">
-                                    <option value="">--Pilih No. SO--</option>
-
-                                    {{-- SO Trips (Multi-Trip) - Ditampilkan pertama --}}
-                                    @if(isset($pendingSoTrips) && $pendingSoTrips->count() > 0)
-                                    <optgroup label="Order SO (Multi-Trip)">
-                                        @foreach ($pendingSoTrips as $trip)
-                                            <option value="so_trip_{{ $trip->id }}"
-                                                @selected(old('so_order_trip_id') == $trip->id)
-                                                data-type="so_trip"
-                                                data-trip-id="{{ $trip->id }}"
-                                                data-volume="{{ $trip->quantity_liter }}"
-                                                data-so-number="{{ $trip->soOrder->so_number }}"
-                                                data-supplier="{{ $trip->soOrder->supplier->nama ?? '-' }}">
-                                                [{{ $trip->soOrder->so_number }}] - Trip {{ $trip->trip_number }} dari {{ $trip->soOrder->total_trips }} (Vol: {{ number_format($trip->quantity_liter, 0, ',', '.') }} L | Tgl: {{ $trip->estimated_delivery_date->format('d/m/Y') }})
-                                            </option>
-                                        @endforeach
-                                    </optgroup>
-                                    @endif
-
-                                    {{-- Legacy Purchases (SO Lama) --}}
-                                    @if($purchases->count() > 0)
-                                    <optgroup label="Pembelian DO (Legacy)">
-                                        @foreach ($purchases as $purchase)
-                                            <option value="{{ $purchase->id }}" @selected($purchase->id == old('purchase_id'))
-                                                data-type="purchase"
-                                                data-purchase='@json($purchase)'>
-                                                {{ $purchase->no_so }}
-                                            </option>
-                                        @endforeach
-                                    </optgroup>
-                                    @endif
-                                </select>
-                                {{-- Hidden field untuk SO Trip ID --}}
-                                <input type="hidden" name="so_order_trip_id" id="so_order_trip_id" value="{{ old('so_order_trip_id') }}">
-                                @error('purchase_id')
-                                    <div class="invalid-feedback d-block">{{ $message }}</div>
-                                @enderror
-                                @error('so_order_trip_id')
-                                    <div class="invalid-feedback d-block">{{ $message }}</div>
-                                @enderror
-
-                                {{-- Info panel: muncul saat SO Trip dipilih --}}
-                                <div id="so-trip-info" class="alert alert-info mt-2 mb-0 py-2 px-3" style="display: none; font-size: 0.85rem;">
-                                    <i class="fas fa-info-circle"></i>
-                                    <strong>SO Trip:</strong> <span id="so-trip-detail"></span>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="form-group row">
-                            <label for="sopir" class="col-sm-4 col-form-label">Sopir</label>
-                            <div class="col-sm-8">
-                                <input type="text" class="form-control @error('sopir') is-invalid @enderror"
-                                    id="sopir" name="sopir" value="{{ old('sopir') }}">
-                                @error('sopir')
-                                    <div class="invalid-feedback d-block">{{ $message }}</div>
-                                @enderror
-                            </div>
-                        </div>
-                        <div class="form-group row">
-                            <label for="no_polisi" class="col-sm-4 col-form-label">Plat Tanki</label>
-                            <div class="col-sm-8">
-                                <input type="text" class="form-control @error('no_polisi') is-invalid @enderror"
-                                    id="no_polisi" name="no_polisi" value="{{ old('no_polisi') }}">
-                                @error('no_polisi')
-                                    <div class="invalid-feedback d-block">{{ $message }}</div>
-                                @enderror
-                            </div>
-                        </div>
-                        <div class="form-group row">
-                            <label for="asal_pengirim" class="col-sm-4 col-form-label">Asal Pengirim</label>
-                            <div class="col-sm-8">
-                                <input type="text" class="form-control @error('asal_pengirim') is-invalid @enderror"
-                                    id="asal_pengirim" name="asal_pengirim" value="{{ old('asal_pengirim') }}">
-                                @error('asal_pengirim')
-                                    <div class="invalid-feedback d-block">{{ $message }}</div>
-                                @enderror
-                            </div>
-                        </div>
-
-                        <hr>
-                        <h5 class="font-weight-bold">Pengukuran</h5>
-
-                        
-                        <div class="form-group row">
-                            <label for="maos_volume" class="col-sm-4 col-form-label">Volume</label>
-                            <div class="col-sm-8">
-                                <div class="input-group">
-                                    <input type="number" step="0.01" class="form-control" id="maos_volume" name="maos_volume" value="{{ old('maos_volume') }}">
-                                    <div class="input-group-append"><span class="input-group-text">&ell;</span></div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="form-group row">
-                            <label for="maos_suhu" class="col-sm-4 col-form-label">Suhu</label>
-                            <div class="col-sm-8">
-                                <input type="number" step="0.01" class="form-control" id="maos_suhu" name="maos_suhu" value="{{ old('maos_suhu') }}">
-                            </div>
-                        </div>
-                        <div class="form-group row">
-                            <label for="maos_density" class="col-sm-4 col-form-label">Density</label>
-                            <div class="col-sm-8">
-                                <input type="number" step="0.01" class="form-control" id="maos_density" name="maos_density" value="{{ old('maos_density') }}">
-                            </div>
-                        </div>
-
-                        <hr>
-                        <h5 class="font-weight-bold">Waktu Penerimaan</h5>
-                        <div class="form-group row">
-                            <label for="jam_berangkat" class="col-sm-4 col-form-label">Jam Berangkat</label>
-                            <div class="col-sm-8">
-                                <input type="time" class="form-control" id="jam_berangkat" name="jam_berangkat" value="{{ old('jam_berangkat') }}">
-                            </div>
-                        </div>
-                        <div class="form-group row">
-                            <label for="jam_tiba" class="col-sm-4 col-form-label">Jam Tiba</label>
-                            <div class="col-sm-8">
-                                <input type="time" class="form-control" id="jam_tiba" name="jam_tiba" value="{{ old('jam_tiba') }}">
-                            </div>
-                        </div>
-
-                        @if(Auth::user()->role == 'admin' || Auth::user()->role == 'super-admin')
-                        <hr>
-                        <h5 class="font-weight-bold text-danger">Data Admin / Superadmin</h5>
-                        <div class="form-group row">
-                            <label for="stock_terima_bbm" class="col-sm-4 col-form-label">Stock Terima BBM</label>
-                            <div class="col-sm-8">
-                                <input type="number" step="0.01" class="form-control" id="stock_terima_bbm" name="stock_terima_bbm" value="{{ old('stock_terima_bbm') }}">
-                            </div>
-                        </div>
-                        <div class="form-group row">
-                            <label for="dens_temp" class="col-sm-4 col-form-label">Dens/Temp</label>
-                            <div class="col-sm-8">
-                                <input type="text" class="form-control" id="dens_temp" name="dens_temp" value="{{ old('dens_temp') }}">
-                            </div>
-                        </div>
-                        @endif
-
-                        <hr>
-                        <h5 class="font-weight-bold">Pengukuran Terima (Real)</h5>
-
-                        <div class="form-group row">
-                            <label for="stik_awal" class="col-sm-4 col-form-label">🅰️ Sebelum Curah (Stik)</label>
-                            <div class="col-sm-8">
-                                <div class="row">
-                                    <div class="col-6">
-                                        <div class="input-group">
-                                            <input type="number" step="0.01" class="form-control @error('stik_awal') is-invalid @enderror" id="stik_awal" name="stik_awal" value="{{ old('stik_awal') }}">
-                                            <div class="input-group-append"><span class="input-group-text">cm</span></div>
-                                        </div>
-                                        @error('stik_awal')
-                                            <div class="invalid-feedback d-block">{{ $message }}</div>
-                                        @enderror
-                                    </div>
-                                    <div class="col-6">
-                                        <div class="input-group">
-                                            <input type="number" class="form-control" id="stok_awal" name="stok_awal" value="{{ old('stok_awal') }}" readonly>
-                                            <div class="input-group-append"><span class="input-group-text">&ell;</span></div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="form-group row">
-                            <label for="stik_akhir" class="col-sm-4 col-form-label">🅱️ Stik Setelah Curah</label>
-                            <div class="col-sm-8">
-                                <div class="row">
-                                    <div class="col-6">
-                                        <div class="input-group">
-                                            <input type="number" step="0.01" class="form-control @error('stik_akhir') is-invalid @enderror" id="stik_akhir" name="stik_akhir" value="{{ old('stik_akhir') }}">
-                                            <div class="input-group-append"><span class="input-group-text">cm</span></div>
-                                        </div>
-                                        @error('stik_akhir')
-                                            <div class="invalid-feedback d-block">{{ $message }}</div>
-                                        @enderror
-                                    </div>
-                                    <div class="col-6">
-                                        <div class="input-group">
-                                            <input type="number" class="form-control" id="stok_akhir" name="stok_akhir" value="{{ old('stok_akhir') }}" readonly>
-                                            <div class="input-group-append"><span class="input-group-text">&ell;</span></div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="form-group row">
-                            <label for="penerimaan_real" class="col-sm-4 col-form-label text-success font-weight-bold"><i class="fas fa-check-circle mr-1" aria-hidden="true"></i>Penerimaan Real (B-A)</label>
-                            <div class="col-sm-8">
-                                <div class="input-group">
-                                    <input type="number" step="0.01" class="form-control @error('penerimaan_real') is-invalid @enderror" id="penerimaan_real" name="penerimaan_real" value="{{ old('penerimaan_real') }}" readonly style="background-color: #e8f5e9; font-weight: bold;">
-                                    <div class="input-group-append"><span class="input-group-text">&ell;</span></div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <hr>
-                        <h5 class="font-weight-bold">Data Terima Lapangan</h5>
-                        <div class="form-group row">
-                            <label for="terima_volume" class="col-sm-4 col-form-label">Volume Terima</label>
-                            <div class="col-sm-8">
-                                <div class="input-group">
-                                    <input type="number" step="0.01" class="form-control" id="terima_volume" name="terima_volume" value="{{ old('terima_volume') }}">
-                                    <div class="input-group-append"><span class="input-group-text">&ell;</span></div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="form-group row">
-                            <label for="terima_suhu" class="col-sm-4 col-form-label">Suhu Terima</label>
-                            <div class="col-sm-8">
-                                <input type="number" step="0.01" class="form-control" id="terima_suhu" name="terima_suhu" value="{{ old('terima_suhu') }}">
-                            </div>
-                        </div>
-                        <div class="form-group row">
-                            <label for="terima_density" class="col-sm-4 col-form-label">Density Terima</label>
-                            <div class="col-sm-8">
-                                <input type="number" step="0.01" class="form-control" id="terima_density" name="terima_density" value="{{ old('terima_density') }}">
-                            </div>
-                        </div>
-
-                    </div>
-                    <div class="card-footer">
-                        <div class="d-flex justify-content-end">
-                            <button type="submit" class="btn btn-primary">Simpan</button>
-                        </div>
-                    </div>
-                </form>
+            <div id="so-trip-info" class="alert alert-info mb-3 py-2 px-3" style="display: none; font-size: 0.85rem; border-radius: 8px;">
+              <i class="fas fa-info-circle mr-1"></i>
+              <strong>SO Trip:</strong> <span id="so-trip-detail"></span>
             </div>
+
+            <div class="form-row">
+              <div class="form-group col-md-4">
+                <label for="sopir" class="inc-label">Sopir</label>
+                <input type="text" class="form-control @error('sopir') is-invalid @enderror" id="sopir" name="sopir" value="{{ old('sopir') }}" placeholder="Nama sopir">
+                @error('sopir')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+              </div>
+              <div class="form-group col-md-4">
+                <label for="no_polisi" class="inc-label">Plat Tanki</label>
+                <input type="text" class="form-control @error('no_polisi') is-invalid @enderror" id="no_polisi" name="no_polisi" value="{{ old('no_polisi') }}" placeholder="R 1234 XX">
+                @error('no_polisi')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+              </div>
+              <div class="form-group col-md-4">
+                <label for="asal_pengirim" class="inc-label">Asal Pengirim</label>
+                <input type="text" class="form-control @error('asal_pengirim') is-invalid @enderror" id="asal_pengirim" name="asal_pengirim" value="{{ old('asal_pengirim') }}" placeholder="Depo / Maos">
+                @error('asal_pengirim')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+              </div>
+            </div>
+
+            <hr class="my-3">
+            <h3 class="h6 font-weight-bold text-dark mb-3">Pengukuran Surat Jalan &amp; Waktu</h3>
+
+            <div class="form-row">
+              <div class="form-group col-md-4">
+                <label for="maos_volume" class="inc-label">Volume</label>
+                <div class="input-group">
+                  <input type="number" step="0.01" class="form-control tabular-nums" id="maos_volume" name="maos_volume" value="{{ old('maos_volume') }}">
+                  <div class="input-group-append"><span class="input-group-text">&ell;</span></div>
+                </div>
+              </div>
+              <div class="form-group col-md-4">
+                <label for="maos_suhu" class="inc-label">Suhu</label>
+                <input type="number" step="0.01" class="form-control tabular-nums" id="maos_suhu" name="maos_suhu" value="{{ old('maos_suhu') }}">
+              </div>
+              <div class="form-group col-md-4">
+                <label for="maos_density" class="inc-label">Density</label>
+                <input type="number" step="0.001" class="form-control tabular-nums" id="maos_density" name="maos_density" value="{{ old('maos_density') }}">
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group col-md-6 mb-0">
+                <label for="jam_berangkat" class="inc-label">Jam Berangkat</label>
+                <input type="time" class="form-control" id="jam_berangkat" name="jam_berangkat" value="{{ old('jam_berangkat') }}">
+              </div>
+              <div class="form-group col-md-6 mb-0">
+                <label for="jam_tiba" class="inc-label">Jam Tiba</label>
+                <input type="time" class="form-control" id="jam_tiba" name="jam_tiba" value="{{ old('jam_tiba') }}">
+              </div>
+            </div>
+
+            @if(Auth::user()->role == 'admin' || Auth::user()->role == 'super-admin')
+              <hr class="my-3">
+              <h3 class="h6 font-weight-bold text-danger mb-3">Data Admin / Superadmin</h3>
+              <div class="form-row">
+                <div class="form-group col-md-6 mb-0">
+                  <label for="stock_terima_bbm" class="inc-label">Stock Terima BBM</label>
+                  <input type="number" step="0.01" class="form-control tabular-nums" id="stock_terima_bbm" name="stock_terima_bbm" value="{{ old('stock_terima_bbm') }}">
+                </div>
+                <div class="form-group col-md-6 mb-0">
+                  <label for="dens_temp" class="inc-label">Dens / Temp</label>
+                  <input type="text" class="form-control" id="dens_temp" name="dens_temp" value="{{ old('dens_temp') }}">
+                </div>
+              </div>
+            @endif
+          </div>
         </div>
-    </section>
+      </div>
+
+      {{-- Kolom Kanan: Pengukuran Terima (Real) & Data Terima Lapangan --}}
+      <div class="col-lg-6 mb-4">
+        <div class="inc-card">
+          <div class="inc-card-header">
+            <h2 class="inc-card-title"><i class="fas fa-ruler-vertical text-success mr-2"></i>Pengukuran Terima (Real) &amp; Lapangan</h2>
+          </div>
+          <div class="p-4">
+            <div class="form-group">
+              <label for="stik_awal" class="inc-label">A. Sebelum Curah (Stik)</label>
+              <div class="form-row">
+                <div class="col-6">
+                  <div class="input-group">
+                    <input type="number" step="0.01" class="form-control tabular-nums @error('stik_awal') is-invalid @enderror" id="stik_awal" name="stik_awal" value="{{ old('stik_awal') }}" placeholder="0">
+                    <div class="input-group-append"><span class="input-group-text">cm</span></div>
+                  </div>
+                  @error('stik_awal')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                </div>
+                <div class="col-6">
+                  <div class="input-group">
+                    <input type="number" class="form-control tabular-nums" id="stok_awal" name="stok_awal" value="{{ old('stok_awal') }}" readonly style="background: #f1f5f9;">
+                    <div class="input-group-append"><span class="input-group-text">&ell;</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="stik_akhir" class="inc-label">B. Stik Setelah Curah</label>
+              <div class="form-row">
+                <div class="col-6">
+                  <div class="input-group">
+                    <input type="number" step="0.01" class="form-control tabular-nums @error('stik_akhir') is-invalid @enderror" id="stik_akhir" name="stik_akhir" value="{{ old('stik_akhir') }}" placeholder="0">
+                    <div class="input-group-append"><span class="input-group-text">cm</span></div>
+                  </div>
+                  @error('stik_akhir')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                </div>
+                <div class="col-6">
+                  <div class="input-group">
+                    <input type="number" class="form-control tabular-nums" id="stok_akhir" name="stok_akhir" value="{{ old('stok_akhir') }}" readonly style="background: #f1f5f9;">
+                    <div class="input-group-append"><span class="input-group-text">&ell;</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="inc-real-box mb-4">
+              <label for="penerimaan_real" class="inc-label text-success mb-2">
+                <i class="fas fa-check-circle mr-1" aria-hidden="true"></i> Penerimaan Real (B - A)
+              </label>
+              <div class="input-group">
+                <input type="number" step="0.01" class="form-control tabular-nums @error('penerimaan_real') is-invalid @enderror"
+                  id="penerimaan_real" name="penerimaan_real" value="{{ old('penerimaan_real') }}" readonly
+                  style="background-color: #ffffff; font-weight: 800; color: #065f46; font-size: 16px;">
+                <div class="input-group-append"><span class="input-group-text">&ell;</span></div>
+              </div>
+            </div>
+
+            <hr class="my-3">
+            <h3 class="h6 font-weight-bold text-dark mb-3">Data Terima Lapangan</h3>
+
+            <div class="form-row">
+              <div class="form-group col-md-4">
+                <label for="terima_volume" class="inc-label">Volume Terima</label>
+                <div class="input-group">
+                  <input type="number" step="0.01" class="form-control tabular-nums" id="terima_volume" name="terima_volume" value="{{ old('terima_volume') }}">
+                  <div class="input-group-append"><span class="input-group-text">&ell;</span></div>
+                </div>
+              </div>
+              <div class="form-group col-md-4">
+                <label for="terima_suhu" class="inc-label">Suhu Terima</label>
+                <input type="number" step="0.01" class="form-control tabular-nums" id="terima_suhu" name="terima_suhu" value="{{ old('terima_suhu') }}">
+              </div>
+              <div class="form-group col-md-4">
+                <label for="terima_density" class="inc-label">Density Terima</label>
+                <input type="number" step="0.001" class="form-control tabular-nums" id="terima_density" name="terima_density" value="{{ old('terima_density') }}">
+              </div>
+            </div>
+          </div>
+
+          <div class="px-4 py-3 bg-light border-top d-flex justify-content-end" style="gap: 10px;">
+            <a href="{{ route('incomings.index') }}" class="btn btn-outline-secondary font-weight-bold px-4" style="min-height: 46px; border-radius: 10px; display: inline-flex; align-items: center;">
+              Batal
+            </a>
+            <button type="submit" class="btn inc-btn-submit">
+              <i class="fas fa-save mr-1"></i> Simpan Penerimaan
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </form>
+</div>
 @endsection
 
 @push('script')
@@ -318,43 +369,31 @@
         }
 
         $(document).ready(function() {
-            /**
-             * Handle SO dropdown change — mengelola purchase_id dan so_order_trip_id
-             */
             $('#purchase_id').on('change', function() {
                 let selectedOption = $(this).find(':selected');
                 let type = selectedOption.data('type');
-                let val = $(this).val();
 
                 if (type === 'so_trip') {
-                    // SO Trip dipilih — set hidden so_order_trip_id, clear purchase_id value
                     let tripId = selectedOption.data('trip-id');
                     $('#so_order_trip_id').val(tripId);
-                    // Ubah name dropdown agar tidak mengirim purchase_id
                     $(this).attr('name', '_purchase_id_disabled');
 
-                    // Tampilkan info panel
                     let soNum = selectedOption.data('so-number');
                     let supplier = selectedOption.data('supplier');
                     let volume = parseFloat(selectedOption.data('volume')) || 0;
                     $('#so-trip-detail').text(`${soNum} | Supplier: ${supplier} | Volume: ${volume.toLocaleString('id-ID')} L`);
                     $('#so-trip-info').slideDown(200);
                 } else {
-                    // Legacy purchase dipilih atau kosong
                     $('#so_order_trip_id').val('');
                     $(this).attr('name', 'purchase_id');
                     $('#so-trip-info').slideUp(200);
                 }
             });
 
-            // Trigger on load for old() repopulation
             if ($('#purchase_id').val()) {
                 $('#purchase_id').trigger('change');
             }
 
-            /**
-             * Calculate volume aktual & losses/gain
-             */
             $('#stik_akhir, #stik_awal, #purchase_id').on('input change', function() {
                 let stik_akhir = parseFloat($('#stik_akhir').val()) || 0;
                 let stik_awal = parseFloat($('#stik_awal').val()) || 0;
@@ -362,11 +401,10 @@
                 let stok_akhir = stik_akhir * skala;
                 let stok_awal = stik_awal * skala;
                 let volume_aktual = stok_akhir - stok_awal;
-                $('#stok_awal').val(stok_awal.toFixed(2))
+                $('#stok_awal').val(stok_awal.toFixed(2));
                 $('#stok_akhir').val(stok_akhir.toFixed(2));
                 $('#penerimaan_real').val(volume_aktual.toFixed(2));
 
-                // Calculate losses/gain — support both legacy purchase and SO trip
                 let selectedSO = $('#purchase_id').find(':selected');
                 let expectedVolume = 0;
 
@@ -378,10 +416,9 @@
 
                 if (expectedVolume > 0) {
                     let diff = volume_aktual - expectedVolume;
-                    
                     let lgText = diff > 0 ? `Gain: +${diff.toFixed(2)} ℓ` : (diff < 0 ? `Loses: ${diff.toFixed(2)} ℓ` : `Loses/Gain: 0`);
                     let lgColor = diff > 0 ? 'text-success' : (diff < -6 ? 'text-danger' : 'text-primary');
-                    
+
                     if ($('#losses_gain_feedback').length === 0) {
                         $('#penerimaan_real').parent().after(`<div id="losses_gain_feedback" class="mt-2 font-weight-bold ${lgColor}">${lgText}</div>`);
                     } else {
@@ -392,22 +429,21 @@
                 }
             });
 
-            // Calculate density at 15C and Pertamax validity
             $('#terima_suhu, #terima_density').on('input', function() {
                 let suhu = parseFloat($('#terima_suhu').val());
                 let density = parseFloat($('#terima_density').val());
-                
+
                 if (!isNaN(suhu) && !isNaN(density)) {
                     let d15 = getDensity15C(density, suhu);
                     let isPertamax = density >= 0.700 && density <= 0.759;
-                    
+
                     let feedbackHtml = '';
                     if (isPertamax) {
-                        feedbackHtml = `<span class="text-success font-weight-bold"><i class="fas fa-check-circle"></i> Terindikasi Pertamax (Density 15°C: ${d15 ? d15.toFixed(4) : '-'})</span>`;
+                        feedbackHtml = `<span class="text-success font-weight-bold"><i class="fas fa-check-circle"></i> Terindikasi Pertamax (Density 15°C: ${d15 ? d15.toFixed(3) : '-'})</span>`;
                     } else {
                         feedbackHtml = `<span class="text-danger font-weight-bold"><i class="fas fa-times-circle"></i> Bukan Pertamax (Di luar rentang 0.700-0.759)</span>`;
                     }
-                    
+
                     if ($('#pertamax_feedback').length === 0) {
                         $('#terima_density').parent().after(`<div id="pertamax_feedback" class="mt-2">${feedbackHtml}</div>`);
                     } else {
@@ -418,18 +454,12 @@
                 }
             });
 
-            /**
-             * Form submit: pastikan purchase_id dikembalikan ke name yang benar
-             * jika user memilih SO trip, purchase_id harus dikosongkan
-             */
             $('form#insertForm').on('submit', function() {
                 let selectedType = $('#purchase_id').find(':selected').data('type');
                 if (selectedType === 'so_trip') {
-                    // Kosongkan purchase_id agar tidak dikirim, hanya so_order_trip_id
                     $('#purchase_id').attr('name', 'purchase_id').val('');
                 }
             });
-        })
+        });
     </script>
 @endpush
-
