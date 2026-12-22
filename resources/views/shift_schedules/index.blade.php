@@ -291,6 +291,8 @@
   </form>
 </div>
 
+@include('shift_schedules.partials._monthly_matrix')
+
 <div class="row">
   {{-- ======== TABEL KALENDER SHIFT / PRESENSI (KIRI/UTAMA) ======== --}}
   <div class="{{ $isInvestor ? 'col-lg-12' : 'col-lg-8' }} mb-4">

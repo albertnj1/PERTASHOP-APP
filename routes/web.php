@@ -102,6 +102,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::get('/investor/dashboard', [\App\Http\Controllers\InvestorDashboardController::class, 'index'])->name('investor.dashboard');
     Route::get('operator/performa', [OperatorProfileController::class, 'index'])->name('operator.performa');
     Route::get('operator/presensi', [OperatorProfileController::class, 'presensi'])->name('operator.presensi');
+    Route::post('operator/presensi', [OperatorProfileController::class, 'storePresensi'])->name('operator.presensi.store');
     Route::get('operator/slip-gaji/{payrollDetail}/export-pdf', [OperatorProfileController::class, 'exportSlipPdf'])->name('operator.slip-gaji.pdf');
 
     Route::resource('employee-loans', \App\Http\Controllers\EmployeeLoanController::class)->only(['index', 'create', 'store']);
@@ -158,6 +159,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         // Jadwal Shift
         Route::resource('shift-schedules', ShiftScheduleController::class)->only(['index', 'create', 'store', 'update', 'destroy']);
         Route::post('shift-schedules/bulk', [ShiftScheduleController::class, 'bulkStore'])->name('shift-schedules.bulk');
+        Route::post('shift-schedules/bulk-matrix', [ShiftScheduleController::class, 'bulkMatrixStore'])->name('shift-schedules.bulk-matrix');
         Route::post('shift-schedules/request-swap', [ShiftScheduleController::class, 'requestSwap'])->name('shift-schedules.request-swap');
         Route::post('shift-schedules/{shiftSchedule}/swap', [ShiftScheduleController::class, 'swap'])->name('shift-schedules.swap');
         Route::post('shift-swaps/{swap}/approve', [ShiftScheduleController::class, 'approveSwap'])->name('shift-swaps.approve');

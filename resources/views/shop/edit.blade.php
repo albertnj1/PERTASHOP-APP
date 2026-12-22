@@ -186,6 +186,51 @@
                             </div>
                         </div>
 
+                        <div class="form-group row">
+                            <label class="col-sm-4 col-form-label">Koordinat Lokasi GPS &amp; Radius Absen</label>
+                            <div class="col-sm-8">
+                                <div class="row">
+                                    <div class="col-md-4 mb-2">
+                                        <input type="text" name="latitude" id="shop_latitude" class="form-control @error('latitude') is-invalid @enderror"
+                                            placeholder="Latitude (contoh: -7.392145)" value="{{ old('latitude', $shop->latitude) }}">
+                                    </div>
+                                    <div class="col-md-4 mb-2">
+                                        <input type="text" name="longitude" id="shop_longitude" class="form-control @error('longitude') is-invalid @enderror"
+                                            placeholder="Longitude (contoh: 109.245123)" value="{{ old('longitude', $shop->longitude) }}">
+                                    </div>
+                                    <div class="col-md-4 mb-2">
+                                        <div class="input-group">
+                                            <input type="number" name="radius_absen_meter" class="form-control @error('radius_absen_meter') is-invalid @enderror"
+                                                min="10" max="5000" value="{{ old('radius_absen_meter', $shop->radius_absen_meter ?? 50) }}">
+                                            <div class="input-group-append"><span class="input-group-text">m</span></div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="d-flex flex-wrap align-items-center" style="gap: 8px;">
+                                    <button type="button" class="btn btn-sm btn-outline-success" onclick="ambilLokasiShop()">
+                                        <i class="fas fa-location-arrow mr-1"></i> Ambil Koordinat Lokasi Saat Ini
+                                    </button>
+                                    <small class="text-muted">Default radius presensi operator: <strong>50 meter</strong> dari titik Pertashop.</small>
+                                </div>
+                                @error('latitude')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                                @error('longitude')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                            </div>
+                        </div>
+                        <script>
+                        function ambilLokasiShop() {
+                            if (!navigator.geolocation) {
+                                alert('Browser tidak mendukung GPS.');
+                                return;
+                            }
+                            navigator.geolocation.getCurrentPosition(function(pos) {
+                                document.getElementById('shop_latitude').value = pos.coords.latitude.toFixed(7);
+                                document.getElementById('shop_longitude').value = pos.coords.longitude.toFixed(7);
+                            }, function(err) {
+                                alert('Gagal mengambil GPS: ' + err.message);
+                            }, { enableHighAccuracy: true, timeout: 10000 });
+                        }
+                        </script>
+
                         {{-- <div class="form-group row">
                             <label for="investors" class="col-sm-4 col-form-label">Investor</label>
                             <div class="col-sm-8">

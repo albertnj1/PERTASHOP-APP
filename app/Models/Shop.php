@@ -16,7 +16,28 @@ class Shop extends Model
 
     protected $casts = [
         'is_shift_based' => 'boolean',
+        'latitude' => 'float',
+        'longitude' => 'float',
+        'radius_absen_meter' => 'integer',
     ];
+
+    /**
+     * Hitung jarak (meter) menggunakan rumus Haversine ke koordinat Pertashop ini.
+     */
+    public function distanceMetersTo(float $lat, float $lng): ?int
+    {
+        if ($this->latitude === null || $this->longitude === null) {
+            return null;
+        }
+        $earthRadius = 6371000.0;
+        $dLat = deg2rad($lat - (float) $this->latitude);
+        $dLng = deg2rad($lng - (float) $this->longitude);
+        $a = sin($dLat / 2) * sin($dLat / 2)
+            + cos(deg2rad((float) $this->latitude)) * cos(deg2rad($lat))
+            * sin($dLng / 2) * sin($dLng / 2);
+        $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
+        return (int) round($earthRadius * $c);
+    }
 
     protected static function booted()
     {

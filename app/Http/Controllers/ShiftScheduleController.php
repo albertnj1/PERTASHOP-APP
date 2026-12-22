@@ -68,6 +68,21 @@ class ShiftScheduleController extends Controller
         $daysInMonth = Carbon::createFromDate($year, $month, 1)->daysInMonth;
         $days = collect(range(1, $daysInMonth))->map(fn ($d) => Carbon::createFromDate($year, $month, $d));
 
+        // Peta cepat [operator_id][Y-m-d] => ShiftSchedule untuk Matriks Jadwal 1 Bulan
+        $matrixMap = [];
+        $presensiSubmissions = collect();
+        foreach ($schedules as $dateStr => $dayList) {
+            foreach ($dayList as $sch) {
+                if (!isset($matrixMap[$sch->operator_id][$dateStr])) {
+                    $matrixMap[$sch->operator_id][$dateStr] = $sch;
+                }
+                if ($sch->foto_bukti || $sch->presensi_status) {
+                    $presensiSubmissions->push($sch);
+                }
+            }
+        }
+        $presensiSubmissions = $presensiSubmissions->sortByDesc('presensi_at')->values();
+
         return view('shift_schedules.index', compact(
             'shops',
             'selectedShop',
@@ -75,6 +90,8 @@ class ShiftScheduleController extends Controller
             'shiftConfig',
             'operators',
             'schedules',
+            'matrixMap',
+            'presensiSubmissions',
             'attendanceRecaps',
             'days',
             'selectedShopId',
@@ -82,6 +99,90 @@ class ShiftScheduleController extends Controller
             'year',
             'month',
         ));
+    }
+
+    /**
+     * Simpan Matriks Jadwal 1 Bulan (P, S, L, X, T) sekaligus oleh Super Admin / Admin.
+     */
+    public function bulkMatrixStore(Request $request)
+    {
+        self::ensureShiftScheduleSchema();
+        $this->abortIfInvestor('Investor hanya memiliki akses baca.');
+        if (Auth::user()->role === 'operator') {
+            abort(403, 'Hanya Super Admin atau Admin yang dapat mengatur jadwal bulanan.');
+        }
+
+        $validated = $request->validate([
+            'shop_id' => 'required|exists:shops,id',
+            'bulan' => ['required', 'regex:/^\d{4}-\d{2}$/'],
+            'matrix' => 'required|array',
+        ]);
+
+        $shopId = (int) $validated['shop_id'];
+        $savedCount = 0;
+
+        foreach ($validated['matrix'] as $opId => $dates) {
+            if (!is_array($dates)) {
+                continue;
+            }
+            $operator = Operator::where('id', (int) $opId)->where('shop_id', $shopId)->first();
+            if (!$operator) {
+                continue;
+            }
+
+            foreach ($dates as $dateStr => $codeRaw) {
+                if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $dateStr)) {
+                    continue;
+                }
+                $code = strtoupper(trim((string) $codeRaw));
+
+                $existing = ShiftSchedule::where('shop_id', $shopId)
+                    ->where('operator_id', $operator->id)
+                    ->whereDate('tanggal', $dateStr)
+                    ->first();
+
+                if ($code === '') {
+                    if ($existing && !$existing->foto_bukti && !$existing->presensi_status) {
+                        $existing->delete();
+                    }
+                    continue;
+                }
+
+                $meta = ShiftSchedule::metaForCode($code);
+                if (!$meta) {
+                    continue;
+                }
+
+                if ($existing) {
+                    $updateData = [
+                        'kode_shift' => $code,
+                        'shift_ke' => $meta['shift_ke'],
+                        'jam_mulai' => $meta['jam_mulai'],
+                        'jam_selesai' => $meta['jam_selesai'],
+                    ];
+                    if (!$existing->presensi_status && !$existing->foto_bukti) {
+                        $updateData['status'] = $meta['status'];
+                    }
+                    $existing->update($updateData);
+                } else {
+                    ShiftSchedule::create([
+                        'shop_id' => $shopId,
+                        'operator_id' => $operator->id,
+                        'tanggal' => $dateStr,
+                        'kode_shift' => $code,
+                        'shift_ke' => $meta['shift_ke'],
+                        'jam_mulai' => $meta['jam_mulai'],
+                        'jam_selesai' => $meta['jam_selesai'],
+                        'status' => $meta['status'],
+                    ]);
+                }
+                $savedCount++;
+            }
+        }
+
+        return redirect()
+            ->route('shift-schedules.index', ['shop_id' => $shopId, 'bulan' => $validated['bulan']])
+            ->with('success', "Matriks jadwal 1 bulan berhasil disimpan ({$savedCount} entri jadwal) dan langsung tampil di halaman presensi operator.");
     }
 
     /**
@@ -504,13 +605,38 @@ class ShiftScheduleController extends Controller
 
             if (Schema::hasTable('shift_schedules')) {
                 $schedCols = array_flip(Schema::getColumnListing('shift_schedules'));
-                if (!isset($schedCols['jam_mulai']) || !isset($schedCols['jam_selesai'])) {
+                $neededCols = ['jam_mulai', 'jam_selesai', 'kode_shift', 'presensi_status', 'foto_bukti', 'presensi_at', 'presensi_lat', 'presensi_lng', 'presensi_distance_m', 'presensi_catatan'];
+                if (count(array_diff($neededCols, array_keys($schedCols))) > 0) {
                     Schema::table('shift_schedules', function ($table) use ($schedCols) {
                         if (!isset($schedCols['jam_mulai'])) {
                             $table->time('jam_mulai')->nullable()->after('shift_ke');
                         }
                         if (!isset($schedCols['jam_selesai'])) {
                             $table->time('jam_selesai')->nullable()->after('jam_mulai');
+                        }
+                        if (!isset($schedCols['kode_shift'])) {
+                            $table->string('kode_shift', 5)->nullable();
+                        }
+                        if (!isset($schedCols['presensi_status'])) {
+                            $table->string('presensi_status', 30)->nullable();
+                        }
+                        if (!isset($schedCols['foto_bukti'])) {
+                            $table->string('foto_bukti', 255)->nullable();
+                        }
+                        if (!isset($schedCols['presensi_at'])) {
+                            $table->timestamp('presensi_at')->nullable();
+                        }
+                        if (!isset($schedCols['presensi_lat'])) {
+                            $table->decimal('presensi_lat', 10, 7)->nullable();
+                        }
+                        if (!isset($schedCols['presensi_lng'])) {
+                            $table->decimal('presensi_lng', 10, 7)->nullable();
+                        }
+                        if (!isset($schedCols['presensi_distance_m'])) {
+                            $table->integer('presensi_distance_m')->nullable();
+                        }
+                        if (!isset($schedCols['presensi_catatan'])) {
+                            $table->text('presensi_catatan')->nullable();
                         }
                     });
                 }

@@ -131,11 +131,15 @@ class ShopController extends Controller
             'skala' => 'required',
             'tanggal_mulai_operasional' => 'nullable|date',
             'is_shift_based' => 'nullable|boolean',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
+            'radius_absen_meter' => 'nullable|integer|min:10|max:5000',
         ]);
 
         if ($request->has('is_shift_based')) {
             $validated['is_shift_based'] = $request->boolean('is_shift_based');
         }
+        $validated['radius_absen_meter'] = (int) ($validated['radius_absen_meter'] ?? 50);
         $validated['total_investasi'] = $validated['modal_awal'];
 
         return $validated;
@@ -286,9 +290,20 @@ class ShopController extends Controller
         $checked = true;
 
         try {
-            if (Schema::hasTable('shops') && !Schema::hasColumn('shops', 'is_shift_based')) {
+            if (Schema::hasTable('shops')) {
                 Schema::table('shops', function ($table) {
-                    $table->boolean('is_shift_based')->nullable()->after('skala');
+                    if (!Schema::hasColumn('shops', 'is_shift_based')) {
+                        $table->boolean('is_shift_based')->nullable()->after('skala');
+                    }
+                    if (!Schema::hasColumn('shops', 'latitude')) {
+                        $table->decimal('latitude', 10, 7)->nullable();
+                    }
+                    if (!Schema::hasColumn('shops', 'longitude')) {
+                        $table->decimal('longitude', 10, 7)->nullable();
+                    }
+                    if (!Schema::hasColumn('shops', 'radius_absen_meter')) {
+                        $table->integer('radius_absen_meter')->default(50);
+                    }
                 });
             }
         } catch (\Throwable $e) {

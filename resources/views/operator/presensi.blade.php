@@ -179,6 +179,265 @@
   </div>
 </div>
 
+@if(session('success'))
+  <div class="alert alert-success alert-dismissible fade show" style="border-radius: 12px;">
+    <i class="fas fa-check-circle mr-1"></i> {{ session('success') }}
+    <button type="button" class="close" data-dismiss="alert"><span>&times;</span></button>
+  </div>
+@endif
+@if(session('error'))
+  <div class="alert alert-danger alert-dismissible fade show" style="border-radius: 12px;">
+    <i class="fas fa-exclamation-triangle mr-1"></i> {{ session('error') }}
+    <button type="button" class="close" data-dismiss="alert"><span>&times;</span></button>
+  </div>
+@endif
+@if($errors->any())
+  <div class="alert alert-danger" style="border-radius: 12px;">
+    <ul class="mb-0 pl-3">
+      @foreach($errors->all() as $err)
+        <li>{{ $err }}</li>
+      @endforeach
+    </ul>
+  </div>
+@endif
+
+{{-- ======== FORM PRESENSI REAL-TIME + FOTO + GPS RADIUS 50M ======== --}}
+@php
+  $shopCoordsOk = $operator->shop && $operator->shop->latitude !== null && $operator->shop->longitude !== null;
+  $shopLat = $operator->shop?->latitude;
+  $shopLng = $operator->shop?->longitude;
+  $shopRad = (int) ($operator->shop?->radius_absen_meter ?? 50);
+  $codeMetaMap = \App\Models\ShiftSchedule::SHIFT_CODES;
+  $dayInitials = [0 => 'M', 1 => 'S', 2 => 'S', 3 => 'R', 4 => 'K', 5 => 'J', 6 => 'S'];
+@endphp
+
+<div class="panel mb-4" style="border-radius: 18px; border: 1px solid #e2e8f0; background: #ffffff; overflow: hidden; box-shadow: 0 2px 10px rgba(15,23,42,0.04);">
+  <div class="px-4 py-3 d-flex flex-wrap align-items-center justify-content-between" style="background: #14261b; color: #ffffff;">
+    <div>
+      <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #a7f3d0;">Presensi Real-Time &amp; Lokasi GPS</div>
+      <h3 class="mb-0 mt-1" style="font-size: 16px; font-weight: 800; color: #ffffff;">Isi Daftar Hadir / Izin / Lembur / Training</h3>
+    </div>
+    <span class="badge badge-light px-3 py-2" style="font-size: 11.5px; font-weight: 700; color: #065f46;">
+      <i class="fas fa-map-marker-alt text-danger mr-1"></i> Radius Wajib: {{ $shopRad }} Meter
+    </span>
+  </div>
+
+  <div class="p-4">
+    <form method="POST" action="{{ route('operator.presensi.store') }}" enctype="multipart/form-data" id="form-operator-presensi">
+      @csrf
+      <input type="hidden" name="latitude" id="op-gps-lat" value="{{ old('latitude') }}">
+      <input type="hidden" name="longitude" id="op-gps-lng" value="{{ old('longitude') }}">
+
+      <div class="row">
+        <div class="col-md-4 mb-3">
+          <label class="font-weight-bold text-dark" style="font-size: 12.5px;">Tanggal</label>
+          <input type="date" name="tanggal" class="form-control" value="{{ old('tanggal', now()->format('Y-m-d')) }}" required style="min-height: 44px; border-radius: 8px;">
+        </div>
+
+        <div class="col-md-4 mb-3">
+          <label class="font-weight-bold text-dark" style="font-size: 12.5px;">Status Kehadiran</label>
+          <select name="presensi_status" id="op-presensi-status" class="form-control" required style="min-height: 44px; border-radius: 8px;">
+            <option value="hadir" {{ old('presensi_status') === 'hadir' ? 'selected' : '' }}>Hadir (Wajib Radius {{ $shopRad }}m)</option>
+            <option value="lembur" {{ old('presensi_status') === 'lembur' ? 'selected' : '' }}>Lembur (Wajib Radius {{ $shopRad }}m)</option>
+            <option value="izin" {{ old('presensi_status') === 'izin' ? 'selected' : '' }}>Izin</option>
+            <option value="training" {{ old('presensi_status') === 'training' ? 'selected' : '' }}>Training</option>
+          </select>
+        </div>
+
+        <div class="col-md-4 mb-3">
+          <label class="font-weight-bold text-dark" style="font-size: 12.5px;">Foto Bukti Kehadiran <span class="text-danger">*</span></label>
+          <input type="file" name="foto_bukti" id="op-foto-bukti" class="form-control-file" accept="image/*" capture="environment" required>
+          <small class="text-muted d-block mt-1">Format JPG/PNG (Maks 4 MB). Ambil foto di lokasi.</small>
+        </div>
+      </div>
+
+      <div class="row align-items-center">
+        <div class="col-md-7 mb-3">
+          <label class="font-weight-bold text-dark" style="font-size: 12.5px;">Keterangan / Catatan (Opsional)</label>
+          <input type="text" name="catatan" class="form-control" value="{{ old('catatan') }}" placeholder="Contoh: Shift pagi siap bertugas / surat izin sakit" style="min-height: 44px; border-radius: 8px;">
+        </div>
+        <div class="col-md-5 mb-3">
+          <div id="op-gps-box" class="p-2 px-3 rounded border" style="background: #f8fafc; font-size: 12px;">
+            <div class="d-flex align-items-center justify-content-between">
+              <strong id="op-gps-status"><i class="fas fa-spinner fa-spin mr-1"></i> Mengambil lokasi GPS...</strong>
+              <button type="button" class="btn btn-xs btn-outline-primary py-0 px-2" onclick="refreshOperatorGps()">Refresh GPS</button>
+            </div>
+            <div id="op-gps-detail" class="text-muted mt-1">Pastikan izin lokasi (GPS) aktif di browser.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap align-items-center justify-content-between" style="gap: 12px;">
+        <div id="op-foto-preview-wrap" class="d-none">
+          <img id="op-foto-preview" src="#" alt="Pratinjau Foto" class="img-thumbnail" style="max-height: 110px;">
+        </div>
+        <button type="submit" id="op-btn-submit-presensi" class="btn font-weight-bold px-4 ml-auto" style="background: #047857; color: #ffffff; border-radius: 10px; min-height: 44px;">
+          <i class="fas fa-camera mr-1"></i> Kirim Presensi &amp; Foto Bukti
+        </button>
+      </div>
+    </form>
+
+    @if($todaySchedule && $todaySchedule->foto_bukti)
+      <div class="mt-3 pt-3 border-top">
+        <div class="font-weight-bold text-dark mb-2" style="font-size: 13px;">Bukti Presensi Hari Ini ({{ strtoupper($todaySchedule->presensi_status ?? $todaySchedule->status) }}):</div>
+        <div class="d-inline-block border rounded overflow-hidden" style="max-width: 320px; background: #f8fafc;">
+          <a href="{{ route('storage.file', ['path' => $todaySchedule->foto_bukti]) }}" target="_blank">
+            <img src="{{ route('storage.file', ['path' => $todaySchedule->foto_bukti]) }}" alt="Bukti Presensi Hari Ini" style="width: 100%; max-height: 200px; object-fit: cover;">
+          </a>
+          <div class="p-2" style="font-size: 11.5px; color: #334155;">
+            <div><i class="fas fa-clock text-primary mr-1"></i> <strong>Real-Time:</strong> {{ $todaySchedule->presensi_at ? $todaySchedule->presensi_at->timezone('Asia/Jakarta')->format('d M Y, H:i:s') . ' WIB' : '-' }}</div>
+            <div class="mt-1">
+              <i class="fas fa-map-marker-alt text-danger mr-1"></i> <strong>Real Location:</strong>
+              @if($todaySchedule->presensi_lat !== null && $todaySchedule->presensi_lng !== null)
+                {{ number_format((float) $todaySchedule->presensi_lat, 6, '.', '') }}, {{ number_format((float) $todaySchedule->presensi_lng, 6, '.', '') }}
+                @if($todaySchedule->presensi_distance_m !== null)
+                  <span class="badge {{ $todaySchedule->presensi_distance_m <= $shopRad ? 'badge-success' : 'badge-danger' }}">{{ $todaySchedule->presensi_distance_m }} m</span>
+                @endif
+              @else
+                -
+              @endif
+            </div>
+          </div>
+        </div>
+      </div>
+    @endif
+  </div>
+</div>
+
+{{-- ======== JADWAL 1 BULAN SAYA (DARI SUPER ADMIN) ======== --}}
+<div class="panel mb-4" style="border-radius: 18px; border: 1px solid #e2e8f0; background: #ffffff; overflow: hidden;">
+  <div class="px-4 py-3 border-bottom d-flex flex-wrap align-items-center justify-content-between" style="background: #f8fafc; gap: 10px;">
+    <div class="font-weight-bold text-dark" style="font-size: 15px;">
+      <i class="fas fa-calendar-week text-success mr-2"></i>Jadwal Shift Saya &mdash; {{ \Carbon\Carbon::createFromDate($year, $month, 1)->translatedFormat('F Y') }}
+    </div>
+    <div class="d-flex flex-wrap align-items-center" style="gap: 10px; font-size: 11.5px;">
+      @foreach($codeMetaMap as $cKey => $cMeta)
+        <span class="d-inline-flex align-items-center" style="gap: 4px;">
+          <span class="px-2 py-0 rounded font-weight-bold" style="background: {{ $cMeta['bg'] }}; color: {{ $cMeta['fg'] }}; border: 1px solid #cbd5e1;">{{ $cKey }}</span>
+          <span>{{ $cMeta['label'] }}</span>
+        </span>
+      @endforeach
+    </div>
+  </div>
+  <div class="table-responsive p-3">
+    <table class="table table-bordered table-sm mb-0 text-center" style="font-size: 11.5px;">
+      <thead>
+        <tr style="background: #f8fafc;">
+          @foreach($days as $d)
+            @php $isSun = $d->dayOfWeek === 0; @endphp
+            <th class="{{ $isSun ? 'text-danger' : '' }}" style="min-width: 30px; {{ $isSun ? 'background:#fef2f2;' : '' }}">{{ $dayInitials[$d->dayOfWeek] ?? '' }}</th>
+          @endforeach
+        </tr>
+        <tr style="background: #f1f5f9;">
+          @foreach($days as $d)
+            @php $isSun = $d->dayOfWeek === 0; @endphp
+            <th class="{{ $isSun ? 'text-danger' : '' }}" style="{{ $isSun ? 'background:#fef2f2;' : '' }}">{{ $d->day }}</th>
+          @endforeach
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          @foreach($days as $d)
+            @php
+              $sch = $monthScheduleByDate->get($d->format('Y-m-d'));
+              $code = $sch ? $sch->resolvedCode() : '';
+              $meta = $code ? ($codeMetaMap[$code] ?? null) : null;
+            @endphp
+            <td style="font-weight: 800; {{ $meta ? 'background:' . $meta['bg'] . '; color:' . $meta['fg'] . ';' : 'color:#94a3b8;' }}"
+              title="{{ $d->format('d/m/Y') }}{{ $meta ? ' - ' . $meta['desc'] : '' }}">
+              {{ $code ?: '-' }}
+            </td>
+          @endforeach
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+(function() {
+  const shopHasCoords = @json($shopCoordsOk);
+  const shopLat = @json($shopLat);
+  const shopLng = @json($shopLng);
+  const shopRad = @json($shopRad);
+  let lastDist = null;
+
+  function haversineMeters(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const toRad = x => x * Math.PI / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+              Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+              Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+  }
+
+  function updateRadiusGuard() {
+    const statusSel = document.getElementById('op-presensi-status');
+    const submitBtn = document.getElementById('op-btn-submit-presensi');
+    const needRadius = statusSel && (statusSel.value === 'hadir' || statusSel.value === 'lembur');
+    if (!submitBtn) return;
+    if (needRadius && shopHasCoords && lastDist !== null && lastDist > shopRad) {
+      submitBtn.disabled = true;
+      submitBtn.title = 'Anda berada di luar radius ' + shopRad + ' meter dari Pertashop.';
+    } else {
+      submitBtn.disabled = false;
+      submitBtn.title = '';
+    }
+  }
+
+  window.refreshOperatorGps = function() {
+    const statusEl = document.getElementById('op-gps-status');
+    const detailEl = document.getElementById('op-gps-detail');
+    if (!navigator.geolocation) {
+      statusEl.innerHTML = '<span class="text-danger">Browser tidak mendukung GPS</span>';
+      return;
+    }
+    statusEl.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Mengambil lokasi GPS...';
+    navigator.geolocation.getCurrentPosition(function(pos) {
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+      document.getElementById('op-gps-lat').value = lat.toFixed(7);
+      document.getElementById('op-gps-lng').value = lng.toFixed(7);
+
+      if (shopHasCoords) {
+        lastDist = haversineMeters(lat, lng, Number(shopLat), Number(shopLng));
+        const ok = lastDist <= shopRad;
+        statusEl.innerHTML = ok
+          ? '<span class="text-success"><i class="fas fa-check-circle mr-1"></i> Dalam Radius (' + lastDist + ' m)</span>'
+          : '<span class="text-danger"><i class="fas fa-times-circle mr-1"></i> Di Luar Radius (' + lastDist + ' m &gt; ' + shopRad + ' m)</span>';
+        detailEl.textContent = 'Koordinat Anda: ' + lat.toFixed(6) + ', ' + lng.toFixed(6);
+      } else {
+        statusEl.innerHTML = '<span class="text-warning"><i class="fas fa-exclamation-triangle mr-1"></i> GPS Terbaca (Titik Pertashop belum diset)</span>';
+        detailEl.textContent = 'Koordinat Anda: ' + lat.toFixed(6) + ', ' + lng.toFixed(6);
+      }
+      updateRadiusGuard();
+    }, function(err) {
+      statusEl.innerHTML = '<span class="text-danger"><i class="fas fa-exclamation-circle mr-1"></i> GPS Gagal: ' + err.message + '</span>';
+      detailEl.textContent = 'Aktifkan izin lokasi di browser lalu klik Refresh GPS.';
+    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+  };
+
+  document.getElementById('op-presensi-status')?.addEventListener('change', updateRadiusGuard);
+  document.getElementById('op-foto-bukti')?.addEventListener('change', function(e) {
+    const f = e.target.files && e.target.files[0];
+    const wrap = document.getElementById('op-foto-preview-wrap');
+    const img = document.getElementById('op-foto-preview');
+    if (f && wrap && img) {
+      img.src = URL.createObjectURL(f);
+      wrap.classList.remove('d-none');
+    }
+  });
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', window.refreshOperatorGps);
+  } else {
+    window.refreshOperatorGps();
+  }
+})();
+</script>
+
 {{-- ======== STATISTIK BULANAN ======== --}}
 <div class="row kpi-row mb-3">
   <div class="col-6 col-sm-6 col-lg-3 mb-2 px-1 px-sm-2">
@@ -323,7 +582,20 @@
                   </span>
                 </td>
                 <td style="font-size: 12.5px; color: #334155;">
-                  {{ $sched->keterangan ?: '-' }}
+                  <div>{{ $sched->presensi_catatan ?: ($sched->keterangan ?: '-') }}</div>
+                  @if($sched->foto_bukti)
+                    <div class="mt-2 d-inline-block border rounded overflow-hidden" style="max-width: 190px; background: #f8fafc;">
+                      <a href="{{ route('storage.file', ['path' => $sched->foto_bukti]) }}" target="_blank">
+                        <img src="{{ route('storage.file', ['path' => $sched->foto_bukti]) }}" alt="Bukti Presensi" style="width: 100%; height: 90px; object-fit: cover;">
+                      </a>
+                      <div class="p-1 px-2" style="font-size: 10.5px; color: #475569;">
+                        <div><i class="fas fa-clock text-primary mr-1"></i>{{ $sched->presensi_at ? $sched->presensi_at->timezone('Asia/Jakarta')->format('d/m H:i') : '-' }}</div>
+                        @if($sched->presensi_lat !== null && $sched->presensi_lng !== null)
+                          <div><i class="fas fa-map-marker-alt text-danger mr-1"></i>{{ $sched->presensi_distance_m !== null ? $sched->presensi_distance_m . ' m' : 'GPS OK' }}</div>
+                        @endif
+                      </div>
+                    </div>
+                  @endif
                 </td>
               </tr>
             @empty
