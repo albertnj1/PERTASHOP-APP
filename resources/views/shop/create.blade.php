@@ -201,15 +201,47 @@
                                         </div>
                                     </div>
                                 </div>
+                                <div class="mb-2">
+                                    <div class="input-group input-group-sm">
+                                        <input type="text" id="shop_gmaps_paste" class="form-control"
+                                            placeholder="Tempel koordinat (-7.451234, 109.245678) atau link Google Maps di sini..."
+                                            oninput="parseGmapsShopCoords(this.value)">
+                                        <div class="input-group-append">
+                                            <a href="https://maps.google.com" target="_blank" class="btn btn-outline-primary">
+                                                <i class="fas fa-map-marked-alt mr-1"></i> Buka Google Maps
+                                            </a>
+                                        </div>
+                                    </div>
+                                </div>
                                 <div class="d-flex flex-wrap align-items-center" style="gap: 8px;">
                                     <button type="button" class="btn btn-sm btn-outline-success" onclick="ambilLokasiShop()">
                                         <i class="fas fa-location-arrow mr-1"></i> Ambil Koordinat Lokasi Saat Ini
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="cekTitikGmapsShop()">
+                                        <i class="fas fa-external-link-alt mr-1"></i> Cek Titik di Google Maps
                                     </button>
                                     <small class="text-muted">Default radius presensi operator: <strong>50 meter</strong> dari titik Pertashop.</small>
                                 </div>
                             </div>
                         </div>
                         <script>
+                        function parseGmapsShopCoords(raw) {
+                            if (!raw) return;
+                            const m = String(raw).match(/(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/);
+                            if (m) {
+                                document.getElementById('shop_latitude').value = parseFloat(m[1]).toFixed(7);
+                                document.getElementById('shop_longitude').value = parseFloat(m[2]).toFixed(7);
+                            }
+                        }
+                        function cekTitikGmapsShop() {
+                            const lat = document.getElementById('shop_latitude').value.trim();
+                            const lng = document.getElementById('shop_longitude').value.trim();
+                            if (!lat || !lng) {
+                                alert('Isi Latitude dan Longitude terlebih dahulu.');
+                                return;
+                            }
+                            window.open('https://maps.google.com/?q=' + encodeURIComponent(lat + ',' + lng), '_blank');
+                        }
                         function ambilLokasiShop() {
                             if (!navigator.geolocation) {
                                 alert('Browser tidak mendukung GPS.');
