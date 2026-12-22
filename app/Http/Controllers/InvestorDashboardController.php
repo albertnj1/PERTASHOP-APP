@@ -26,7 +26,10 @@ class InvestorDashboardController extends Controller
      */
     public function index(Request $request)
     {
-        $user = Auth::user() ?? \App\Models\User::first();
+        $user = Auth::user();
+        if (!$user || $user->role === 'operator') {
+            abort(403, 'Halaman ini hanya untuk Investor dan Admin.');
+        }
         $shops = $this->ownershipService->getAccessibleShops($user);
         $accessibleShopIds = $shops->pluck('id')->toArray();
 

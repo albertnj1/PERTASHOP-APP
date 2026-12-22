@@ -149,10 +149,11 @@ class RunningPayrollAndProfitTest extends TestCase
         $this->assertEquals(100000.0, $opData['potongan_kasbon']);
         $this->assertGreaterThan(0.0, $opData['thp']);
 
-        // Operator Dashboard renders live breakdown
+        // Operator Dashboard renders live breakdown, and Operator cannot open /investor/dashboard
         $opRes = $this->actingAs($this->operatorUser)->get(route('dashboard'));
         $opRes->assertOk();
         $opRes->assertSee('Gaji Berjalan Bulan Ini');
+        $this->actingAs($this->operatorUser)->get(route('investor.dashboard'))->assertStatus(403);
 
         // Investor Dashboard (/investor/dashboard & /dashboard) renders Gaji Berjalan & Laba Berjalan Perusahaan
         $this->flushSession();

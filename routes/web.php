@@ -98,8 +98,6 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::post('/payrolls/aggregation/approve', [\App\Http\Controllers\PayrollAggregationController::class, 'approve'])->name('payrolls.aggregation.approve');
     Route::get('/payrolls/aggregation/slip/{detailId}', [\App\Http\Controllers\PayrollAggregationController::class, 'exportSlipPdf'])->name('payrolls.aggregation.slip');
 
-    // ── Fase D.2 — Investor Financial Dashboard ───────────────────────────────
-    Route::get('/investor/dashboard', [\App\Http\Controllers\InvestorDashboardController::class, 'index'])->name('investor.dashboard');
     Route::get('operator/performa', [OperatorProfileController::class, 'index'])->name('operator.performa');
     Route::get('operator/presensi', [OperatorProfileController::class, 'presensi'])->name('operator.presensi');
     Route::post('operator/presensi', [OperatorProfileController::class, 'storePresensi'])->name('operator.presensi.store');
@@ -135,6 +133,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     })->name('csrf.refresh');
 
     Route::middleware('role:super-admin,admin,investor')->group(function () {
+        Route::get('/investor/dashboard', [\App\Http\Controllers\InvestorDashboardController::class, 'index'])->name('investor.dashboard');
         Route::resources([
             'shops' => ShopController::class,
             'operators' => OperatorController::class,
