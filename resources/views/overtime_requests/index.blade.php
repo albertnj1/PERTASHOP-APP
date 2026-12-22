@@ -2,315 +2,497 @@
 
 @section('title', $isOperator ? 'Izin Lembur Saya' : 'Lembur & Approval Operator')
 
+@push('style')
+<style>
+  .ot-masthead {
+    background: #14261b;
+    color: #ffffff;
+    border-radius: 14px;
+    padding: 20px 24px;
+    box-shadow: 0 4px 16px rgba(20, 38, 27, 0.14);
+  }
+  .ot-masthead .ot-kicker {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #a7f3d0;
+  }
+  .ot-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .ot-filter-bar .form-control {
+    height: 42px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.96);
+    color: #0f172a;
+    font-size: 13px;
+    font-weight: 600;
+    width: auto;
+    min-width: 150px;
+  }
+  .ot-btn-filter {
+    height: 42px;
+    padding: 0 18px;
+    border-radius: 8px;
+    background: #047857;
+    border: 1px solid #10b981;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+    transition: background-color 0.15s ease;
+  }
+  .ot-btn-filter:hover {
+    background: #065f46;
+    color: #ffffff;
+  }
+  .ot-kpi-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 16px 18px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    height: 100%;
+  }
+  .ot-kpi-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #64748b;
+  }
+  .ot-kpi-value {
+    font-size: 24px;
+    font-weight: 800;
+    color: #0f172a;
+    margin-top: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+  .ot-kpi-sub {
+    font-size: 12px;
+    color: #64748b;
+    margin-top: 2px;
+  }
+  .ot-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    overflow: hidden;
+  }
+  .ot-card-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid #e2e8f0;
+    background: #f8fafc;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .ot-card-title {
+    font-size: 15px;
+    font-weight: 800;
+    color: #0f172a;
+    margin: 0;
+  }
+  .ot-form-control {
+    min-height: 44px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    font-size: 13.5px;
+  }
+  .ot-form-control:focus {
+    border-color: #047857;
+    box-shadow: 0 0 0 3px rgba(4, 120, 87, 0.14);
+  }
+  .ot-btn-primary {
+    min-height: 44px;
+    border-radius: 8px;
+    background: #047857;
+    border-color: #047857;
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 13.5px;
+  }
+  .ot-btn-primary:hover {
+    background: #065f46;
+    border-color: #065f46;
+    color: #ffffff;
+  }
+  .ot-table th {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #64748b;
+    background: #f8fafc;
+    border-top: 0;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 12px 16px;
+    white-space: nowrap;
+  }
+  .ot-table td {
+    padding: 14px 16px;
+    vertical-align: middle;
+    border-top: 1px solid #f1f5f9;
+    font-size: 13.5px;
+    color: #1e293b;
+  }
+  .ot-table tbody tr:hover {
+    background: #f8fafc;
+  }
+  .ot-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 9999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .ot-badge-approved { background: #d1fae5; color: #065f46; }
+  .ot-badge-pending  { background: #fef3c7; color: #92400e; }
+  .ot-badge-rejected { background: #fee2e2; color: #991b1b; }
+  .ot-source-tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .ot-source-admin { background: #e2e8f0; color: #334155; }
+  .ot-source-op    { background: #dbeafe; color: #1e40af; }
+  .ot-policy-alert {
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    color: #78350f;
+    border-radius: 12px;
+    padding: 13px 18px;
+    font-size: 13.5px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .tabular-nums { font-variant-numeric: tabular-nums; }
+</style>
+@endpush
+
 @section('content')
-<div class="space-y-6">
-    <!-- Header -->
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-            <h1 class="text-2xl font-bold tracking-tight text-slate-900">
-                {{ $isOperator ? 'Izin Lembur Saya' : 'Lembur & Approval Operator' }}
-            </h1>
-            <p class="text-sm text-slate-500 mt-1">
-                @if($isOperator)
-                    Ajukan izin lembur ke Super Admin atau pantau penugasan lembur yang diberikan untuk Anda.
-                @else
-                    Tugaskan lembur langsung kepada operator atau setujui pengajuan izin lembur dari operator.
-                @endif
-            </p>
-        </div>
+<div class="container-fluid py-2">
+  {{-- Masthead --}}
+  <div class="ot-masthead mb-3">
+    <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between" style="gap: 16px;">
+      <div>
+        <div class="ot-kicker">{{ $isOperator ? 'Personal Operator' : 'Human Resource & Payroll' }}</div>
+        <h1 class="mb-1 mt-1" style="font-size: 22px; font-weight: 800; color: #ffffff;">
+          {{ $isOperator ? 'Izin Lembur Saya' : 'Lembur & Approval Operator' }}
+        </h1>
+        <p class="mb-0" style="font-size: 13px; color: #cbd5e1;">
+          @if($isOperator)
+            Ajukan izin lembur ke Super Admin atau pantau penugasan lembur yang diberikan untuk Anda.
+          @else
+            Tugaskan lembur langsung kepada operator atau setujui pengajuan izin lembur dari operator.
+          @endif
+        </p>
+      </div>
 
-        <form method="GET" action="{{ route('overtime-requests.index') }}" class="flex flex-wrap items-center gap-2">
-            <input type="month" name="bulan" value="{{ $selectedMonth }}"
-                class="h-11 px-3 rounded-lg border border-slate-200 bg-white text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-600">
+      <form method="GET" action="{{ route('overtime-requests.index') }}" class="ot-filter-bar">
+        <input type="month" name="bulan" value="{{ $selectedMonth }}" class="form-control">
 
-            @if(!$isOperator)
-                <select name="shop_id"
-                    class="h-11 px-3 rounded-lg border border-slate-200 bg-white text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-600">
-                    <option value="all" {{ $selectedShopId === 'all' ? 'selected' : '' }}>Semua Pertashop</option>
-                    @foreach($shops as $shop)
-                        <option value="{{ $shop->id }}" {{ (string) $selectedShopId === (string) $shop->id ? 'selected' : '' }}>
-                            {{ $shop->nama }}
-                        </option>
-                    @endforeach
-                </select>
+        @if(!$isOperator)
+          <select name="shop_id" class="form-control">
+            <option value="all" {{ $selectedShopId === 'all' ? 'selected' : '' }}>Semua Pertashop</option>
+            @foreach($shops as $shop)
+              <option value="{{ $shop->id }}" {{ (string) $selectedShopId === (string) $shop->id ? 'selected' : '' }}>
+                {{ $shop->nama }}
+              </option>
+            @endforeach
+          </select>
 
-                <select name="status"
-                    class="h-11 px-3 rounded-lg border border-slate-200 bg-white text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-600">
-                    <option value="all" {{ $selectedStatus === 'all' ? 'selected' : '' }}>Semua Status</option>
-                    <option value="pending" {{ $selectedStatus === 'pending' ? 'selected' : '' }}>Menunggu</option>
-                    <option value="approved" {{ $selectedStatus === 'approved' ? 'selected' : '' }}>Disetujui</option>
-                    <option value="rejected" {{ $selectedStatus === 'rejected' ? 'selected' : '' }}>Ditolak</option>
-                </select>
-            @endif
-
-            <button type="submit"
-                class="h-11 px-4 rounded-lg bg-[#14261b] text-white text-sm font-semibold hover:bg-emerald-950 transition focus:outline-none focus:ring-2 focus:ring-emerald-600">
-                Tampilkan
-            </button>
-        </form>
-    </div>
-
-    <!-- Aturan Kebijakan Lembur -->
-    <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 flex items-start gap-3">
-        <i class="fas fa-circle-info mt-0.5 text-amber-600"></i>
-        <div>
-            <span class="font-semibold">Ketentuan Perhitungan Lembur:</span>
-            Bekerja melebihi 8 jam tanpa penugasan dari Super Admin atau pengajuan izin lembur yang disetujui <strong>tidak dihitung sebagai lembur</strong> pada sistem penggajian. Hanya lembur berstatus <strong>Disetujui</strong> yang masuk ke slip gaji.
-        </div>
-    </div>
-
-    @if(session('success'))
-        <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-            {{ session('success') }}
-        </div>
-    @endif
-
-    @if(session('error'))
-        <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
-            {{ session('error') }}
-        </div>
-    @endif
-
-    @if($errors->any())
-        <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-            <ul class="list-disc pl-5 space-y-1">
-                @foreach($errors->all() as $err)
-                    <li>{{ $err }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
-
-    <!-- Ringkasan KPI -->
-    @php
-        $approvedRequests = $requests->where('status', 'approved');
-        $totalApprovedHours = (float) $approvedRequests->sum('jam_lembur');
-        $totalPending = $requests->where('status', 'pending')->count();
-        $totalRejected = $requests->where('status', 'rejected')->count();
-    @endphp
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="bg-white rounded-xl border border-slate-200 p-4">
-            <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Catatan</div>
-            <div class="mt-2 text-2xl font-bold text-slate-900 tabular-nums">{{ $requests->count() }}</div>
-            <div class="text-xs text-slate-500 mt-1">Periode {{ $selectedMonth }}</div>
-        </div>
-        <div class="bg-white rounded-xl border border-slate-200 p-4">
-            <div class="text-xs font-semibold uppercase tracking-wider text-amber-600">Menunggu Approval</div>
-            <div class="mt-2 text-2xl font-bold text-amber-700 tabular-nums">{{ $totalPending }}</div>
-            <div class="text-xs text-slate-500 mt-1">Perlu keputusan Super Admin</div>
-        </div>
-        <div class="bg-white rounded-xl border border-slate-200 p-4">
-            <div class="text-xs font-semibold uppercase tracking-wider text-emerald-700">Disetujui</div>
-            <div class="mt-2 text-2xl font-bold text-emerald-700 tabular-nums">{{ $approvedRequests->count() }}</div>
-            <div class="text-xs text-slate-500 mt-1">Masuk hitungan payroll</div>
-        </div>
-        <div class="bg-white rounded-xl border border-slate-200 p-4">
-            <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Jam Disetujui</div>
-            <div class="mt-2 text-2xl font-bold text-slate-900 tabular-nums">{{ number_format($totalApprovedHours, 1, ',', '.') }} jam</div>
-            <div class="text-xs text-slate-500 mt-1">Ditolak: {{ $totalRejected }}</div>
-        </div>
-    </div>
-
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <!-- Form Pengajuan (Operator) atau Penugasan Langsung (Super Admin) -->
-        @if($isOperator || in_array(auth()->user()->role, ['super-admin', 'super_admin', 'superadmin'], true))
-            <div class="bg-white rounded-xl border border-slate-200 p-5 h-fit">
-                <h2 class="text-base font-bold text-slate-900 mb-1">
-                    {{ $isOperator ? 'Ajukan Izin Lembur' : 'Tugaskan Lembur Operator' }}
-                </h2>
-                <p class="text-xs text-slate-500 mb-4">
-                    @if($isOperator)
-                        Pengajuan akan berstatus Menunggu hingga disetujui Super Admin.
-                    @else
-                        Penugasan dari Super Admin otomatis berstatus Disetujui dan dihitung di payroll.
-                    @endif
-                </p>
-
-                <form method="POST" action="{{ route('overtime-requests.store') }}" class="space-y-4">
-                    @csrf
-
-                    @if(!$isOperator)
-                        <div>
-                            <label for="operator_id" class="block text-xs font-semibold text-slate-700 mb-1">Pilih Operator</label>
-                            <select id="operator_id" name="operator_id" required
-                                class="w-full h-11 px-3 rounded-lg border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600">
-                                <option value="">-- Pilih Operator --</option>
-                                @foreach($operators as $op)
-                                    <option value="{{ $op->id }}" {{ old('operator_id') == $op->id ? 'selected' : '' }}>
-                                        {{ $op->user->name ?? 'Operator #' . $op->id }} ({{ $op->shop->nama ?? '-' }})
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
-                    @endif
-
-                    <div>
-                        <label for="tanggal" class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Lembur</label>
-                        <input id="tanggal" type="date" name="tanggal" value="{{ old('tanggal', now()->format('Y-m-d')) }}" required
-                            class="w-full h-11 px-3 rounded-lg border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600">
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label for="jam_lembur" class="block text-xs font-semibold text-slate-700 mb-1">Durasi (Jam)</label>
-                            <input id="jam_lembur" type="number" name="jam_lembur" step="0.5" min="0.5" max="16"
-                                value="{{ old('jam_lembur', '2') }}" required
-                                class="w-full h-11 px-3 rounded-lg border border-slate-200 bg-white text-sm text-slate-800 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-600">
-                        </div>
-
-                        <div>
-                            <label for="jenis" class="block text-xs font-semibold text-slate-700 mb-1">Jenis Lembur</label>
-                            <select id="jenis" name="jenis" required
-                                class="w-full h-11 px-3 rounded-lg border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600">
-                                <option value="biasa" {{ old('jenis') === 'biasa' ? 'selected' : '' }}>Lembur Biasa</option>
-                                <option value="hari_raya" {{ old('jenis') === 'hari_raya' ? 'selected' : '' }}>Hari Raya</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div>
-                        <label for="alasan" class="block text-xs font-semibold text-slate-700 mb-1">
-                            {{ $isOperator ? 'Alasan / Keperluan Lembur' : 'Catatan Penugasan (Opsional)' }}
-                        </label>
-                        <textarea id="alasan" name="alasan" rows="3" {{ $isOperator ? 'required' : '' }}
-                            placeholder="{{ $isOperator ? 'Contoh: Pengganti shift malam / bongkar BBM' : 'Contoh: Tugas piket tambahan tutup buku' }}"
-                            class="w-full p-3 rounded-lg border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600">{{ old('alasan') }}</textarea>
-                    </div>
-
-                    <button type="submit"
-                        class="w-full h-11 rounded-lg bg-[#047857] text-white text-sm font-semibold hover:bg-emerald-800 transition focus:outline-none focus:ring-2 focus:ring-emerald-600">
-                        {{ $isOperator ? 'Kirim Pengajuan Lembur' : 'Simpan Penugasan Lembur' }}
-                    </button>
-                </form>
-            </div>
+          <select name="status" class="form-control">
+            <option value="all" {{ $selectedStatus === 'all' ? 'selected' : '' }}>Semua Status</option>
+            <option value="pending" {{ $selectedStatus === 'pending' ? 'selected' : '' }}>Menunggu</option>
+            <option value="approved" {{ $selectedStatus === 'approved' ? 'selected' : '' }}>Disetujui</option>
+            <option value="rejected" {{ $selectedStatus === 'rejected' ? 'selected' : '' }}>Ditolak</option>
+          </select>
         @endif
 
-        <!-- Tabel Daftar Lembur -->
-        <div class="{{ ($isOperator || in_array(auth()->user()->role, ['super-admin', 'super_admin', 'superadmin'], true)) ? 'lg:col-span-2' : 'lg:col-span-3' }} bg-white rounded-xl border border-slate-200 overflow-hidden">
-            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-                <h2 class="text-base font-bold text-slate-900">
-                    {{ $isOperator ? 'Riwayat Izin & Penugasan Lembur' : 'Daftar Pengajuan & Penugasan Lembur' }}
-                </h2>
-                <span class="text-xs font-medium text-slate-500">{{ $requests->count() }} data</span>
-            </div>
-
-            <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-slate-200 text-sm">
-                    <thead class="bg-slate-50">
-                        <tr>
-                            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Tanggal</th>
-                            @if(!$isOperator)
-                                <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Operator / Cabang</th>
-                            @endif
-                            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Durasi & Jenis</th>
-                            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Sumber & Keterangan</th>
-                            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Status</th>
-                            <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-200 bg-white">
-                        @forelse($requests as $item)
-                            <tr class="hover:bg-slate-50/70">
-                                <td class="px-4 py-3.5 whitespace-nowrap font-medium text-slate-900 tabular-nums">
-                                    {{ $item->tanggal ? $item->tanggal->format('d/m/Y') : '-' }}
-                                </td>
-
-                                @if(!$isOperator)
-                                    <td class="px-4 py-3.5">
-                                        <div class="font-semibold text-slate-900">{{ $item->operator->user->name ?? 'Operator #' . $item->operator_id }}</div>
-                                        <div class="text-xs text-slate-500">{{ $item->shop->nama ?? '-' }}</div>
-                                    </td>
-                                @endif
-
-                                <td class="px-4 py-3.5 whitespace-nowrap">
-                                    <div class="font-bold text-slate-900 tabular-nums">{{ number_format((float) $item->jam_lembur, 1, ',', '.') }} jam</div>
-                                    <div class="text-xs text-slate-500">
-                                        {{ $item->jenis === 'hari_raya' ? 'Hari Raya' : 'Lembur Biasa' }}
-                                    </div>
-                                </td>
-
-                                <td class="px-4 py-3.5 max-w-xs">
-                                    <div class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold {{ $item->sumber === 'penugasan_admin' ? 'bg-slate-100 text-slate-700' : 'bg-blue-50 text-blue-700' }} mb-1">
-                                        {{ $item->sumber === 'penugasan_admin' ? 'Penugasan Super Admin' : 'Pengajuan Operator' }}
-                                    </div>
-                                    <div class="text-xs text-slate-700">{{ $item->alasan ?: '-' }}</div>
-                                    @if($item->catatan_admin)
-                                        <div class="text-[11px] text-slate-500 mt-1">Catatan: {{ $item->catatan_admin }}</div>
-                                    @endif
-                                </td>
-
-                                <td class="px-4 py-3.5 whitespace-nowrap">
-                                    @if($item->status === 'approved')
-                                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
-                                            Disetujui
-                                        </span>
-                                    @elseif($item->status === 'rejected')
-                                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800">
-                                            Ditolak
-                                        </span>
-                                    @else
-                                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
-                                            Menunggu
-                                        </span>
-                                    @endif
-                                </td>
-
-                                <td class="px-4 py-3.5 whitespace-nowrap text-right">
-                                    <div class="inline-flex items-center justify-end gap-2">
-                                        @if(!$isOperator && in_array(auth()->user()->role, ['super-admin', 'super_admin', 'superadmin'], true))
-                                            @if($item->status === 'pending')
-                                                <form method="POST" action="{{ route('overtime-requests.approve', $item) }}" class="inline">
-                                                    @csrf
-                                                    <button type="submit"
-                                                        class="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#047857] text-white text-xs font-semibold hover:bg-emerald-800 transition">
-                                                        Setujui
-                                                    </button>
-                                                </form>
-                                                <form method="POST" action="{{ route('overtime-requests.reject', $item) }}" class="inline"
-                                                    onsubmit="return confirm('Tolak pengajuan lembur ini?');">
-                                                    @csrf
-                                                    <button type="submit"
-                                                        class="min-h-[36px] px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700 transition">
-                                                        Tolak
-                                                    </button>
-                                                </form>
-                                            @endif
-                                            <form method="POST" action="{{ route('overtime-requests.destroy', $item) }}" class="inline"
-                                                onsubmit="return confirm('Hapus catatan lembur ini?');">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit"
-                                                    class="min-h-[36px] px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 text-xs font-semibold hover:bg-slate-100 transition">
-                                                    Hapus
-                                                </button>
-                                            </form>
-                                        @elseif($isOperator && $item->status === 'pending' && $item->sumber === 'pengajuan_operator')
-                                            <form method="POST" action="{{ route('overtime-requests.destroy', $item) }}" class="inline"
-                                                onsubmit="return confirm('Batalkan pengajuan lembur ini?');">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit"
-                                                    class="min-h-[36px] px-3 py-1.5 rounded-lg border border-red-200 text-red-700 text-xs font-semibold hover:bg-red-50 transition">
-                                                    Batalkan
-                                                </button>
-                                            </form>
-                                        @else
-                                            <span class="text-xs text-slate-400">-</span>
-                                        @endif
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="{{ $isOperator ? 5 : 6 }}" class="px-4 py-10 text-center text-sm text-slate-500">
-                                    Belum ada data lembur pada periode ini.
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </div>
+        <button type="submit" class="btn ot-btn-filter">
+          <i class="fas fa-filter mr-1" aria-hidden="true"></i> Tampilkan
+        </button>
+      </form>
     </div>
+  </div>
+
+  {{-- Ketentuan Lembur --}}
+  <div class="ot-policy-alert mb-3">
+    <i class="fas fa-info-circle mt-1 text-warning" aria-hidden="true"></i>
+    <div>
+      <strong>Ketentuan Perhitungan Lembur:</strong>
+      Bekerja melebihi 8 jam tanpa penugasan dari Super Admin atau pengajuan izin lembur yang disetujui <strong>tidak dihitung sebagai lembur</strong> pada sistem penggajian. Hanya lembur berstatus <strong>Disetujui</strong> yang masuk ke slip gaji.
+    </div>
+  </div>
+
+  @if(session('success'))
+    <div class="alert alert-success alert-dismissible fade show rounded-lg" role="alert">
+      <i class="fas fa-check-circle mr-1" aria-hidden="true"></i> {{ session('success') }}
+      <button type="button" class="close" data-dismiss="alert" aria-label="Tutup"><span>&times;</span></button>
+    </div>
+  @endif
+
+  @if(session('error'))
+    <div class="alert alert-danger alert-dismissible fade show rounded-lg" role="alert">
+      <i class="fas fa-exclamation-triangle mr-1" aria-hidden="true"></i> {{ session('error') }}
+      <button type="button" class="close" data-dismiss="alert" aria-label="Tutup"><span>&times;</span></button>
+    </div>
+  @endif
+
+  @if($errors->any())
+    <div class="alert alert-danger rounded-lg">
+      <ul class="mb-0 pl-3">
+        @foreach($errors->all() as $err)
+          <li>{{ $err }}</li>
+        @endforeach
+      </ul>
+    </div>
+  @endif
+
+  {{-- Ringkasan KPI --}}
+  @php
+    $approvedRequests = $requests->where('status', 'approved');
+    $totalApprovedHours = (float) $approvedRequests->sum('jam_lembur');
+    $totalPending = $requests->where('status', 'pending')->count();
+    $totalRejected = $requests->where('status', 'rejected')->count();
+    $canCreateForm = $isOperator || in_array(auth()->user()->role, ['super-admin', 'super_admin', 'superadmin'], true);
+  @endphp
+
+  <div class="row mb-4">
+    <div class="col-6 col-lg-3 mb-3 mb-lg-0">
+      <div class="ot-kpi-card">
+        <div class="ot-kpi-label">Total Catatan</div>
+        <div class="ot-kpi-value">{{ $requests->count() }}</div>
+        <div class="ot-kpi-sub">Periode {{ $selectedMonth }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3 mb-3 mb-lg-0">
+      <div class="ot-kpi-card">
+        <div class="ot-kpi-label" style="color: #b45309;">Menunggu Approval</div>
+        <div class="ot-kpi-value" style="color: #b45309;">{{ $totalPending }}</div>
+        <div class="ot-kpi-sub">Perlu keputusan Super Admin</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="ot-kpi-card">
+        <div class="ot-kpi-label" style="color: #047857;">Disetujui</div>
+        <div class="ot-kpi-value" style="color: #047857;">{{ $approvedRequests->count() }}</div>
+        <div class="ot-kpi-sub">Masuk hitungan payroll</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="ot-kpi-card">
+        <div class="ot-kpi-label">Total Jam Disetujui</div>
+        <div class="ot-kpi-value">{{ number_format($totalApprovedHours, 1, ',', '.') }} jam</div>
+        <div class="ot-kpi-sub">Ditolak: {{ $totalRejected }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    {{-- Form Pengajuan (Operator) atau Penugasan Langsung (Super Admin) --}}
+    @if($canCreateForm)
+      <div class="col-lg-4 mb-4">
+        <div class="ot-card">
+          <div class="ot-card-header">
+            <div>
+              <h2 class="ot-card-title">{{ $isOperator ? 'Ajukan Izin Lembur' : 'Tugaskan Lembur Operator' }}</h2>
+              <small class="text-muted">
+                @if($isOperator)
+                  Pengajuan berstatus Menunggu hingga disetujui Super Admin.
+                @else
+                  Penugasan Super Admin otomatis Disetujui &amp; masuk payroll.
+                @endif
+              </small>
+            </div>
+          </div>
+
+          <div class="p-4">
+            <form method="POST" action="{{ route('overtime-requests.store') }}">
+              @csrf
+
+              @if(!$isOperator)
+                <div class="form-group">
+                  <label for="operator_id" class="font-weight-bold text-dark" style="font-size: 12.5px;">Pilih Operator</label>
+                  <select id="operator_id" name="operator_id" class="form-control ot-form-control" required>
+                    <option value="">-- Pilih Operator --</option>
+                    @foreach($operators as $op)
+                      <option value="{{ $op->id }}" {{ old('operator_id') == $op->id ? 'selected' : '' }}>
+                        {{ $op->user->name ?? 'Operator #' . $op->id }} ({{ $op->shop->nama ?? '-' }})
+                      </option>
+                    @endforeach
+                  </select>
+                </div>
+              @endif
+
+              <div class="form-group">
+                <label for="tanggal" class="font-weight-bold text-dark" style="font-size: 12.5px;">Tanggal Lembur</label>
+                <input id="tanggal" type="date" name="tanggal" value="{{ old('tanggal', now()->format('Y-m-d')) }}"
+                  class="form-control ot-form-control" required>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group col-6">
+                  <label for="jam_lembur" class="font-weight-bold text-dark" style="font-size: 12.5px;">Durasi (Jam)</label>
+                  <input id="jam_lembur" type="number" name="jam_lembur" step="0.5" min="0.5" max="16"
+                    value="{{ old('jam_lembur', '2') }}" class="form-control ot-form-control tabular-nums" required>
+                </div>
+                <div class="form-group col-6">
+                  <label for="jenis" class="font-weight-bold text-dark" style="font-size: 12.5px;">Jenis Lembur</label>
+                  <select id="jenis" name="jenis" class="form-control ot-form-control" required>
+                    <option value="biasa" {{ old('jenis') === 'biasa' ? 'selected' : '' }}>Lembur Biasa</option>
+                    <option value="hari_raya" {{ old('jenis') === 'hari_raya' ? 'selected' : '' }}>Hari Raya</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="alasan" class="font-weight-bold text-dark" style="font-size: 12.5px;">
+                  {{ $isOperator ? 'Alasan / Keperluan Lembur' : 'Catatan Penugasan (Opsional)' }}
+                </label>
+                <textarea id="alasan" name="alasan" rows="3" {{ $isOperator ? 'required' : '' }}
+                  placeholder="{{ $isOperator ? 'Contoh: Pengganti shift malam / bongkar BBM' : 'Contoh: Tugas piket tambahan tutup buku' }}"
+                  class="form-control ot-form-control" style="min-height: 88px;">{{ old('alasan') }}</textarea>
+              </div>
+
+              <button type="submit" class="btn ot-btn-primary btn-block mt-2">
+                <i class="fas fa-paper-plane mr-1" aria-hidden="true"></i>
+                {{ $isOperator ? 'Kirim Pengajuan Lembur' : 'Simpan Penugasan Lembur' }}
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    @endif
+
+    {{-- Tabel Daftar Lembur --}}
+    <div class="{{ $canCreateForm ? 'col-lg-8' : 'col-12' }} mb-4">
+      <div class="ot-card">
+        <div class="ot-card-header">
+          <h2 class="ot-card-title">
+            {{ $isOperator ? 'Riwayat Izin & Penugasan Lembur' : 'Daftar Pengajuan & Penugasan Lembur' }}
+          </h2>
+          <span class="badge badge-light border px-2 py-1 text-muted">{{ $requests->count() }} data</span>
+        </div>
+
+        <div class="table-responsive">
+          <table class="table ot-table mb-0">
+            <thead>
+              <tr>
+                <th>Tanggal</th>
+                @if(!$isOperator)
+                  <th>Operator / Cabang</th>
+                @endif
+                <th>Durasi &amp; Jenis</th>
+                <th>Sumber &amp; Keterangan</th>
+                <th>Status</th>
+                <th class="text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              @forelse($requests as $item)
+                <tr>
+                  <td class="font-weight-bold tabular-nums text-nowrap">
+                    {{ $item->tanggal ? $item->tanggal->format('d/m/Y') : '-' }}
+                  </td>
+
+                  @if(!$isOperator)
+                    <td>
+                      <div class="font-weight-bold text-dark">{{ $item->operator->user->name ?? 'Operator #' . $item->operator_id }}</div>
+                      <small class="text-muted">{{ $item->shop->nama ?? '-' }}</small>
+                    </td>
+                  @endif
+
+                  <td class="text-nowrap">
+                    <div class="font-weight-bold text-dark tabular-nums">{{ number_format((float) $item->jam_lembur, 1, ',', '.') }} jam</div>
+                    <small class="text-muted">{{ $item->jenis === 'hari_raya' ? 'Hari Raya' : 'Lembur Biasa' }}</small>
+                  </td>
+
+                  <td style="max-width: 260px;">
+                    <span class="ot-source-tag {{ $item->sumber === 'penugasan_admin' ? 'ot-source-admin' : 'ot-source-op' }}">
+                      {{ $item->sumber === 'penugasan_admin' ? 'Penugasan Super Admin' : 'Pengajuan Operator' }}
+                    </span>
+                    <div style="font-size: 13px; color: #334155;">{{ $item->alasan ?: '-' }}</div>
+                    @if($item->catatan_admin)
+                      <small class="text-muted d-block mt-1">Catatan: {{ $item->catatan_admin }}</small>
+                    @endif
+                  </td>
+
+                  <td class="text-nowrap">
+                    @if($item->status === 'approved')
+                      <span class="ot-badge ot-badge-approved"><i class="fas fa-check mr-1" aria-hidden="true"></i> Disetujui</span>
+                    @elseif($item->status === 'rejected')
+                      <span class="ot-badge ot-badge-rejected"><i class="fas fa-times mr-1" aria-hidden="true"></i> Ditolak</span>
+                    @else
+                      <span class="ot-badge ot-badge-pending"><i class="fas fa-clock mr-1" aria-hidden="true"></i> Menunggu</span>
+                    @endif
+                  </td>
+
+                  <td class="text-right text-nowrap">
+                    <div class="d-inline-flex align-items-center" style="gap: 6px;">
+                      @if(!$isOperator && in_array(auth()->user()->role, ['super-admin', 'super_admin', 'superadmin'], true))
+                        @if($item->status === 'pending')
+                          <form method="POST" action="{{ route('overtime-requests.approve', $item) }}" class="d-inline">
+                            @csrf
+                            <button type="submit" class="btn btn-sm btn-success font-weight-bold px-3" style="min-height: 36px; border-radius: 7px;">
+                              Setujui
+                            </button>
+                          </form>
+                          <form method="POST" action="{{ route('overtime-requests.reject', $item) }}" class="d-inline"
+                            onsubmit="return confirm('Tolak pengajuan lembur ini?');">
+                            @csrf
+                            <button type="submit" class="btn btn-sm btn-danger font-weight-bold px-3" style="min-height: 36px; border-radius: 7px;">
+                              Tolak
+                            </button>
+                          </form>
+                        @endif
+                        <form method="POST" action="{{ route('overtime-requests.destroy', $item) }}" class="d-inline"
+                          onsubmit="return confirm('Hapus catatan lembur ini?');">
+                          @csrf
+                          @method('DELETE')
+                          <button type="submit" class="btn btn-sm btn-outline-secondary font-weight-bold px-3" style="min-height: 36px; border-radius: 7px;">
+                            Hapus
+                          </button>
+                        </form>
+                      @elseif($isOperator && $item->status === 'pending' && $item->sumber === 'pengajuan_operator')
+                        <form method="POST" action="{{ route('overtime-requests.destroy', $item) }}" class="d-inline"
+                          onsubmit="return confirm('Batalkan pengajuan lembur ini?');">
+                          @csrf
+                          @method('DELETE')
+                          <button type="submit" class="btn btn-sm btn-outline-danger font-weight-bold px-3" style="min-height: 36px; border-radius: 7px;">
+                            Batalkan
+                          </button>
+                        </form>
+                      @else
+                        <span class="text-muted">-</span>
+                      @endif
+                    </div>
+                  </td>
+                </tr>
+              @empty
+                <tr>
+                  <td colspan="{{ $isOperator ? 5 : 6 }}" class="text-center py-5 text-muted">
+                    Belum ada data lembur pada periode ini.
+                  </td>
+                </tr>
+              @endforelse
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
 @endsection
