@@ -187,12 +187,35 @@
                         <div class="col-12 col-md-4 mt-3 mt-md-0 text-md-right">
                             @if($confirmation->foto_bukti)
                                 @php $fotoUrl = route('storage.file', ['path' => $confirmation->foto_bukti]); @endphp
-                                <a href="{{ $fotoUrl }}" target="_blank" class="d-inline-block text-center border p-1 rounded bg-light shadow-sm" style="text-decoration: none;">
+                                <a href="{{ $fotoUrl }}" onclick="openPricePhotoModal('{{ $fotoUrl }}'); return false;" class="d-inline-block text-center border p-1 rounded bg-light shadow-sm" style="text-decoration: none; cursor: pointer;">
                                     <img src="{{ $fotoUrl }}" alt="Foto Bukti" class="rounded" style="height: 85px; width: 115px; object-fit: cover;">
                                     <div class="mt-1 text-primary font-weight-bold" style="font-size: 11px;">
                                         <i class="fas fa-search-plus mr-1"></i> Lihat Foto Bukti
                                     </div>
                                 </a>
+                                <div id="price-photo-lightbox" onclick="if(event.target===this) closePricePhotoModal()" style="display:none; position:fixed; inset:0; z-index:9999; background:rgba(15,23,42,0.85); align-items:center; justify-content:center; padding:20px;">
+                                    <div style="position:relative; max-width:92vw; max-height:90vh; background:#ffffff; border-radius:12px; padding:10px; box-shadow:0 20px 50px rgba(0,0,0,0.45);">
+                                        <button type="button" onclick="closePricePhotoModal()" aria-label="Tutup Foto"
+                                            style="position:absolute; top:-14px; right:-14px; width:36px; height:36px; border-radius:50%; border:2px solid #ffffff; background:#dc2626; color:#ffffff; font-size:20px; font-weight:800; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(0,0,0,0.3);">&times;</button>
+                                        <img id="price-photo-lightbox-img" src="" alt="Foto Bukti" style="max-width:86vw; max-height:82vh; object-fit:contain; border-radius:8px; display:block;">
+                                    </div>
+                                </div>
+                                <script>
+                                function openPricePhotoModal(url) {
+                                    var modal = document.getElementById('price-photo-lightbox');
+                                    var img = document.getElementById('price-photo-lightbox-img');
+                                    if (!modal || !img) return;
+                                    img.src = url;
+                                    modal.style.display = 'flex';
+                                }
+                                function closePricePhotoModal() {
+                                    var modal = document.getElementById('price-photo-lightbox');
+                                    if (modal) modal.style.display = 'none';
+                                }
+                                document.addEventListener('keydown', function(e) {
+                                    if (e.key === 'Escape') closePricePhotoModal();
+                                });
+                                </script>
                             @endif
                         </div>
                     </div>
