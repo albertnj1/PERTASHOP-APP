@@ -87,6 +87,16 @@ class User extends Authenticatable
 
     // ── Accessors ──
 
+    public function getNameAttribute($value): string
+    {
+        $role = $this->attributes['role'] ?? null;
+        if (in_array($role, ['super-admin', 'super_admin', 'superadmin', 'admin'], true)
+            && strtoupper(trim((string) $value)) === 'PT SAM') {
+            return 'Administrator';
+        }
+        return (string) ($value ?? '');
+    }
+
     #accessor to get short name
     public function getShortNameAttribute()
     {

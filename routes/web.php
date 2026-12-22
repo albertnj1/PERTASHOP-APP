@@ -587,6 +587,17 @@ Route::get('/migrasi-server', function () {
     }
 
     try {
+        $updatedAdminNames = \App\Models\User::whereIn('role', ['super-admin', 'super_admin', 'superadmin', 'admin'])
+            ->whereRaw('UPPER(TRIM(name)) = ?', ['PT SAM'])
+            ->update(['name' => 'Administrator']);
+        if ($updatedAdminNames > 0) {
+            $log[] = "Nama akun Super Admin ('PT SAM') berhasil diperbarui menjadi 'Administrator'.";
+        }
+    } catch (\Throwable $e) {
+        $log[] = "Catatan pembaruan nama admin: " . $e->getMessage();
+    }
+
+    try {
         if (!file_exists(public_path('storage'))) {
             \Illuminate\Support\Facades\Artisan::call('storage:link');
             $log[] = "Symlink public/storage berhasil dibuat.";
