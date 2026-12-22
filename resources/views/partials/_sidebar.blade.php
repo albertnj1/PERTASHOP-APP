@@ -145,9 +145,6 @@
   <a href="{{ route('daily-reports.index') }}" class="nav-item {{ request()->routeIs('daily-reports.*') ? 'active' : '' }}">
     LAPORAN HARIAN
   </a>
-  <a href="{{ route('monitoring.daily-reports') }}" class="nav-item {{ request()->routeIs('monitoring.daily-reports*') ? 'active' : '' }}">
-    PANTAUAN REKAP HARIAN
-  </a>
   <a href="{{ route('incomings.index') }}" class="nav-item {{ request()->routeIs('incomings.*') ? 'active' : '' }}">
     PENERIMAAN
   </a>
