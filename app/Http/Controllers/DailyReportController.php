@@ -118,14 +118,22 @@ class DailyReportController extends Controller
                     if (Auth::user()->role == 'operator') {
                         $lastRow = $data->first();
                         if ($row->sumber_data !== 'import_excel_arsip' && $row->id === $lastRow?->id && $row->operator_id === Auth::user()->operator?->id) {
-                            $button .= '<a href="' . route('daily-reports.edit', $row->id) . '" class="btn btn-sm btn-info mr-1" title="Edit"><i class="fa fa-edit"></i></a>';
+                            if ($this->isLockedPastMidnightForUser($row)) {
+                                $button .= '<span class="badge badge-secondary" title="Terkunci setelah pukul 23:59 (hanya Super Admin dapat mengedit)"><i class="fa fa-lock mr-1"></i>Terkunci</span>';
+                            } else {
+                                $button .= '<a href="' . route('daily-reports.edit', $row->id) . '" class="btn btn-sm btn-info mr-1" title="Edit"><i class="fa fa-edit"></i></a>';
+                                $button .= '<button class="btn btn-sm btn-danger btn-delete" title="Hapus" data-id="' . $row->id . '"><i class="fa fa-trash"></i></button>';
+                            }
+                        }
+                    } elseif (Auth::user()->role == 'admin' || in_array(Auth::user()->role, ['super-admin', 'super_admin', 'superadmin'], true)) {
+                        if ($this->isLockedPastMidnightForUser($row)) {
+                            $button .= '<span class="badge badge-secondary" title="Terkunci setelah pukul 23:59 (hanya Super Admin dapat mengedit)"><i class="fa fa-lock mr-1"></i>Terkunci</span>';
+                        } else {
+                            if ($row->sumber_data !== 'import_excel_arsip') {
+                                $button .= '<a href="' . route('daily-reports.edit', $row->id) . '" class="btn btn-sm btn-info mr-1" title="Edit"><i class="fa fa-edit"></i></a>';
+                            }
                             $button .= '<button class="btn btn-sm btn-danger btn-delete" title="Hapus" data-id="' . $row->id . '"><i class="fa fa-trash"></i></button>';
                         }
-                    } elseif (Auth::user()->role == 'admin' || Auth::user()->role == 'super-admin') {
-                        if ($row->sumber_data !== 'import_excel_arsip') {
-                            $button .= '<a href="' . route('daily-reports.edit', $row->id) . '" class="btn btn-sm btn-info mr-1" title="Edit"><i class="fa fa-edit"></i></a>';
-                        }
-                        $button .= '<button class="btn btn-sm btn-danger btn-delete" title="Hapus" data-id="' . $row->id . '"><i class="fa fa-trash"></i></button>';
                     }
 
                     return $button ?: '-';
@@ -802,6 +810,10 @@ class DailyReportController extends Controller
      */
     public function edit(Request $request, DailyReport $dailyReport)
     {
+        if ($this->isLockedPastMidnightForUser($dailyReport)) {
+            abort(403, 'Laporan harian yang sudah melewati pukul 23:59 pada hari tersebut terkunci. Hanya Super Admin yang dapat mengedit.');
+        }
+
         $prices = Price::latest()->get();
         
         // Load spendings for form population
@@ -838,6 +850,10 @@ class DailyReportController extends Controller
      */
     public function update(Request $request, DailyReport $dailyReport)
     {
+        if ($this->isLockedPastMidnightForUser($dailyReport)) {
+            abort(403, 'Laporan harian yang sudah melewati pukul 23:59 pada hari tersebut terkunci. Hanya Super Admin yang dapat mengedit.');
+        }
+
         $customMessages = [
             'required' => ':attribute wajib diisi.',
         ];
@@ -1120,6 +1136,10 @@ class DailyReportController extends Controller
      */
     public function destroy(DailyReport $dailyReport)
     {
+        if ($this->isLockedPastMidnightForUser($dailyReport)) {
+            abort(403, 'Laporan harian yang sudah melewati pukul 23:59 pada hari tersebut terkunci. Hanya Super Admin yang dapat menghapus.');
+        }
+
         $shopId = $dailyReport->shop_id;
         $reportId = $dailyReport->id;
 
@@ -1311,5 +1331,25 @@ class DailyReportController extends Controller
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::error('Gagal ensureDailyReportSchema: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Laporan harian terkunci setelah melewati pukul 23:59 pada hari laporan tersebut,
+     * kecuali untuk akun Super Admin.
+     */
+    private function isLockedPastMidnightForUser(DailyReport $dailyReport): bool
+    {
+        $role = Auth::user()?->role;
+        if (in_array($role, ['super-admin', 'super_admin', 'superadmin'], true)) {
+            return false;
+        }
+
+        $dateValue = $dailyReport->report_date ?: $dailyReport->created_at;
+        if (!$dateValue) {
+            return false;
+        }
+
+        $deadline = \Carbon\Carbon::parse($dateValue, 'Asia/Jakarta')->endOfDay();
+        return \Carbon\Carbon::now('Asia/Jakarta')->greaterThan($deadline);
     }
 }
