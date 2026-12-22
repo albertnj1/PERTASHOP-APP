@@ -628,4 +628,250 @@ class PayrollCalculationService
         $recordedWorkDates[$opId][$tanggal] = true;
         $operatorTotals[$opId]['hari']++;
     }
+
+    /**
+     * Hitung estimasi gaji berjalan (real-time, read-only) untuk 1 toko pada bulan/tahun berjalan.
+     * Jika PayrollPeriod berstatus 'final' sudah ada, mengembalikan angka resmi dari periode tersebut.
+     * Jika belum final, menghitung langsung dari DailyReport, ShiftSchedule, OvertimeRequest (approved),
+     * dan cicilan EmployeeLoan aktif tanpa menulis ke database.
+     */
+    public function estimateRunningPayroll(int $shopId, int $bulan, int $tahun): array
+    {
+        $finalPeriod = PayrollPeriod::with('details')
+            ->where('shop_id', $shopId)
+            ->where('bulan', $bulan)
+            ->where('tahun', $tahun)
+            ->where('status', 'final')
+            ->first();
+
+        if ($finalPeriod) {
+            $ops = [];
+            $totalKotor = 0.0;
+            $totalThp = 0.0;
+            foreach ($finalPeriod->details as $d) {
+                $kotor = floatval($d->gaji_pokok) + floatval($d->gaji_variable) + floatval($d->uang_transport)
+                    + floatval($d->lembur) + floatval($d->lembur_hari_raya) + floatval($d->bonus) + floatval($d->thr);
+                $thp = floatval($d->take_home_pay);
+                $totalKotor += $kotor;
+                $totalThp += $thp;
+                $ops[(int) $d->operator_id] = [
+                    'hari'             => (int) $d->total_hari_kerja,
+                    'liter'            => floatval($d->liter_bagian),
+                    'gaji_pokok'       => floatval($d->gaji_pokok),
+                    'gaji_variable'    => floatval($d->gaji_variable),
+                    'uang_transport'   => floatval($d->uang_transport),
+                    'lembur'           => floatval($d->lembur),
+                    'lembur_hari_raya' => floatval($d->lembur_hari_raya),
+                    'gaji_kotor'       => $kotor,
+                    'kurang_setoran'   => floatval($d->potongan_kurang_setoran),
+                    'potongan_kasbon'  => floatval($d->potongan_hutang),
+                    'potongan_alpha'   => floatval($d->potongan_alpha),
+                    'thp'              => $thp,
+                ];
+            }
+            return [
+                'is_final'         => true,
+                'total_gaji_kotor' => $totalKotor,
+                'total_thp'        => $totalThp,
+                'operators'        => $ops,
+            ];
+        }
+
+        $shop = Shop::find($shopId);
+        if (!$shop) {
+            return ['is_final' => false, 'total_gaji_kotor' => 0.0, 'total_thp' => 0.0, 'operators' => []];
+        }
+
+        $payrollSystem = PayrollSystem::where('shop_id', $shopId)
+            ->where('aktif', true)
+            ->latest()
+            ->first();
+
+        if (!$payrollSystem) {
+            $payrollSystem = new PayrollSystem(array_merge($shop->getDefaultPayrollNominals(), [
+                'shop_id'     => $shopId,
+                'nama_sistem' => 'Sistem ' . $shop->nama,
+                'aktif'       => true,
+            ]));
+        }
+
+        $dailyReports = DailyReport::where('shop_id', $shopId)
+            ->whereYear('created_at', $tahun)
+            ->whereMonth('created_at', $bulan)
+            ->orderBy('created_at')
+            ->get();
+
+        $operatorIds = \App\Models\Operator::where('shop_id', $shopId)->pluck('id')->unique();
+        if ($operatorIds->isEmpty()) {
+            $operatorIds = $dailyReports->pluck('operator_id')->filter()->unique();
+        }
+        if ($operatorIds->isEmpty()) {
+            return ['is_final' => false, 'total_gaji_kotor' => 0.0, 'total_thp' => 0.0, 'operators' => []];
+        }
+
+        $shiftSchedules = ShiftSchedule::where('shop_id', $shopId)
+            ->whereYear('tanggal', $tahun)
+            ->whereMonth('tanggal', $bulan)
+            ->whereIn('operator_id', $operatorIds)
+            ->whereIn('status', ['hadir', 'dijadwalkan'])
+            ->get()
+            ->groupBy(fn($s) => $s->tanggal->format('Y-m-d'));
+
+        $operatorTotals = [];
+        $recordedWorkDates = [];
+        foreach ($operatorIds as $opId) {
+            $operatorTotals[$opId] = ['liter' => 0.0, 'hari' => 0, 'jam_lembur' => 0.0];
+            $recordedWorkDates[$opId] = [];
+        }
+
+        $dummySplits = [];
+        foreach ($dailyReports as $report) {
+            $tanggalStr   = Carbon::parse($report->created_at)->format('Y-m-d');
+            $volumeAktual = floatval($report->volume_penjualan_aktual);
+            $lossesGain   = floatval($report->losses_gain);
+            $volDihitung  = max(0.0, $payrollSystem->hitungVolumeDihitung($volumeAktual, $lossesGain, $tanggalStr));
+            $shiftHariIni = $shiftSchedules->get($tanggalStr, collect());
+
+            if ($shiftHariIni->isEmpty()) {
+                $opIdHariIni = $report->operator_id;
+                if (isset($operatorTotals[$opIdHariIni])) {
+                    $this->tambahSplitHariPenuh($dummySplits, $operatorTotals, $recordedWorkDates, $opIdHariIni, $tanggalStr, $volumeAktual, $volDihitung);
+                }
+                continue;
+            }
+
+            if ($payrollSystem->metode_split === 'proporsional_jam_kerja') {
+                $this->splitProporsionalJam($dummySplits, $operatorTotals, $recordedWorkDates, $shiftHariIni, $tanggalStr, $volumeAktual, $volDihitung);
+            } else {
+                $this->splitSamaRata($dummySplits, $operatorTotals, $recordedWorkDates, $shiftHariIni, $tanggalStr, $volumeAktual, $volDihitung);
+            }
+        }
+
+        // Hitung juga hari hadir dari ShiftSchedule yang berstatus 'hadir' jika belum tercatat dari DailyReport
+        foreach ($shiftSchedules as $tanggalStr => $shifts) {
+            foreach ($shifts as $s) {
+                if ($s->status === 'hadir' && isset($operatorTotals[$s->operator_id])) {
+                    $this->recordOperatorAttendanceDay($operatorTotals, $recordedWorkDates, (int) $s->operator_id, $tanggalStr, 8.0);
+                }
+            }
+        }
+
+        $kurangSetoranPerOperator = [];
+        foreach ($dailyReports as $dr) {
+            if ($dr->operator_id && $dr->selisih_setoran < 0) {
+                $opId = (int) $dr->operator_id;
+                $kurangSetoranPerOperator[$opId] = ($kurangSetoranPerOperator[$opId] ?? 0.0) + abs(floatval($dr->selisih_setoran));
+            }
+        }
+
+        $approvedOvertimeByOp = [];
+        if (Schema::hasTable('overtime_requests')) {
+            $overtimeRequests = OvertimeRequest::where('shop_id', $shopId)
+                ->where('status', 'approved')
+                ->whereYear('tanggal', $tahun)
+                ->whereMonth('tanggal', $bulan)
+                ->get();
+            foreach ($overtimeRequests as $ot) {
+                $otOpId = (int) $ot->operator_id;
+                $jenis  = $ot->jenis === 'hari_raya' ? 'hari_raya' : 'biasa';
+                if (!isset($approvedOvertimeByOp[$otOpId])) {
+                    $approvedOvertimeByOp[$otOpId] = ['biasa' => 0.0, 'hari_raya' => 0.0];
+                }
+                $approvedOvertimeByOp[$otOpId][$jenis] += floatval($ot->jam_lembur ?? 0);
+            }
+        }
+
+        $attendanceRecaps = AttendanceRecap::where('shop_id', $shopId)
+            ->where('bulan', $bulan)
+            ->where('tahun', $tahun)
+            ->get()
+            ->keyBy('operator_id');
+
+        $activeLoansByOperator = EmployeeLoan::whereIn('operator_id', $operatorIds)
+            ->where('status', 'approved')
+            ->where('sisa_pokok', '>', 0)
+            ->get()
+            ->groupBy('operator_id');
+
+        $hkBulanIni = $payrollSystem->hitungHariKerjaEfektif($tahun, $bulan);
+        $tipeSkema  = $payrollSystem->tipe_skema ?? 'komisi_murni';
+
+        $ops = [];
+        $totalKotorAll = 0.0;
+        $totalThpAll = 0.0;
+
+        foreach ($operatorTotals as $opId => $totals) {
+            $literBagian = $totals['liter'];
+            $gajiVariable = in_array($tipeSkema, ['komisi_murni', 'hibrid'])
+                ? $literBagian * (($payrollSystem->ada_rate_per_liter ?? true) ? floatval($payrollSystem->rate_per_liter) : 0.0)
+                : 0.0;
+
+            $nominalGajiPokok = floatval($payrollSystem->nominal_gaji_pokok ?? 0);
+            $rateHarian       = $hkBulanIni > 0 ? ($nominalGajiPokok / $hkBulanIni) : 0.0;
+            $rateJam          = $rateHarian / 8.0;
+
+            if ($tipeSkema === 'hibrid' && ($payrollSystem->ada_gaji_pokok ?? true)) {
+                $gajiPokok = $rateHarian * $totals['hari'];
+            } elseif ($tipeSkema === 'gaji_pokok_murni' && ($payrollSystem->ada_gaji_pokok ?? true)) {
+                $gajiPokok = ($payrollSystem->metode_split === 'flat_bulanan_prorata_hari')
+                    ? ($rateHarian * $totals['hari'])
+                    : $nominalGajiPokok;
+            } else {
+                $gajiPokok = 0.0;
+            }
+
+            $lemburBiasa    = floatval($approvedOvertimeByOp[$opId]['biasa'] ?? 0.0) * $rateJam;
+            $lemburHariRaya = floatval($approvedOvertimeByOp[$opId]['hari_raya'] ?? 0.0) * $rateJam;
+            $uangTransport  = $totals['hari'] * floatval($payrollSystem->rate_transport_per_hari ?? 0);
+
+            $recap       = $attendanceRecaps->get($opId);
+            $jumlahAlpha = $recap ? intval($recap->total_alpha) : 0;
+            if ($tipeSkema === 'hibrid') {
+                $potonganAlpha = 0.0;
+            } else {
+                $potonganAlpha = ($payrollSystem->metode_split === 'flat_bulanan_prorata_hari')
+                    ? $jumlahAlpha * $rateHarian
+                    : $jumlahAlpha * floatval($payrollSystem->potongan_alpha_per_hari ?? 0);
+            }
+
+            $kurangSetoran = floatval($kurangSetoranPerOperator[$opId] ?? 0.0);
+            $potonganKasbon = 0.0;
+            foreach ($activeLoansByOperator->get($opId, collect()) as $loan) {
+                $sisaPokok = floatval($loan->sisa_pokok > 0 ? $loan->sisa_pokok : $loan->jumlah);
+                if ($sisaPokok > 0) {
+                    $tenor = max(1, (int) ($loan->tenor_bulan ?: 1));
+                    $angsuran = floatval($loan->nominal_angsuran > 0 ? $loan->nominal_angsuran : round($loan->jumlah / $tenor, 2));
+                    $potonganKasbon += min($angsuran, $sisaPokok);
+                }
+            }
+
+            $gajiKotor = $gajiPokok + $gajiVariable + $uangTransport + $lemburBiasa + $lemburHariRaya;
+            $thp       = $gajiKotor - ($potonganAlpha + $kurangSetoran + $potonganKasbon);
+
+            $totalKotorAll += $gajiKotor;
+            $totalThpAll   += $thp;
+
+            $ops[(int) $opId] = [
+                'hari'             => (int) $totals['hari'],
+                'liter'            => $literBagian,
+                'gaji_pokok'       => $gajiPokok,
+                'gaji_variable'    => $gajiVariable,
+                'uang_transport'   => $uangTransport,
+                'lembur'           => $lemburBiasa,
+                'lembur_hari_raya' => $lemburHariRaya,
+                'gaji_kotor'       => $gajiKotor,
+                'kurang_setoran'   => $kurangSetoran,
+                'potongan_kasbon'  => $potonganKasbon,
+                'potongan_alpha'   => $potonganAlpha,
+                'thp'              => $thp,
+            ];
+        }
+
+        return [
+            'is_final'         => false,
+            'total_gaji_kotor' => $totalKotorAll,
+            'total_thp'        => $totalThpAll,
+            'operators'        => $ops,
+        ];
+    }
 }

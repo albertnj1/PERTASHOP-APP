@@ -131,12 +131,13 @@
             <div class="panel h-100 mb-0">
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <div>
-                        <span class="status-pill" style="background:#fef3c7; color:#b45309; font-size: 11px;">LIVE
-                            ESTIMATE</span>
-                        <div class="panel-title mt-1">Estimasi Gaji Bulan Ini (Real-time)</div>
+                        <span class="status-pill" style="background:#dcfce7; color:#065f46; font-size: 11px;">
+                            {{ !empty($estimasi_is_final) ? 'FINAL PAYROLL' : 'LIVE REAL-TIME' }}
+                        </span>
+                        <div class="panel-title mt-1">Gaji Berjalan Bulan Ini ({{ $estimasi_hari_kerja ?? 0 }} Hari &bull; {{ number_format($estimasi_liter ?? 0, 1, ',', '.') }} L)</div>
                     </div>
                     <div class="text-right">
-                        <div style="font-size: 11px; color: var(--muted);">Proyeksi Bersih (THP)</div>
+                        <div style="font-size: 11px; color: var(--muted);">Gaji Akan Diterima (THP)</div>
                         <div style="font-size: 20px; font-weight: 800; color: var(--green);">Rp
                             {{ number_format($estimasi_thp, 0, ',', '.') }}</div>
                     </div>
@@ -144,17 +145,14 @@
                 <div style="background: var(--page-bg); border-radius: 10px; height: 6px; overflow: hidden;" class="mb-3">
                     <div style="width: 75%; background: var(--green); height: 100%;"></div>
                 </div>
-                <div class="d-flex justify-content-between pt-2"
-                    style="border-top: 1px solid var(--border); font-size: 12px;">
-                    <div>
-                        <span class="text-muted">Estimasi Kotor:</span>
-                        <strong class="ml-1">Rp {{ number_format($estimasi_gaji_kotor, 0, ',', '.') }}</strong>
-                    </div>
-                    <div>
-                        <span class="text-muted">Potensi Potongan Kurang Setor:</span>
-                        <strong class="ml-1" style="color: var(--red);">- Rp
-                            {{ number_format($estimasi_kurang_setoran, 0, ',', '.') }}</strong>
-                    </div>
+                <div class="d-flex flex-wrap justify-content-between pt-2"
+                    style="border-top: 1px solid var(--border); font-size: 12px; gap: 8px 14px;">
+                    <div><span class="text-muted">Pokok:</span> <strong>Rp {{ number_format($estimasi_gaji_pokok ?? 0, 0, ',', '.') }}</strong></div>
+                    <div><span class="text-muted">Komisi:</span> <strong>Rp {{ number_format($estimasi_gaji_variable ?? 0, 0, ',', '.') }}</strong></div>
+                    <div><span class="text-muted">Transport:</span> <strong>Rp {{ number_format($estimasi_transport ?? 0, 0, ',', '.') }}</strong></div>
+                    <div><span class="text-muted">Lembur:</span> <strong style="color: var(--green);">Rp {{ number_format($estimasi_lembur ?? 0, 0, ',', '.') }}</strong></div>
+                    <div><span class="text-muted">Kurang Setor:</span> <strong style="color: var(--red);">-Rp {{ number_format($estimasi_kurang_setoran, 0, ',', '.') }}</strong></div>
+                    <div><span class="text-muted">Kasbon:</span> <strong style="color: var(--red);">-Rp {{ number_format($estimasi_kasbon ?? 0, 0, ',', '.') }}</strong></div>
                 </div>
             </div>
         </div>

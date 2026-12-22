@@ -7,8 +7,10 @@ use App\Models\Shop;
 use App\Models\DailyReport;
 use App\Models\PayrollPeriod;
 use App\Models\PeriodLock;
+use App\Models\Spending;
 use App\Services\Lock\PeriodLockService;
 use App\Services\Organization\InvestorOwnershipService;
+use App\Services\PayrollCalculationService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 
@@ -46,10 +48,10 @@ class InvestorDashboardController extends Controller
         $reports = $queryReports->get();
 
         // Agregasi Finansial Utama untuk Investor
-        $totalVolume  = $reports->sum(fn($r) => (float) ($r->volume_penjualan ?? $r->volume_terjual ?? 0));
+        $totalVolume  = $reports->sum(fn($r) => (float) ($r->volume_penjualan_aktual ?? $r->volume_penjualan ?? $r->volume_terjual ?? 0));
         $totalRevenue = $reports->sum(fn($r) => (float) ($r->rupiah_penjualan ?? $r->pendapatan_operator ?? 0));
 
-        // Agregasi Payroll Periods
+        // Agregasi Payroll Periods (Resmi) + Gaji Berjalan Real-Time
         $queryPayroll = PayrollPeriod::with('details')
             ->where('tahun', $tahun)
             ->where('bulan', $bulan)
@@ -60,22 +62,52 @@ class InvestorDashboardController extends Controller
         }
         $payrollPeriods = $queryPayroll->get();
 
-        $totalPayrollTHP = $payrollPeriods->sum(function ($p) {
-            return $p->details->sum('take_home_pay');
-        });
+        $targetShops = ($selectedShopId !== 'all' && in_array((int)$selectedShopId, $accessibleShopIds))
+            ? $shops->where('id', (int)$selectedShopId)
+            : $shops;
 
-        // Estimasi Gross Margin (Est 8% dari Omset)
-        $estMargin = $totalRevenue * 0.08;
-        $estNettProfit = max(0, $estMargin - $totalPayrollTHP);
+        $payrollService    = app(PayrollCalculationService::class);
+        $totalPayrollTHP   = 0.0;
+        $totalPayrollKotor = 0.0;
+        $totalLabaKotor    = 0.0;
+        $totalBebanHarian  = 0.0;
+        $allFinalPayroll   = $targetShops->isNotEmpty();
+
+        foreach ($targetShops as $tShop) {
+            $running = $payrollService->estimateRunningPayroll((int) $tShop->id, (int) $bulan, (int) $tahun);
+            $totalPayrollTHP   += floatval($running['total_thp'] ?? 0);
+            $totalPayrollKotor += floatval($running['total_gaji_kotor'] ?? 0);
+            if (empty($running['is_final'])) {
+                $allFinalPayroll = false;
+            }
+
+            try {
+                $lkSummary = LabaKotorController::getSummary((int) $tShop->id, $selectedMonth);
+                $totalLabaKotor += floatval($lkSummary['laba_kotor'] ?? 0);
+            } catch (\Throwable $e) {
+            }
+
+            $totalBebanHarian += floatval(
+                Spending::where('shop_id', $tShop->id)
+                    ->whereYear('created_at', $tahun)
+                    ->whereMonth('created_at', $bulan)
+                    ->sum('jumlah')
+            );
+        }
+
+        // Laba Berjalan Perusahaan = Laba Kotor Riil - (Beban Operasional Harian + Gaji Berjalan)
+        $estMargin     = $totalLabaKotor > 0 ? $totalLabaKotor : ($totalRevenue * 0.08);
+        $estNettProfit = $estMargin - $totalBebanHarian - $totalPayrollKotor;
 
         // Status Penguncian Periode
-        $isPeriodLocked = ($selectedShopId !== 'all') 
+        $isPeriodLocked = ($selectedShopId !== 'all')
             ? PeriodLock::isLocked((int)$selectedShopId, $selectedMonth)
             : false;
 
         return view('investor.dashboard', compact(
             'shops', 'selectedShopId', 'selectedMonth',
-            'totalVolume', 'totalRevenue', 'totalPayrollTHP',
+            'totalVolume', 'totalRevenue', 'totalPayrollTHP', 'totalPayrollKotor',
+            'totalBebanHarian', 'allFinalPayroll',
             'estMargin', 'estNettProfit', 'isPeriodLocked', 'payrollPeriods'
         ));
     }

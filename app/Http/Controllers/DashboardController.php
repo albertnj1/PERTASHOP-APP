@@ -102,42 +102,24 @@ class DashboardController extends Controller
             
             $harga_jual = $active_price ? $active_price->harga_jual : 0;
 
-            // Fitur 3: Estimasi Gaji Bulan Ini (Real-time Live Progress)
-            $payrollSystem = \App\Models\PayrollSystem::where('shop_id', $shop_id)->where('aktif', true)->first();
-            $estimasi_gaji_kotor = 0;
-            $estimasi_kurang_setoran = 0;
-            $estimasi_thp = 0;
+            // Fitur 3: Estimasi Gaji Berjalan Bulan Ini (Real-time Live Progress)
+            $month = Carbon::now()->month;
+            $year  = Carbon::now()->year;
+            $runningPayroll = app(\App\Services\PayrollCalculationService::class)->estimateRunningPayroll($shop_id, $month, $year);
+            $opRunning = $runningPayroll['operators'][$operator_id] ?? [];
 
-            if ($payrollSystem) {
-                $month = Carbon::now()->month;
-                $year  = Carbon::now()->year;
-
-                $opDailyReports = DailyReport::where('shop_id', $shop_id)
-                    ->where('operator_id', $operator_id)
-                    ->whereMonth('report_date', $month)
-                    ->whereYear('report_date', $year)
-                    ->get();
-
-                $totalVolAktual = $opDailyReports->sum('volume_penjualan_aktual');
-                $estimasi_kurang_setoran = abs($opDailyReports->filter(fn($dr) => $dr->selisih_setoran < 0)->sum('selisih_setoran'));
-
-                $ratePerLiter = $payrollSystem->ada_rate_per_liter ? floatval($payrollSystem->rate_per_liter) : 0.0;
-                $gajiVariable = round($totalVolAktual * $ratePerLiter, 2);
-
-                $hkBulanIni = $payrollSystem->hitungHariKerjaEfektif((int) $year, (int) $month);
-
-                if ($payrollSystem->isHibrid() || $payrollSystem->metode_split === 'flat_bulanan_prorata_hari') {
-                    $hariKerjaAktual = $opDailyReports->count();
-                    $gajiPokokNominal = $payrollSystem->ada_gaji_pokok ? floatval($payrollSystem->nominal_gaji_pokok) : 0.0;
-                    $rateHarian = $hkBulanIni > 0 ? ($gajiPokokNominal / $hkBulanIni) : 0.0;
-                    $gajiPokok = round($rateHarian * $hariKerjaAktual, 2);
-                } else {
-                    $gajiPokok = $payrollSystem->ada_gaji_pokok ? floatval($payrollSystem->nominal_gaji_pokok) : 0.0;
-                }
-
-                $estimasi_gaji_kotor = $gajiPokok + $gajiVariable;
-                $estimasi_thp = round($estimasi_gaji_kotor - $estimasi_kurang_setoran, 2);
-            }
+            $estimasi_gaji_kotor     = round(floatval($opRunning['gaji_kotor'] ?? 0), 0);
+            $estimasi_kurang_setoran = round(floatval($opRunning['kurang_setoran'] ?? 0), 0);
+            $estimasi_kasbon         = round(floatval($opRunning['potongan_kasbon'] ?? 0), 0);
+            $estimasi_alpha          = round(floatval($opRunning['potongan_alpha'] ?? 0), 0);
+            $estimasi_gaji_pokok     = round(floatval($opRunning['gaji_pokok'] ?? 0), 0);
+            $estimasi_gaji_variable  = round(floatval($opRunning['gaji_variable'] ?? 0), 0);
+            $estimasi_transport      = round(floatval($opRunning['uang_transport'] ?? 0), 0);
+            $estimasi_lembur         = round(floatval($opRunning['lembur'] ?? 0) + floatval($opRunning['lembur_hari_raya'] ?? 0), 0);
+            $estimasi_hari_kerja     = (int) ($opRunning['hari'] ?? 0);
+            $estimasi_liter          = floatval($opRunning['liter'] ?? 0);
+            $estimasi_thp            = round(floatval($opRunning['thp'] ?? 0), 0);
+            $estimasi_is_final       = (bool) ($runningPayroll['is_final'] ?? false);
 
             // Fitur 2: Saldo Tabungan Berjalan
             $totalSetoranTabungan = \App\Models\EmployeeSavings::where('operator_id', $operator_id)->where('jenis', 'setoran')->sum('jumlah');
@@ -160,7 +142,16 @@ class DashboardController extends Controller
                 'total_setor_kolektan',
                 'estimasi_gaji_kotor',
                 'estimasi_kurang_setoran',
+                'estimasi_kasbon',
+                'estimasi_alpha',
+                'estimasi_gaji_pokok',
+                'estimasi_gaji_variable',
+                'estimasi_transport',
+                'estimasi_lembur',
+                'estimasi_hari_kerja',
+                'estimasi_liter',
                 'estimasi_thp',
+                'estimasi_is_final',
                 'saldo_tabungan',
                 'todaySchedule',
                 'data'
@@ -234,6 +225,17 @@ class DashboardController extends Controller
                 $summary['corporate_share'] = 0;
             }
 
+            try {
+                $now = \Carbon\Carbon::now();
+                $runningPay = app(\App\Services\PayrollCalculationService::class)
+                    ->estimateRunningPayroll((int) $shop->id, (int) $now->month, (int) $now->year);
+                $summary['gaji_berjalan']     = round(floatval($runningPay['total_gaji_kotor'] ?? 0), 0);
+                $summary['gaji_berjalan_thp'] = round(floatval($runningPay['total_thp'] ?? 0), 0);
+            } catch (\Throwable $e) {
+                $summary['gaji_berjalan']     = 0;
+                $summary['gaji_berjalan_thp'] = 0;
+            }
+
             // --- Kolektan & Belum Disetor ---
             $latest_report = \App\Models\DailyReport::where('shop_id', $shop->id)->latest()->first();
             $summary['belum_disetorkan'] = $latest_report ? ($latest_report->running_balance_setoran ?? $latest_report->belum_disetorkan) : 0;
@@ -276,6 +278,8 @@ class DashboardController extends Controller
             $total_belum_disetorkan = 0;
             $total_sudah_disetorkan = 0;
             $total_setor_kolektan = 0;
+            $total_gaji_berjalan = 0;
+            $total_gaji_berjalan_thp = 0;
 
             foreach ($summaries as $summary) {
                 $total_penjualan_bersih_rp += $summary['jumlah_penjualan_bersih_rp'] ?? 0;
@@ -290,6 +294,8 @@ class DashboardController extends Controller
                 $total_belum_disetorkan+= $summary['belum_disetorkan'] ?? 0;
                 $total_sudah_disetorkan+= $summary['sudah_disetorkan'] ?? 0;
                 $total_setor_kolektan  += $summary['total_setor_kolektan'] ?? 0;
+                $total_gaji_berjalan   += $summary['gaji_berjalan'] ?? 0;
+                $total_gaji_berjalan_thp += $summary['gaji_berjalan_thp'] ?? 0;
             }
 
             return [
@@ -309,6 +315,8 @@ class DashboardController extends Controller
                     'belum_disetorkan'   => $total_belum_disetorkan,
                     'sudah_disetorkan'   => $total_sudah_disetorkan,
                     'setor_kolektan'     => $total_setor_kolektan,
+                    'gaji_berjalan'      => $total_gaji_berjalan,
+                    'gaji_berjalan_thp'  => $total_gaji_berjalan_thp,
                 ]
             ];
         });

@@ -357,13 +357,13 @@
       </div>
     </div>
     <div class="kpi-val" style="color: var(--rose-main);">{{ formatRp($total_beban) }}</div>
-    <div class="kpi-sub">Operasional &amp; gaji</div>
+    <div class="kpi-sub">Gaji Berjalan: {{ formatRp($totals['gaji_berjalan'] ?? 0) }}</div>
   </div>
 
   {{-- Card 6: Laba Bersih (Focal Point) --}}
   <div class="kpi-card kpi-focal">
     <div class="kpi-header">
-      <span class="kpi-label">Laba Bersih</span>
+      <span class="kpi-label">Laba Berjalan</span>
       <div class="kpi-icon-badge" style="background: rgba(255,255,255,0.14); color: #ffffff;">
         <i class="fas fa-wallet" aria-hidden="true"></i>
       </div>
