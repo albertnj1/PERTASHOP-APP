@@ -35,7 +35,7 @@
 <nav style="text-transform: uppercase;">
 
 {{-- 1. SUPER ADMIN MENU (ALL ACCESS) --}}
-@if(in_array(Auth::user()->role, ['super-admin', 'super_admin', 'admin']))
+@if(in_array(Auth::user()->role, ['super-admin', 'super_admin', 'superadmin']))
 
   <a href="{{ route('dashboard') }}" class="nav-item {{ request()->routeIs('dashboard') ? 'active' : '' }}">
     DASHBOARD
@@ -77,6 +77,7 @@
   <a href="{{ route('backdate-excel-files.index') }}" class="nav-item {{ request()->routeIs('backdate-excel-files.*') ? 'active' : '' }}">UPLOAD FILE BACKDATE</a>
 
   <div class="nav-group-label">MASTER DATA</div>
+  <a href="{{ route('admins.index') }}" class="nav-item {{ request()->routeIs('admins.*') ? 'active' : '' }}">ADMIN CABANG</a>
   <a href="{{ route('operators.index') }}" class="nav-item {{ request()->routeIs('operators.*') ? 'active' : '' }}">OPERATOR</a>
   <a href="{{ route('investors.index') }}" class="nav-item {{ request()->routeIs('investors.*') ? 'active' : '' }}">INVESTOR</a>
   <a href="{{ route('shops.index') }}" class="nav-item {{ request()->routeIs('shops.*') ? 'active' : '' }}">PERTASHOP</a>
@@ -102,6 +103,62 @@
     <span>LEMBUR &amp; APPROVAL</span>
     @if($pendingOvertimeCount > 0)
       <span class="badge badge-warning" style="font-size: 10px; padding: 2px 7px; border-radius: 9999px; font-weight: 800; background: #f59e0b; color: #ffffff;">{{ $pendingOvertimeCount }}</span>
+    @endif
+  </a>
+
+@endif
+
+{{-- 1B. ADMIN CABANG MENU (OPERASIONAL & HR CABANG SENDIRI) --}}
+@if(Auth::user()->role === 'admin')
+
+  <a href="{{ route('dashboard') }}" class="nav-item {{ request()->routeIs('dashboard') ? 'active' : '' }}">
+    DASHBOARD CABANG
+  </a>
+
+  <a href="{{ route('action-center.index') }}" class="nav-item {{ request()->routeIs('action-center.*') ? 'active' : '' }}">
+    ACTION CENTER
+  </a>
+
+  <div class="nav-group-label">OPERASIONAL CABANG</div>
+  <a href="{{ route('daily-reports.index') }}" class="nav-item {{ request()->routeIs('daily-reports.*') ? 'active' : '' }}">
+    LAPORAN HARIAN
+  </a>
+  <a href="{{ route('purchases.index') }}" class="nav-item {{ request()->routeIs('purchases.*') || request()->routeIs('so-orders.*') ? 'active' : '' }}">
+    PEMBELIAN &amp; ORDER SO
+  </a>
+  <a href="{{ route('incomings.index') }}" class="nav-item {{ request()->routeIs('incomings.*') ? 'active' : '' }}">
+    PENERIMAAN
+  </a>
+  <a href="{{ route('test-pumps.index') }}" class="nav-item {{ request()->routeIs('test-pumps.*') ? 'active' : '' }}">
+    TEST PUMP
+  </a>
+  <a href="{{ route('spendings.index') }}" class="nav-item {{ request()->routeIs('spendings.*') ? 'active' : '' }}">
+    PENGELUARAN
+  </a>
+  <a href="{{ route('prices.index') }}" class="nav-item {{ request()->routeIs('prices.*') ? 'active' : '' }}">
+    INFO HARGA BBM
+  </a>
+
+  <div class="nav-group-label">HR &amp; PERSONIL CABANG</div>
+  <a href="{{ route('operators.index') }}" class="nav-item {{ request()->routeIs('operators.*') ? 'active' : '' }}">OPERATOR</a>
+  <a href="{{ route('kolektans.index') }}" class="nav-item {{ request()->routeIs('kolektans.*') ? 'active' : '' }}">KOLEKTAN</a>
+  <a href="{{ route('shift-schedules.index') }}" class="nav-item {{ request()->routeIs('shift-schedules.*') ? 'active' : '' }}">JADWAL SHIFT</a>
+  <a href="{{ route('employee-loans.index') }}" class="nav-item {{ request()->routeIs('employee-loans.*') ? 'active' : '' }}">KASBON &amp; APPROVAL</a>
+  @php
+    $pendingAdminOvertimeCount = 0;
+    try {
+        $adminShopId = Auth::user()->admin?->shop_id;
+        if ($adminShopId && \Illuminate\Support\Facades\Schema::hasTable('overtime_requests')) {
+            $pendingAdminOvertimeCount = \App\Models\OvertimeRequest::where('shop_id', $adminShopId)->where('status', 'pending')->count();
+        }
+    } catch (\Throwable $e) {
+        $pendingAdminOvertimeCount = 0;
+    }
+  @endphp
+  <a href="{{ route('overtime-requests.index') }}" class="nav-item d-flex align-items-center justify-content-between {{ request()->routeIs('overtime-requests.*') ? 'active' : '' }}">
+    <span>LEMBUR &amp; APPROVAL</span>
+    @if($pendingAdminOvertimeCount > 0)
+      <span class="badge badge-warning" style="font-size: 10px; padding: 2px 7px; border-radius: 9999px; font-weight: 800; background: #f59e0b; color: #ffffff;">{{ $pendingAdminOvertimeCount }}</span>
     @endif
   </a>
 

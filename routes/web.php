@@ -51,10 +51,13 @@ Route::match(['get', 'post', 'delete'], 'logout', [LoginController::class, 'logo
 Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
-    // ── Pengaturan Akun Khusus Super Admin ─────────────────────────────────
+    // ── Khusus Super Admin: Akun Pusat, Admin Cabang, Master Pusat, Backdate, Penggajian ──
     Route::middleware('role:super-admin')->group(function () {
         Route::get('/admin/pengaturan-akun', [\App\Http\Controllers\AccountSettingController::class, 'edit'])->name('account.settings');
         Route::put('/admin/pengaturan-akun', [\App\Http\Controllers\AccountSettingController::class, 'update'])->name('account.settings.update');
+
+        Route::resource('admins', \App\Http\Controllers\AdminController::class)->except(['show']);
+        Route::post('admins/{admin}/toggle-status', [\App\Http\Controllers\AdminController::class, 'toggleStatus'])->name('admins.toggle-status');
     });
 
     Route::get('daily-reports/export-excel', [DailyReportController::class, 'exportExcel'])->name('daily-reports.export-excel');
@@ -133,12 +136,25 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     })->name('csrf.refresh');
 
     Route::middleware('role:super-admin,admin,investor')->group(function () {
-        Route::get('/investor/dashboard', [\App\Http\Controllers\InvestorDashboardController::class, 'index'])->name('investor.dashboard');
         Route::resources([
-            'shops' => ShopController::class,
             'operators' => OperatorController::class,
         ]);
         Route::delete('operators/{operator}/pas-foto', [OperatorController::class, 'deletePasFoto'])->name('operators.delete-pas-foto');
+
+        // Jadwal Shift
+        Route::resource('shift-schedules', ShiftScheduleController::class)->only(['index', 'create', 'store', 'update', 'destroy']);
+        Route::post('shift-schedules/bulk', [ShiftScheduleController::class, 'bulkStore'])->name('shift-schedules.bulk');
+        Route::post('shift-schedules/bulk-matrix', [ShiftScheduleController::class, 'bulkMatrixStore'])->name('shift-schedules.bulk-matrix');
+        Route::post('shift-schedules/request-swap', [ShiftScheduleController::class, 'requestSwap'])->name('shift-schedules.request-swap');
+        Route::post('shift-schedules/{shiftSchedule}/swap', [ShiftScheduleController::class, 'swap'])->name('shift-schedules.swap');
+        Route::post('shift-swaps/{swap}/approve', [ShiftScheduleController::class, 'approveSwap'])->name('shift-swaps.approve');
+        Route::post('shift-swaps/{swap}/reject', [ShiftScheduleController::class, 'rejectSwap'])->name('shift-swaps.reject');
+    });
+
+    // ── Keuangan, Laba, Modal, Profit Sharing, Backdate Read, & Master Pertashop (Super Admin & Investor; diblokir untuk Admin Cabang) ──
+    Route::middleware('role:super-admin,investor')->group(function () {
+        Route::get('/investor/dashboard', [\App\Http\Controllers\InvestorDashboardController::class, 'index'])->name('investor.dashboard');
+        Route::resource('shops', ShopController::class);
 
         Route::post('monthly-reports/generate', [\App\Http\Controllers\MonthlyReportController::class, 'generateFromDailyReports'])->name('monthly-reports.generate');
         Route::post('monthly-reports/recalculate-cascade/{shop}', [\App\Http\Controllers\MonthlyReportController::class, 'recalculateCascade'])->name('monthly-reports.recalculate-cascade');
@@ -154,15 +170,6 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
         // Laporan Keuangan & Kasflow
         Route::get('finance/cashflow', [FinanceCashflowController::class, 'index'])->name('finance.cashflow');
-
-        // Jadwal Shift
-        Route::resource('shift-schedules', ShiftScheduleController::class)->only(['index', 'create', 'store', 'update', 'destroy']);
-        Route::post('shift-schedules/bulk', [ShiftScheduleController::class, 'bulkStore'])->name('shift-schedules.bulk');
-        Route::post('shift-schedules/bulk-matrix', [ShiftScheduleController::class, 'bulkMatrixStore'])->name('shift-schedules.bulk-matrix');
-        Route::post('shift-schedules/request-swap', [ShiftScheduleController::class, 'requestSwap'])->name('shift-schedules.request-swap');
-        Route::post('shift-schedules/{shiftSchedule}/swap', [ShiftScheduleController::class, 'swap'])->name('shift-schedules.swap');
-        Route::post('shift-swaps/{swap}/approve', [ShiftScheduleController::class, 'approveSwap'])->name('shift-swaps.approve');
-        Route::post('shift-swaps/{swap}/reject', [ShiftScheduleController::class, 'rejectSwap'])->name('shift-swaps.reject');
 
         // Laporan Keuangan Per Outlet
         Route::prefix('laba-kotor')->group(function () {
@@ -195,23 +202,29 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::get('backdate-excel-files/{backdateExcelFile}', [\App\Http\Controllers\BackdateExcelFileController::class, 'show'])->whereNumber('backdateExcelFile')->name('backdate-excel-files.show');
     });
 
+    // ── Operasional Cabang (Super Admin & Admin Cabang) ──
     Route::middleware('role:super-admin,admin')->group(function () {
         Route::resources([
             'purchases' => PurchaseController::class,
-            'corporations' => CorporationController::class,
-            'investors' => InvestorController::class,
             'kolektans' => KolektanController::class,
         ]);
 
         // ── Order SO Multi-Trip ──────────────────────────────────────────
         Route::resource('so-orders', SoOrderController::class);
 
-        Route::get('analytics/benchmarking', [BenchmarkingController::class, 'index'])->name('analytics.benchmarking');
-        Route::get('investors/{investor}/export-pdf', [\App\Http\Controllers\InvestorController::class, 'exportPdf'])->name('investors.export-pdf');
-
         // Pusat Tindakan (Action Center)
         Route::get('action-center', [\App\Http\Controllers\ActionCenterController::class, 'index'])->name('action-center.index');
         Route::get('action-center/activity-logs', [\App\Http\Controllers\ActionCenterController::class, 'activityLogs'])->name('action-center.activity-logs');
+    });
+
+    // ── Master Pusat, Investor, Backdate Edit, & Penggajian (Khusus Super Admin) ──
+    Route::middleware('role:super-admin')->group(function () {
+        Route::resources([
+            'corporations' => CorporationController::class,
+            'investors' => InvestorController::class,
+        ]);
+        Route::get('analytics/benchmarking', [BenchmarkingController::class, 'index'])->name('analytics.benchmarking');
+        Route::get('investors/{investor}/export-pdf', [\App\Http\Controllers\InvestorController::class, 'exportPdf'])->name('investors.export-pdf');
 
         // Arsip Upload File Excel Backdate (per Pertashop Container) & Grid Template
         Route::get('backdate-excel-files', [\App\Http\Controllers\BackdateExcelFileController::class, 'index'])->name('backdate-excel-files.index');

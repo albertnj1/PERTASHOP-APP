@@ -138,8 +138,8 @@ class OvertimeRequestController extends Controller
             return redirect()->back()->with('success', 'Pengajuan izin lembur berhasil dikirim dan menunggu persetujuan Super Admin.');
         }
 
-        if (!in_array($user->role, ['super-admin', 'super_admin', 'superadmin'], true)) {
-            abort(403, 'Hanya Super Admin yang dapat menugaskan lembur.');
+        if (!in_array($user->role, ['super-admin', 'super_admin', 'superadmin', 'admin'], true)) {
+            abort(403, 'Hanya Super Admin atau Admin Cabang yang dapat menugaskan lembur.');
         }
 
         $validated = $request->validate([
@@ -151,6 +151,9 @@ class OvertimeRequestController extends Controller
         ]);
 
         $operator = Operator::findOrFail($validated['operator_id']);
+        if ($user->role === 'admin' && (int) $operator->shop_id !== (int) $user->admin?->shop_id) {
+            abort(403, 'Admin Cabang hanya dapat menugaskan lembur untuk operator di cabangnya sendiri.');
+        }
 
         OvertimeRequest::create([
             'shop_id' => $operator->shop_id,
@@ -160,8 +163,8 @@ class OvertimeRequestController extends Controller
             'jenis' => $validated['jenis'],
             'sumber' => 'penugasan_admin',
             'status' => 'approved',
-            'alasan' => $validated['alasan'] ?: 'Penugasan lembur oleh Super Admin',
-            'catatan_admin' => 'Ditugaskan langsung oleh Super Admin',
+            'alasan' => $validated['alasan'] ?: 'Penugasan lembur oleh ' . ($user->role === 'admin' ? 'Admin Cabang' : 'Super Admin'),
+            'catatan_admin' => 'Ditugaskan langsung oleh ' . ($user->role === 'admin' ? 'Admin Cabang' : 'Super Admin'),
             'requested_by' => $user->id,
             'approved_by' => $user->id,
             'approved_at' => now(),
@@ -173,8 +176,11 @@ class OvertimeRequestController extends Controller
     public function approve(Request $request, OvertimeRequest $overtimeRequest)
     {
         $user = Auth::user();
-        if (!in_array($user->role, ['super-admin', 'super_admin', 'superadmin'], true)) {
-            abort(403, 'Hanya Super Admin yang dapat menyetujui lembur.');
+        if (!in_array($user->role, ['super-admin', 'super_admin', 'superadmin', 'admin'], true)) {
+            abort(403, 'Hanya Super Admin atau Admin Cabang yang dapat menyetujui lembur.');
+        }
+        if ($user->role === 'admin' && (int) $overtimeRequest->shop_id !== (int) $user->admin?->shop_id) {
+            abort(403, 'Admin Cabang hanya dapat menyetujui lembur di cabangnya sendiri.');
         }
 
         $validated = $request->validate([
@@ -183,7 +189,7 @@ class OvertimeRequestController extends Controller
 
         $overtimeRequest->update([
             'status' => 'approved',
-            'catatan_admin' => $validated['catatan_admin'] ?? 'Disetujui oleh Super Admin',
+            'catatan_admin' => $validated['catatan_admin'] ?? 'Disetujui oleh ' . ($user->role === 'admin' ? 'Admin Cabang' : 'Super Admin'),
             'approved_by' => $user->id,
             'approved_at' => now(),
         ]);
@@ -194,8 +200,11 @@ class OvertimeRequestController extends Controller
     public function reject(Request $request, OvertimeRequest $overtimeRequest)
     {
         $user = Auth::user();
-        if (!in_array($user->role, ['super-admin', 'super_admin', 'superadmin'], true)) {
-            abort(403, 'Hanya Super Admin yang dapat menolak lembur.');
+        if (!in_array($user->role, ['super-admin', 'super_admin', 'superadmin', 'admin'], true)) {
+            abort(403, 'Hanya Super Admin atau Admin Cabang yang dapat menolak lembur.');
+        }
+        if ($user->role === 'admin' && (int) $overtimeRequest->shop_id !== (int) $user->admin?->shop_id) {
+            abort(403, 'Admin Cabang hanya dapat menolak lembur di cabangnya sendiri.');
         }
 
         $validated = $request->validate([
@@ -204,7 +213,7 @@ class OvertimeRequestController extends Controller
 
         $overtimeRequest->update([
             'status' => 'rejected',
-            'catatan_admin' => $validated['catatan_admin'] ?? 'Tidak disetujui oleh Super Admin',
+            'catatan_admin' => $validated['catatan_admin'] ?? 'Tidak disetujui oleh ' . ($user->role === 'admin' ? 'Admin Cabang' : 'Super Admin'),
             'approved_by' => $user->id,
             'approved_at' => now(),
         ]);
@@ -224,8 +233,11 @@ class OvertimeRequestController extends Controller
             return redirect()->back()->with('success', 'Pengajuan lembur berhasil dibatalkan.');
         }
 
-        if (!in_array($user->role, ['super-admin', 'super_admin', 'superadmin'], true)) {
-            abort(403, 'Hanya Super Admin yang dapat menghapus data lembur.');
+        if (!in_array($user->role, ['super-admin', 'super_admin', 'superadmin', 'admin'], true)) {
+            abort(403, 'Hanya Super Admin atau Admin Cabang yang dapat menghapus data lembur.');
+        }
+        if ($user->role === 'admin' && (int) $overtimeRequest->shop_id !== (int) $user->admin?->shop_id) {
+            abort(403, 'Admin Cabang hanya dapat menghapus data lembur di cabangnya sendiri.');
         }
 
         $overtimeRequest->delete();

@@ -1,0 +1,159 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Admin;
+use App\Models\Corporation;
+use App\Models\Operator;
+use App\Models\OvertimeRequest;
+use App\Models\Shop;
+use App\Models\User;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+class BranchAdminManagementTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    protected User $superAdmin;
+    protected Shop $shopA;
+    protected Shop $shopB;
+    protected User $adminUserA;
+    protected Operator $opA;
+    protected Operator $opB;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->superAdmin = User::create([
+            'name'     => 'Super Admin Branch Test',
+            'email'    => 'superadmin.branch@pertashop.test',
+            'role'     => 'super-admin',
+            'password' => Hash::make('password123'),
+        ]);
+
+        $corp = Corporation::create([
+            'nama'   => 'PT Branch Test',
+            'alamat' => 'Banyumas',
+        ]);
+
+        $this->shopA = Shop::create([
+            'corporation_id' => $corp->id,
+            'nama'           => 'Kemutug Branch A',
+            'kode'           => '4P.BR.A',
+            'alamat'         => 'Kemutug',
+        ]);
+
+        $this->shopB = Shop::create([
+            'corporation_id' => $corp->id,
+            'nama'           => 'Kalitapen Branch B',
+            'kode'           => '4P.BR.B',
+            'alamat'         => 'Kalitapen',
+        ]);
+
+        $this->adminUserA = User::create([
+            'name'     => 'Admin Kemutug',
+            'email'    => 'admin.kemutug@pertashop.test',
+            'role'     => 'admin',
+            'password' => Hash::make('password123'),
+        ]);
+
+        Admin::create([
+            'user_id' => $this->adminUserA->id,
+            'shop_id' => $this->shopA->id,
+            'no_hp'   => '081111111111',
+        ]);
+
+        $opUserA = User::create([
+            'name'     => 'Op A',
+            'email'    => 'op.a@pertashop.test',
+            'role'     => 'operator',
+            'password' => Hash::make('password123'),
+        ]);
+        $this->opA = Operator::create([
+            'user_id' => $opUserA->id,
+            'shop_id' => $this->shopA->id,
+        ]);
+
+        $opUserB = User::create([
+            'name'     => 'Op B',
+            'email'    => 'op.b@pertashop.test',
+            'role'     => 'operator',
+            'password' => Hash::make('password123'),
+        ]);
+        $this->opB = Operator::create([
+            'user_id' => $opUserB->id,
+            'shop_id' => $this->shopB->id,
+        ]);
+    }
+
+    public function test_super_admin_can_create_and_update_branch_admin(): void
+    {
+        $this->actingAs($this->superAdmin)
+            ->get(route('admins.index'))
+            ->assertOk();
+
+        $res = $this->actingAs($this->superAdmin)->post(route('admins.store'), [
+            'name'     => 'Admin Kalitapen Baru',
+            'email'    => 'admin.kalitapen@pertashop.test',
+            'password' => 'AdminPass123!',
+            'shop_id'  => $this->shopB->id,
+            'no_hp'    => '082222222222',
+        ]);
+        $res->assertRedirect(route('admins.index'));
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'admin.kalitapen@pertashop.test',
+            'role'  => 'admin',
+        ]);
+
+        $this->assertDatabaseHas('admins', [
+            'shop_id' => $this->shopB->id,
+            'no_hp'   => '082222222222',
+        ]);
+    }
+
+    public function test_branch_admin_is_blocked_from_sensitive_routes_and_other_shop_overtime(): void
+    {
+        // Admin Cabang tidak boleh buka manajemen admin, profit sharing, investor, modal, backdate
+        $this->actingAs($this->adminUserA)->get(route('admins.index'))->assertStatus(403);
+        $this->actingAs($this->adminUserA)->get(route('profit-sharing.index'))->assertStatus(403);
+        $this->actingAs($this->adminUserA)->get(route('investors.index'))->assertStatus(403);
+        $this->actingAs($this->adminUserA)->get(route('modal.index'))->assertStatus(403);
+        $this->actingAs($this->adminUserA)->get(route('laba-bersih.index'))->assertStatus(403);
+        $this->actingAs($this->adminUserA)->get(route('backdate-excel-files.index'))->assertStatus(403);
+
+        // Admin Cabang boleh melihat dashboard & halaman operasional cabangnya
+        $this->actingAs($this->adminUserA)->get(route('dashboard'))->assertOk();
+        $this->actingAs($this->adminUserA)->get(route('overtime-requests.index'))->assertOk();
+
+        // Admin Cabang boleh menyetujui lembur operator cabangnya sendiri
+        $otA = OvertimeRequest::create([
+            'shop_id'     => $this->shopA->id,
+            'operator_id' => $this->opA->id,
+            'tanggal'     => '2026-12-22',
+            'jam_lembur'  => 2,
+            'jenis'       => 'biasa',
+            'sumber'      => 'pengajuan_operator',
+            'status'      => 'pending',
+            'alasan'      => 'Lembur A',
+        ]);
+        $this->actingAs($this->adminUserA)->post(route('overtime-requests.approve', $otA))->assertRedirect();
+        $this->assertEquals('approved', $otA->fresh()->status);
+
+        // Admin Cabang ditolak (403) jika menyetujui lembur cabang lain
+        $otB = OvertimeRequest::create([
+            'shop_id'     => $this->shopB->id,
+            'operator_id' => $this->opB->id,
+            'tanggal'     => '2026-12-22',
+            'jam_lembur'  => 2,
+            'jenis'       => 'biasa',
+            'sumber'      => 'pengajuan_operator',
+            'status'      => 'pending',
+            'alasan'      => 'Lembur B',
+        ]);
+        $this->actingAs($this->adminUserA)->post(route('overtime-requests.approve', $otB))->assertStatus(403);
+    }
+}

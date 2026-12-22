@@ -267,7 +267,7 @@
     $totalApprovedHours = (float) $approvedRequests->sum('jam_lembur');
     $totalPending = $requests->where('status', 'pending')->count();
     $totalRejected = $requests->where('status', 'rejected')->count();
-    $canCreateForm = $isOperator || in_array(auth()->user()->role, ['super-admin', 'super_admin', 'superadmin'], true);
+    $canCreateForm = $isOperator || in_array(auth()->user()->role, ['super-admin', 'super_admin', 'superadmin', 'admin'], true);
   @endphp
 
   <div class="row mb-4">
@@ -442,7 +442,7 @@
 
                   <td class="text-right text-nowrap">
                     <div class="d-inline-flex align-items-center" style="gap: 6px;">
-                      @if(!$isOperator && in_array(auth()->user()->role, ['super-admin', 'super_admin', 'superadmin'], true))
+                      @if(!$isOperator && in_array(auth()->user()->role, ['super-admin', 'super_admin', 'superadmin', 'admin'], true))
                         @if($item->status === 'pending')
                           <form method="POST" action="{{ route('overtime-requests.approve', $item) }}" class="d-inline">
                             @csrf
