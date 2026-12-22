@@ -15,9 +15,9 @@ class DashboardController extends Controller
     public function index(Request $request)
     {
         if (Auth::user()->role == 'admin') {
-            $shop_id = Auth::user()->admin?->shop_id;
+            $shop_id = Auth::user()->admin?->shop_id ?? -1;
         } elseif (Auth::user()->role == 'operator') {
-            $shop_id = Auth::user()->operator?->shop_id;
+            $shop_id = Auth::user()->operator?->shop_id ?? -1;
         } else {
             $shop_id = $request->input('shop_id');
         }
@@ -36,8 +36,14 @@ class DashboardController extends Controller
         $shops = Shop::all();
         if (Auth::user()->role == 'investor') {
             $shops = Auth::user()->investor?->shops ?? collect();
+        } elseif (Auth::user()->role == 'admin') {
+            $shops = Shop::where('id', $shop_id)->get();
         }
-        $recent_reports = DailyReport::with('shop')->latest()->limit(5)->get();
+        $recent_reports = DailyReport::with('shop')
+            ->when($shop_id, fn($q) => $q->where('shop_id', $shop_id))
+            ->latest()
+            ->limit(5)
+            ->get();
         $suppliers = \App\Models\Supplier::all();
         $data = [
             'reports' => $reports,

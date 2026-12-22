@@ -136,8 +136,11 @@ class BranchAdminManagementTest extends TestCase
         $this->actingAs($this->adminUserA)->get(route('operators.index'))->assertOk();
         $this->actingAs($this->adminUserA)->get(route('investors.index'))->assertOk();
 
-        // Admin Cabang boleh melihat dashboard & halaman operasional cabangnya
-        $this->actingAs($this->adminUserA)->get(route('dashboard'))->assertOk();
+        // Admin Cabang boleh melihat dashboard & halaman operasional cabangnya (tanpa dropdown Semua Pertashop)
+        $dashRes = $this->actingAs($this->adminUserA)->get(route('dashboard', ['shop_id' => $this->shopB->id]));
+        $dashRes->assertOk();
+        $dashRes->assertDontSee('Semua Pertashop');
+        $dashRes->assertDontSee($this->shopB->nama);
         $this->actingAs($this->adminUserA)->get(route('overtime-requests.index'))->assertOk();
 
         // Admin Cabang boleh menyetujui lembur operator cabangnya sendiri

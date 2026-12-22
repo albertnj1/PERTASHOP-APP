@@ -277,23 +277,35 @@
 <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap" style="gap: 16px;">
   <div>
     <h1 class="page-title mb-1" style="font-size: 24px; font-weight: 800; color: #0f172a;">Dashboard Utama</h1>
-    <p class="mb-0" style="font-size: 13px; color: #475569;">Ringkasan kinerja operasional, penjualan BBM, margin, dan arus kas seluruh cabang.</p>
+    <p class="mb-0" style="font-size: 13px; color: #475569;">
+      @if(Auth::user()->role === 'admin')
+        Ringkasan kinerja operasional, penjualan BBM, margin, dan arus kas cabang {{ $shops->first()?->nama ?? '-' }}.
+      @else
+        Ringkasan kinerja operasional, penjualan BBM, margin, dan arus kas seluruh cabang.
+      @endif
+    </p>
   </div>
 
   <div class="d-flex align-items-center flex-wrap" style="gap: 10px;">
-    <form id="shopFilterForm" method="GET" action="{{ route('dashboard') }}" class="d-flex align-items-center" style="gap: 8px; margin: 0;">
-      @if(request('filter'))
-        <input type="hidden" name="filter" value="{{ request('filter') }}">
-      @endif
-      <select name="shop_id" class="form-control form-control-sm font-weight-bold" onchange="document.getElementById('shopFilterForm').submit();" style="border-radius: 10px; border: 1.5px solid #cbd5e1; padding: 6px 14px; font-size: 13px; min-width: 170px; background: white; color: #0f172a; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.03);">
-        <option value="">Semua Pertashop</option>
-        @foreach($shops as $s)
-          <option value="{{ $s->id }}" {{ request('shop_id') == $s->id ? 'selected' : '' }}>
-            {{ $s->nama }}
-          </option>
-        @endforeach
-      </select>
-    </form>
+    @if(Auth::user()->role === 'admin')
+      <span class="badge badge-light border px-3 py-2" style="border-radius: 10px; font-size: 13px; font-weight: 700; color: #065f46; background: #ecfdf5; border-color: #a7f3d0 !important;">
+        <i class="fas fa-gas-pump mr-1"></i> {{ $shops->first()?->nama ?? 'Cabang Belum Ditugaskan' }}
+      </span>
+    @else
+      <form id="shopFilterForm" method="GET" action="{{ route('dashboard') }}" class="d-flex align-items-center" style="gap: 8px; margin: 0;">
+        @if(request('filter'))
+          <input type="hidden" name="filter" value="{{ request('filter') }}">
+        @endif
+        <select name="shop_id" class="form-control form-control-sm font-weight-bold" onchange="document.getElementById('shopFilterForm').submit();" style="border-radius: 10px; border: 1.5px solid #cbd5e1; padding: 6px 14px; font-size: 13px; min-width: 170px; background: white; color: #0f172a; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.03);">
+          <option value="">Semua Pertashop</option>
+          @foreach($shops as $s)
+            <option value="{{ $s->id }}" {{ request('shop_id') == $s->id ? 'selected' : '' }}>
+              {{ $s->nama }}
+            </option>
+          @endforeach
+        </select>
+      </form>
+    @endif
   </div>
 </div>
 
