@@ -52,11 +52,8 @@
   <a href="{{ route('monitoring.daily-reports') }}" class="nav-item {{ request()->routeIs('monitoring.daily-reports*') ? 'active' : '' }}">
     PANTAUAN REKAP HARIAN
   </a>
-  <a href="{{ route('so-orders.index') }}" class="nav-item {{ request()->routeIs('so-orders.*') ? 'active' : '' }}">
-    ORDER SO
-  </a>
-  <a href="{{ route('purchases.index') }}" class="nav-item {{ request()->routeIs('purchases.*') ? 'active' : '' }}">
-    PEMBELIAN
+  <a href="{{ route('purchases.index') }}" class="nav-item {{ request()->routeIs('purchases.*') || request()->routeIs('so-orders.*') ? 'active' : '' }}">
+    PEMBELIAN &amp; ORDER SO
   </a>
   <a href="{{ route('incomings.index') }}" class="nav-item {{ request()->routeIs('incomings.*') ? 'active' : '' }}">
     PENERIMAAN

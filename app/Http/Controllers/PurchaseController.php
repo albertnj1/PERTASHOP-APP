@@ -4,9 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Models\Shop;
 use App\Models\Purchase;
+use App\Models\SoOrder;
+use App\Models\SoOrderTrip;
 use App\Models\Supplier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Yajra\DataTables\Facades\DataTables;
 
 class PurchaseController extends Controller
@@ -122,9 +126,41 @@ class PurchaseController extends Controller
 
         $validatedData['created_at'] = now();
 
-        Purchase::create($validatedData);
+        DB::transaction(function () use ($validatedData) {
+            Purchase::create($validatedData);
 
-        return to_route('purchases.index')->with('success', 'Data pembelian DO berhasil disimpan.');
+            // Sinkron otomatis 1x input ke Order SO (1 trip) agar langsung bisa dipilih di Laporan Harian / Penerimaan
+            if (Schema::hasTable('so_orders') && Schema::hasTable('so_order_trips')) {
+                $existsSo = SoOrder::where('shop_id', $validatedData['shop_id'])
+                    ->where('so_number', $validatedData['no_so'])
+                    ->where('lo_number', $validatedData['no_lo'])
+                    ->exists();
+
+                if (!$existsSo) {
+                    $soOrder = SoOrder::create([
+                        'shop_id'              => $validatedData['shop_id'],
+                        'order_date'           => $validatedData['purchase_date'],
+                        'supplier_id'          => $validatedData['supplier_id'],
+                        'so_number'            => $validatedData['no_so'],
+                        'lo_number'            => $validatedData['no_lo'],
+                        'total_quantity_liter' => $validatedData['volume'],
+                        'total_amount'         => $validatedData['total_bayar'],
+                        'total_trips'          => 1,
+                        'status'               => 'PENDING',
+                    ]);
+
+                    SoOrderTrip::create([
+                        'so_order_id'             => $soOrder->id,
+                        'trip_number'             => 1,
+                        'estimated_delivery_date' => $validatedData['delivery_date'] ?? $validatedData['purchase_date'],
+                        'quantity_liter'          => $validatedData['volume'],
+                        'status'                  => 'PENDING',
+                    ]);
+                }
+            }
+        });
+
+        return to_route('purchases.index')->with('success', 'Data pembelian DO berhasil disimpan dan otomatis tersinkron ke Order SO.');
     }
 
     /**

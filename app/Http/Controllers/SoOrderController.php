@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Purchase;
 use App\Models\Shop;
 use App\Models\SoOrder;
 use App\Models\Supplier;
@@ -9,6 +10,7 @@ use App\Models\SoOrderTrip;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Yajra\DataTables\Facades\DataTables;
 
 class SoOrderController extends Controller
@@ -114,14 +116,14 @@ class SoOrderController extends Controller
             ])->withInput();
         }
 
-        DB::transaction(function () use ($request) {
+        DB::transaction(function () use ($request, $totalOrderVolume) {
             $soOrder = SoOrder::create([
                 'shop_id'              => $request->shop_id,
                 'order_date'           => $request->order_date,
                 'supplier_id'          => $request->supplier_id,
                 'so_number'            => $request->so_number,
                 'lo_number'            => $request->lo_number,
-                'total_quantity_liter'  => $request->total_quantity_liter,
+                'total_quantity_liter' => $request->total_quantity_liter,
                 'total_amount'         => $request->total_amount,
                 'total_trips'          => $request->total_trips,
                 'status'               => 'PENDING',
@@ -129,16 +131,52 @@ class SoOrderController extends Controller
 
             foreach ($request->trips as $index => $tripData) {
                 SoOrderTrip::create([
-                    'so_order_id'            => $soOrder->id,
-                    'trip_number'            => $index + 1,
+                    'so_order_id'             => $soOrder->id,
+                    'trip_number'             => $index + 1,
                     'estimated_delivery_date' => $tripData['estimated_delivery_date'],
-                    'quantity_liter'         => $tripData['quantity_liter'],
-                    'status'                 => 'PENDING',
+                    'quantity_liter'          => $tripData['quantity_liter'],
+                    'status'                  => 'PENDING',
                 ]);
+            }
+
+            // Sinkron otomatis 1x input ke tabel purchases untuk laporan keuangan (Cashflow/Modal/Laba)
+            if (Schema::hasTable('purchases')) {
+                $existsPurchase = Purchase::where('shop_id', $request->shop_id)
+                    ->where('no_so', $request->so_number)
+                    ->where('no_lo', $request->lo_number)
+                    ->exists();
+
+                if (!$existsPurchase) {
+                    $totalAmount = floatval($request->total_amount);
+                    $vol = floatval($totalOrderVolume);
+                    Purchase::create([
+                        'shop_id'              => $request->shop_id,
+                        'supplier_id'          => $request->supplier_id,
+                        'purchase_date'        => $request->order_date,
+                        'delivery_date'        => $request->trips[0]['estimated_delivery_date'] ?? $request->order_date,
+                        'no_so'                => $request->so_number,
+                        'no_lo'                => $request->lo_number,
+                        'trip'                 => $request->total_trips > 1 ? '1-' . $request->total_trips : '1',
+                        'volume'               => $vol,
+                        'total_bayar'          => $totalAmount,
+                        'catatan_debit_credit' => 0,
+                        'total_kotor'          => $totalAmount,
+                        'persen_net'           => 85.06,
+                        'persen_ppn'           => 10.11,
+                        'persen_pph'           => 0.23,
+                        'persen_pbbkb'         => 4.60,
+                        'total_nett'           => $totalAmount * 0.8506,
+                        'pajak_ppn'            => $totalAmount * 0.1011,
+                        'pajak_pph'            => $totalAmount * 0.0023,
+                        'pajak_pbbkb'          => $totalAmount * 0.0460,
+                        'harga_satuan'         => $vol > 0 ? ($totalAmount / $vol) : 0,
+                        'created_at'           => now(),
+                    ]);
+                }
             }
         });
 
-        return to_route('so-orders.index')->with('success', 'Order SO berhasil dibuat dengan ' . $request->total_trips . ' trip pengiriman.');
+        return to_route('so-orders.index')->with('success', 'Order SO berhasil dibuat (' . $request->total_trips . ' trip) dan otomatis tercatat di Pembelian.');
     }
 
     /**

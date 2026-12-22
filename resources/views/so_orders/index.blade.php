@@ -19,6 +19,17 @@
 
     <section class="content">
         <div class="container-fluid">
+            <div class="d-flex flex-wrap align-items-center justify-content-between mb-3" style="gap: 10px;">
+                <div class="btn-group" role="tablist">
+                    <a href="{{ route('purchases.index') }}" class="btn btn-sm btn-outline-primary font-weight-bold">
+                        <i class="fas fa-shopping-cart mr-1"></i> Pembelian &amp; Input SO (1-Trip)
+                    </a>
+                    <a href="{{ route('so-orders.index') }}" class="btn btn-sm btn-primary font-weight-bold">
+                        <i class="fas fa-truck-loading mr-1"></i> Order SO (Multi-Trip / Pecah Tangki)
+                    </a>
+                </div>
+                <small class="text-muted"><i class="fas fa-sync-alt mr-1 text-success"></i> 1x input otomatis tersinkron ke Pembelian &amp; Order SO.</small>
+            </div>
             {{-- Alert Messages --}}
             @if(session('success'))
             <div class="alert alert-success alert-dismissible fade show" role="alert">
