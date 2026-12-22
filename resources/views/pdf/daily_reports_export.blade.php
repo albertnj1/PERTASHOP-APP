@@ -217,7 +217,7 @@
                     </td>
                     <td class="center">
                         <span class="badge {{ $r->status_lifecycle === 'approved' || $r->status_lifecycle === 'locked' ? 'badge-verified' : 'badge-draft' }}">
-                            {{ ucfirst($r->status_lifecycle ?? 'draft') }}
+                            {{ in_array($r->status_lifecycle, [null, '', 'draft'], true) ? 'Terkirim' : ucfirst($r->status_lifecycle) }}
                         </span>
                     </td>
                 </tr>

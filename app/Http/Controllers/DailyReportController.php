@@ -246,7 +246,8 @@ class DailyReportController extends Controller
             $sheet->setCellValue("K{$rowNum}", (float) $r->pendapatan);
             $sheet->setCellValue("L{$rowNum}", (float) $r->disetorkan);
             $sheet->setCellValue("M{$rowNum}", (float) $r->running_balance_setoran);
-            $sheet->setCellValue("N{$rowNum}", ucfirst($r->status_lifecycle ?? 'draft'));
+            $statusLabel = in_array($r->status_lifecycle, [null, '', 'draft'], true) ? 'Terkirim' : ucfirst($r->status_lifecycle);
+            $sheet->setCellValue("N{$rowNum}", $statusLabel);
 
             // Number formats
             $sheet->getStyle("E{$rowNum}:F{$rowNum}")->getNumberFormat()->setFormatCode('#,##0.000');
@@ -597,6 +598,10 @@ class DailyReportController extends Controller
 
         if ($request->hasFile('foto_stik')) {
             $validated['foto_stik'] = $request->file('foto_stik')->store('foto_stik', 'public');
+        }
+
+        if (\Illuminate\Support\Facades\Schema::hasColumn('daily_reports', 'status_lifecycle')) {
+            $validated['status_lifecycle'] = 'terkirim';
         }
 
         // Simpan Daily Report

@@ -957,10 +957,10 @@
                                                         @if($isLocked)
                                                             <span class="badge badge-success px-2 py-1"><i
                                                                     class="fas fa-lock mr-1"></i>Terkunci</span>
-                                                        @elseif($dr->status_lifecycle === 'verified')
+                                                        @elseif($dr->status_lifecycle === 'verified' || $dr->status_lifecycle === 'approved')
                                                             <span class="badge badge-info px-2 py-1">Terverifikasi</span>
                                                         @else
-                                                            <span class="badge badge-secondary px-2 py-1">Draft</span>
+                                                            <span class="badge badge-primary px-2 py-1"><i class="fas fa-paper-plane mr-1"></i>Terkirim</span>
                                                         @endif
                                                     </td>
                                                     <td class="text-center">

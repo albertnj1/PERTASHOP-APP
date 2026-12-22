@@ -111,8 +111,8 @@
                 Rp {{ number_format($r->selisih_setoran ?? 0, 0, ',', '.') }}
               </td>
               <td class="text-center">
-                <span class="badge badge-{{ ($r->status_lifecycle ?? 'draft') === 'approved' ? 'success' : (($r->status_lifecycle ?? '') === 'locked' ? 'danger' : 'secondary') }}">
-                  {{ strtoupper($r->status_lifecycle ?? 'DRAFT') }}
+                <span class="badge badge-{{ ($r->status_lifecycle ?? '') === 'approved' ? 'success' : (($r->status_lifecycle ?? '') === 'locked' ? 'danger' : 'primary') }}">
+                  {{ in_array($r->status_lifecycle, [null, '', 'draft'], true) ? 'TERKIRIM' : strtoupper($r->status_lifecycle) }}
                 </span>
               </td>
             </tr>
