@@ -154,11 +154,17 @@ class RunningPayrollAndProfitTest extends TestCase
         $opRes->assertOk();
         $opRes->assertSee('Gaji Berjalan Bulan Ini');
 
-        // Investor Dashboard (/investor/dashboard) renders Gaji Berjalan & Laba Berjalan Perusahaan
+        // Investor Dashboard (/investor/dashboard & /dashboard) renders Gaji Berjalan & Laba Berjalan Perusahaan
         $this->flushSession();
         $invRes = $this->actingAs($this->investorUser)->get(route('investor.dashboard'));
         $invRes->assertOk();
         $invRes->assertSee('Gaji Berjalan');
         $invRes->assertSee('Laba Berjalan Perusahaan');
+
+        $invMainDash = $this->actingAs($this->investorUser)->get(route('dashboard'));
+        $invMainDash->assertOk();
+
+        // Investor tidak bisa mengubah lokasi/data Pertashop
+        $this->actingAs($this->investorUser)->get(route('shops.edit', $this->shop->id))->assertStatus(403);
     }
 }

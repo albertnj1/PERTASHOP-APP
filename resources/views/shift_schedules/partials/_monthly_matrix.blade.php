@@ -124,10 +124,14 @@
           <i class="fas fa-map-marker-alt text-success mr-1"></i>
           GPS Pertashop Aktif (Radius {{ $shopRadius }} m)
         </span>
-      @elseif($selectedShop)
+      @elseif($selectedShop && !$isInvestor)
         <a href="{{ route('shops.edit', $selectedShop->id) }}" class="badge badge-warning px-3 py-2" style="font-size: 11.5px; font-weight: 700;">
           <i class="fas fa-exclamation-triangle mr-1"></i> Koordinat GPS Pertashop Belum Diisi (Klik untuk Atur)
         </a>
+      @elseif($selectedShop)
+        <span class="badge badge-secondary px-3 py-2" style="font-size: 11.5px; font-weight: 700;">
+          <i class="fas fa-map-marker-alt mr-1"></i> Koordinat GPS Belum Diatur
+        </span>
       @endif
     </div>
   </div>

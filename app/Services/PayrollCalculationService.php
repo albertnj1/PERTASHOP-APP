@@ -740,10 +740,10 @@ class PayrollCalculationService
                 continue;
             }
 
-            if ($payrollSystem->metode_split === 'proporsional_jam_kerja') {
-                $this->splitProporsionalJam($dummySplits, $operatorTotals, $recordedWorkDates, $shiftHariIni, $tanggalStr, $volumeAktual, $volDihitung);
+            if ($payrollSystem->metode_split === 'per_hari_penuh') {
+                $this->splitPerHariPenuh($dummySplits, $operatorTotals, $recordedWorkDates, $shiftHariIni, $tanggalStr, $volumeAktual, $volDihitung, $shop);
             } else {
-                $this->splitSamaRata($dummySplits, $operatorTotals, $recordedWorkDates, $shiftHariIni, $tanggalStr, $volumeAktual, $volDihitung);
+                $this->splitProporsionalJam($dummySplits, $operatorTotals, $recordedWorkDates, $shiftHariIni, $tanggalStr, $volumeAktual, $volDihitung, $shop);
             }
         }
 
