@@ -19,8 +19,10 @@
   <div>
     <div class="name">{{ Auth::user()->name ?? 'User' }}</div>
     <div class="role text-uppercase">
-      @if(in_array(Auth::user()->role, ['super-admin', 'super_admin', 'admin']))
+      @if(in_array(Auth::user()->role, ['super-admin', 'super_admin', 'superadmin']))
         Super Admin
+      @elseif(Auth::user()->role === 'admin')
+        Admin Cabang
       @elseif(Auth::user()->role === 'investor')
         Investor
       @elseif(Auth::user()->role === 'operator')
@@ -139,8 +141,10 @@
     INFO HARGA BBM
   </a>
 
-  <div class="nav-group-label">HR &amp; PERSONIL CABANG</div>
+  <div class="nav-group-label">MASTER &amp; HR CABANG</div>
+  <a href="{{ route('shops.index') }}" class="nav-item {{ request()->routeIs('shops.*') ? 'active' : '' }}">PERTASHOP SAYA</a>
   <a href="{{ route('operators.index') }}" class="nav-item {{ request()->routeIs('operators.*') ? 'active' : '' }}">OPERATOR</a>
+  <a href="{{ route('investors.index') }}" class="nav-item {{ request()->routeIs('investors.*') ? 'active' : '' }}">INVESTOR</a>
   <a href="{{ route('kolektans.index') }}" class="nav-item {{ request()->routeIs('kolektans.*') ? 'active' : '' }}">KOLEKTAN</a>
   <a href="{{ route('shift-schedules.index') }}" class="nav-item {{ request()->routeIs('shift-schedules.*') ? 'active' : '' }}">JADWAL SHIFT</a>
   <a href="{{ route('employee-loans.index') }}" class="nav-item {{ request()->routeIs('employee-loans.*') ? 'active' : '' }}">KASBON &amp; APPROVAL</a>

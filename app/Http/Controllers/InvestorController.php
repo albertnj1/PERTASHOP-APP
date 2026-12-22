@@ -83,7 +83,7 @@ class InvestorController extends Controller
      */
     public function create()
     {
-        $shops = Shop::all();
+        $shops = $this->getRoleScopedShops();
         return view('investor.create', compact('shops'));
     }
 
@@ -92,6 +92,12 @@ class InvestorController extends Controller
      */
     public function store(Request $request)
     {
+        if (Auth::user()->role === 'admin') {
+            $adminShopId = Auth::user()->admin?->shop_id;
+            if (!$adminShopId || (int) $request->input('shop_id') !== (int) $adminShopId) {
+                abort(403, 'Admin Cabang hanya dapat menambah investor untuk Pertashop yang dikelolanya.');
+            }
+        }
         $rules = [
             'name'                  => 'required|string|max:255',
             'nama_lengkap_gelar'    => 'required|string|max:255',
@@ -240,6 +246,12 @@ class InvestorController extends Controller
      */
     public function destroy(Investor $investor)
     {
+        if (Auth::user()->role === 'admin') {
+            $adminShopId = Auth::user()->admin?->shop_id ?? -1;
+            if (!$investor->shops()->where('shops.id', $adminShopId)->exists()) {
+                abort(403, 'Admin Cabang hanya dapat mengelola investor pada Pertashop yang dikelolanya.');
+            }
+        }
         $investor->delete();
         $investor->user->delete();
 

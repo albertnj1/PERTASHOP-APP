@@ -117,13 +117,24 @@ class BranchAdminManagementTest extends TestCase
 
     public function test_branch_admin_is_blocked_from_sensitive_routes_and_other_shop_overtime(): void
     {
-        // Admin Cabang tidak boleh buka manajemen admin, profit sharing, investor, modal, backdate
+        // Admin Cabang tidak boleh buka manajemen admin, profit sharing, modal, laba bersih, backdate, atau tambah pertashop baru
         $this->actingAs($this->adminUserA)->get(route('admins.index'))->assertStatus(403);
         $this->actingAs($this->adminUserA)->get(route('profit-sharing.index'))->assertStatus(403);
-        $this->actingAs($this->adminUserA)->get(route('investors.index'))->assertStatus(403);
         $this->actingAs($this->adminUserA)->get(route('modal.index'))->assertStatus(403);
         $this->actingAs($this->adminUserA)->get(route('laba-bersih.index'))->assertStatus(403);
         $this->actingAs($this->adminUserA)->get(route('backdate-excel-files.index'))->assertStatus(403);
+        $this->actingAs($this->adminUserA)->get(route('shops.create'))->assertStatus(403);
+        $this->actingAs($this->adminUserA)->get(route('shops.edit', $this->shopB->id))->assertStatus(403);
+
+        // Admin Cabang hanya melihat Pertashop, Operator, & Investor miliknya sendiri + label Admin Cabang
+        $shopsRes = $this->actingAs($this->adminUserA)->get(route('shops.index'));
+        $shopsRes->assertOk();
+        $shopsRes->assertSee($this->shopA->nama);
+        $shopsRes->assertDontSee($this->shopB->nama);
+        $shopsRes->assertSee('Admin Cabang');
+
+        $this->actingAs($this->adminUserA)->get(route('operators.index'))->assertOk();
+        $this->actingAs($this->adminUserA)->get(route('investors.index'))->assertOk();
 
         // Admin Cabang boleh melihat dashboard & halaman operasional cabangnya
         $this->actingAs($this->adminUserA)->get(route('dashboard'))->assertOk();

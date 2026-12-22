@@ -26,7 +26,11 @@ class ShopController extends Controller
             return view('shop.investor_index', compact('shops'));
         }
 
-        $shops = Shop::with(['investors.user', 'operators.user', 'corporation'])->get();
+        $shopsQuery = Shop::with(['investors.user', 'operators.user', 'corporation']);
+        if (Auth::user()->role === 'admin') {
+            $shopsQuery->where('id', Auth::user()->admin?->shop_id ?? -1);
+        }
+        $shops = $shopsQuery->get();
 
         if ($request->ajax()) {
             return DataTables::of($shops)
@@ -56,7 +60,9 @@ class ShopController extends Controller
             $invTotal = $s->investors->sum('pivot.nominal');
             return $invTotal > 0 ? $invTotal : ($s->modal_awal ?? 0);
         });
-        $totalOperatorsCount = \App\Models\Operator::count();
+        $totalOperatorsCount = Auth::user()->role === 'admin'
+            ? \App\Models\Operator::where('shop_id', Auth::user()->admin?->shop_id ?? -1)->count()
+            : \App\Models\Operator::count();
 
         return view('shop.index', compact('shops', 'totalShopsCount', 'totalInvestasiAll', 'totalOperatorsCount'));
     }
@@ -68,6 +74,9 @@ class ShopController extends Controller
     {
         self::ensureShopSchema();
         $this->abortIfInvestor();
+        if (Auth::user()->role === 'admin') {
+            abort(403, 'Hanya Super Admin yang dapat menambah Pertashop baru.');
+        }
         $corporations = Corporation::all();
         return view('shop.create', compact('corporations'));
     }
@@ -79,6 +88,9 @@ class ShopController extends Controller
     {
         self::ensureShopSchema();
         $this->abortIfInvestor();
+        if (Auth::user()->role === 'admin') {
+            abort(403, 'Hanya Super Admin yang dapat menambah Pertashop baru.');
+        }
         $shop = Shop::create($this->validateShopInput($request));
         $shop->syncInvestorNominalsFromModal();
 
@@ -100,6 +112,9 @@ class ShopController extends Controller
     {
         self::ensureShopSchema();
         $this->abortIfInvestor();
+        if (Auth::user()->role === 'admin' && (int) $shop->id !== (int) Auth::user()->admin?->shop_id) {
+            abort(403, 'Anda hanya dapat mengakses Pertashop yang Anda kelola.');
+        }
         $corporations = Corporation::all();
         return view('shop.edit', compact('shop', 'corporations'));
     }
@@ -111,6 +126,9 @@ class ShopController extends Controller
     {
         self::ensureShopSchema();
         $this->abortIfInvestor();
+        if (Auth::user()->role === 'admin' && (int) $shop->id !== (int) Auth::user()->admin?->shop_id) {
+            abort(403, 'Anda hanya dapat mengubah Pertashop yang Anda kelola.');
+        }
         $shop->update($this->validateShopInput($request));
         $shop->syncInvestorNominalsFromModal();
 

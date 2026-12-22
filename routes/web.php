@@ -140,6 +140,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
             'operators' => OperatorController::class,
         ]);
         Route::delete('operators/{operator}/pas-foto', [OperatorController::class, 'deletePasFoto'])->name('operators.delete-pas-foto');
+        Route::resource('shops', ShopController::class);
 
         // Jadwal Shift
         Route::resource('shift-schedules', ShiftScheduleController::class)->only(['index', 'create', 'store', 'update', 'destroy']);
@@ -154,7 +155,6 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     // ── Keuangan, Laba, Modal, Profit Sharing, Backdate Read, & Master Pertashop (Super Admin & Investor; diblokir untuk Admin Cabang) ──
     Route::middleware('role:super-admin,investor')->group(function () {
         Route::get('/investor/dashboard', [\App\Http\Controllers\InvestorDashboardController::class, 'index'])->name('investor.dashboard');
-        Route::resource('shops', ShopController::class);
 
         Route::post('monthly-reports/generate', [\App\Http\Controllers\MonthlyReportController::class, 'generateFromDailyReports'])->name('monthly-reports.generate');
         Route::post('monthly-reports/recalculate-cascade/{shop}', [\App\Http\Controllers\MonthlyReportController::class, 'recalculateCascade'])->name('monthly-reports.recalculate-cascade');
@@ -207,7 +207,9 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::resources([
             'purchases' => PurchaseController::class,
             'kolektans' => KolektanController::class,
+            'investors' => InvestorController::class,
         ]);
+        Route::get('investors/{investor}/export-pdf', [\App\Http\Controllers\InvestorController::class, 'exportPdf'])->name('investors.export-pdf');
 
         // ── Order SO Multi-Trip ──────────────────────────────────────────
         Route::resource('so-orders', SoOrderController::class);
@@ -221,10 +223,8 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::middleware('role:super-admin')->group(function () {
         Route::resources([
             'corporations' => CorporationController::class,
-            'investors' => InvestorController::class,
         ]);
         Route::get('analytics/benchmarking', [BenchmarkingController::class, 'index'])->name('analytics.benchmarking');
-        Route::get('investors/{investor}/export-pdf', [\App\Http\Controllers\InvestorController::class, 'exportPdf'])->name('investors.export-pdf');
 
         // Arsip Upload File Excel Backdate (per Pertashop Container) & Grid Template
         Route::get('backdate-excel-files', [\App\Http\Controllers\BackdateExcelFileController::class, 'index'])->name('backdate-excel-files.index');

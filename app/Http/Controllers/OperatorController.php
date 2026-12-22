@@ -106,6 +106,12 @@ class OperatorController extends Controller
     public function store(Request $request)
     {
         $this->abortIfInvestor('Investor hanya memiliki akses baca pada data operator.');
+        if (Auth::user()->role === 'admin') {
+            $adminShopId = Auth::user()->admin?->shop_id;
+            if (!$adminShopId || (int) $request->input('shop_id') !== (int) $adminShopId) {
+                abort(403, 'Admin Cabang hanya dapat menambah operator untuk Pertashop yang dikelolanya.');
+            }
+        }
         $rules = [
             'shop_id' => 'required',
             'name' => 'required',
