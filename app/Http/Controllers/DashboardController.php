@@ -14,8 +14,17 @@ class DashboardController extends Controller
 {
     public function index(Request $request)
     {
+        $adminShopIds = Auth::user()->role === 'admin' ? $this->getAdminShopIds() : [];
         if (Auth::user()->role == 'admin') {
-            $shop_id = Auth::user()->admin?->shop_id ?? -1;
+            $requestedShopId = $request->input('shop_id');
+            if ($requestedShopId !== null && $requestedShopId !== '') {
+                $this->ensureAdminOwnsShop((int) $requestedShopId);
+                $shop_id = (int) $requestedShopId;
+            } elseif (count($adminShopIds) === 1) {
+                $shop_id = (int) $adminShopIds[0];
+            } else {
+                $shop_id = null;
+            }
         } elseif (Auth::user()->role == 'operator') {
             $shop_id = Auth::user()->operator?->shop_id ?? -1;
         } else {
@@ -30,17 +39,13 @@ class DashboardController extends Controller
             return response()->json($dashboardData);
         }
 
-        $targetShopId = $shop_id ?? Shop::first()?->id;
+        $targetShopId = $shop_id ?? ($adminShopIds[0] ?? Shop::first()?->id);
         $reports = $targetShopId ? LabaKotorController::getLabaKotor($targetShopId) : collect();
 
-        $shops = Shop::all();
-        if (Auth::user()->role == 'investor') {
-            $shops = Auth::user()->investor?->shops ?? collect();
-        } elseif (Auth::user()->role == 'admin') {
-            $shops = Shop::where('id', $shop_id)->get();
-        }
+        $shops = $this->getRoleScopedShops();
         $recent_reports = DailyReport::with('shop')
             ->when($shop_id, fn($q) => $q->where('shop_id', $shop_id))
+            ->when(!$shop_id && Auth::user()->role === 'admin', fn($q) => $q->whereIn('shop_id', !empty($adminShopIds) ? $adminShopIds : [-1]))
             ->latest()
             ->limit(5)
             ->get();
@@ -116,6 +121,12 @@ class DashboardController extends Controller
 
             $estimasi_gaji_kotor     = round(floatval($opRunning['gaji_kotor'] ?? 0), 0);
             $estimasi_kurang_setoran = round(floatval($opRunning['kurang_setoran'] ?? 0), 0);
+            $shortfall_total         = round(floatval($opRunning['kurang_setoran_total'] ?? $estimasi_kurang_setoran), 0);
+            $shortfall_metode        = $opRunning['kurang_setoran_metode'] ?? 'menunggu_keputusan';
+            $shortfall_metode_label  = $opRunning['kurang_setoran_metode_label'] ?? 'Menunggu Keputusan Admin';
+            $shortfall_cicilan       = round(floatval($opRunning['kurang_setoran_cicilan'] ?? 0), 0);
+            $shortfall_estimasi_bulan = (int) ($opRunning['kurang_setoran_estimasi_bulan'] ?? 0);
+            $shortfall_catatan       = $opRunning['kurang_setoran_catatan'] ?? null;
             $estimasi_kasbon         = round(floatval($opRunning['potongan_kasbon'] ?? 0), 0);
             $estimasi_alpha          = round(floatval($opRunning['potongan_alpha'] ?? 0), 0);
             $estimasi_gaji_pokok     = round(floatval($opRunning['gaji_pokok'] ?? 0), 0);
@@ -148,6 +159,12 @@ class DashboardController extends Controller
                 'total_setor_kolektan',
                 'estimasi_gaji_kotor',
                 'estimasi_kurang_setoran',
+                'shortfall_total',
+                'shortfall_metode',
+                'shortfall_metode_label',
+                'shortfall_cicilan',
+                'shortfall_estimasi_bulan',
+                'shortfall_catatan',
                 'estimasi_kasbon',
                 'estimasi_alpha',
                 'estimasi_gaji_pokok',
@@ -173,6 +190,9 @@ class DashboardController extends Controller
         if (\Illuminate\Support\Facades\Auth::user()?->role === 'investor') {
             $shopIds = $this->getInvestorShopIds();
             $shops->whereIn('id', $shopIds);
+        } elseif (\Illuminate\Support\Facades\Auth::user()?->role === 'admin') {
+            $shopIds = $this->getAdminShopIds();
+            $shops->whereIn('id', !empty($shopIds) ? $shopIds : [-1]);
         }
 
         if ($shop_id) {
@@ -264,12 +284,14 @@ class DashboardController extends Controller
 
     private function getDashboardData($shop_id, $time_filter)
     {
-        $scopeTag = Auth::user()?->role === 'investor' ? ('_inv_' . Auth::id()) : '';
+        $role = Auth::user()?->role;
+        $scopeTag = $role === 'investor'
+            ? ('_inv_' . Auth::id())
+            : ($role === 'admin' ? ('_adm_' . Auth::id()) : '');
         $cacheKey = 'dashboard_data_' . ($shop_id ?: 'all') . '_' . $time_filter . $scopeTag;
 
-        return \Illuminate\Support\Facades\Cache::remember($cacheKey, 300, function () use ($shop_id, $time_filter) {
+        $data = \Illuminate\Support\Facades\Cache::remember($cacheKey, 300, function () use ($shop_id, $time_filter) {
             $sales = $this->getSales($shop_id, $time_filter);
-            $stocks = $this->getStocks($shop_id);
             $summaries = $this->getSummaries($shop_id);
 
             $total_penjualan_bersih_rp = 0;
@@ -305,7 +327,6 @@ class DashboardController extends Controller
             }
 
             return [
-                'stocks' => $stocks,
                 'sales' => $sales,
                 'summaries' => $summaries,
                 'totals' => [
@@ -326,6 +347,11 @@ class DashboardController extends Controller
                 ]
             ];
         });
+
+        // Sisa Stok Tangki selalu diambil real-time dari Laporan Harian / Penerimaan terbaru (tanpa cache)
+        $data['stocks'] = $this->getStocks($shop_id);
+
+        return $data;
     }
 
     protected function getStocks($shop_id)
@@ -335,6 +361,9 @@ class DashboardController extends Controller
         if (\Illuminate\Support\Facades\Auth::user()->role === 'investor') {
             $shopIds = $this->getInvestorShopIds();
             $shops->whereIn('id', $shopIds);
+        } elseif (\Illuminate\Support\Facades\Auth::user()->role === 'admin') {
+            $shopIds = $this->getAdminShopIds();
+            $shops->whereIn('id', !empty($shopIds) ? $shopIds : [-1]);
         }
 
         if ($shop_id) {
@@ -360,23 +389,44 @@ class DashboardController extends Controller
         ];
         foreach ($shops as $shop) {
             $data['labels'][] = $shop->nama;
-            
-            $latest_report = DailyReport::where('shop_id', $shop->id)->latest()->first();
-            $latest_incoming = \App\Models\Incoming::where('shop_id', $shop->id)->latest()->first();
-            
-            $report_time = $latest_report ? $latest_report->created_at : Carbon::minValue();
-            $incoming_time = $latest_incoming ? $latest_incoming->created_at : Carbon::minValue();
-            
-            if ($incoming_time > $report_time) {
-                $stok_akhir = $latest_incoming->stik_akhir * $latest_incoming->shop->skala;
+
+            $latest_report = DailyReport::where('shop_id', $shop->id)
+                ->orderByRaw('COALESCE(report_date, DATE(created_at)) DESC')
+                ->orderBy('created_at', 'desc')
+                ->orderBy('id', 'desc')
+                ->first();
+            $latest_incoming = \App\Models\Incoming::where('shop_id', $shop->id)
+                ->orderBy('created_at', 'desc')
+                ->orderBy('id', 'desc')
+                ->first();
+
+            $reportDate = $latest_report
+                ? ($latest_report->report_date
+                    ? Carbon::parse($latest_report->report_date)->format('Y-m-d')
+                    : $latest_report->created_at?->format('Y-m-d'))
+                : null;
+            $incomingDate = $latest_incoming && $latest_incoming->created_at
+                ? $latest_incoming->created_at->format('Y-m-d')
+                : null;
+
+            $useIncoming = $latest_incoming
+                && floatval($latest_incoming->stik_akhir ?? 0) > 0
+                && (
+                    !$latest_report
+                    || $incomingDate > $reportDate
+                    || ($incomingDate === $reportDate && $latest_incoming->created_at > $latest_report->created_at)
+                );
+
+            if ($useIncoming) {
+                $stok_akhir = round(floatval($latest_incoming->stik_akhir) * floatval($shop->skala ?: 21.49), 2);
             } elseif ($latest_report) {
-                $stok_akhir = $latest_report->stok_akhir_aktual;
+                $stok_akhir = round(floatval($latest_report->stok_akhir_aktual), 2);
             } else {
-                $stok_akhir = 0; // Or Shop::find($shop->id)->kapasitas if default is full capacity
+                $stok_akhir = round(floatval($shop->stok_awal ?? ($shop->stik_awal ? floatval($shop->stik_awal) * floatval($shop->skala ?: 21.49) : 0)), 2);
             }
-            
+
             $data['datasets'][0]['data'][] = $stok_akhir;
-            $data['datasets'][1]['data'][] = Shop::find($shop->id)->kapasitas;
+            $data['datasets'][1]['data'][] = $shop->kapasitas;
             // Tentukan warna berdasarkan kondisi stok kurang dari 1500
             if ($stok_akhir < 1500) {
                 $data['datasets'][0]['backgroundColor'][] = '#ff4d5e'; // Warna merah jika stok kurang
@@ -398,6 +448,9 @@ class DashboardController extends Controller
         if (\Illuminate\Support\Facades\Auth::user()->role === 'investor') {
             $shopIds = $this->getInvestorShopIds();
             $shops->whereIn('id', $shopIds);
+        } elseif (\Illuminate\Support\Facades\Auth::user()->role === 'admin') {
+            $shopIds = $this->getAdminShopIds();
+            $shops->whereIn('id', !empty($shopIds) ? $shopIds : [-1]);
         }
 
         if ($shop_id) {
