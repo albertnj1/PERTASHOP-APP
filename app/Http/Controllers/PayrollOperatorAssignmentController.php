@@ -19,7 +19,12 @@ class PayrollOperatorAssignmentController extends Controller
             ->latest();
 
         if (Auth::user()->role === 'admin') {
-            $query->where('shop_id', Auth::user()->admin?->shop_id ?? -1);
+            $adminShopIds = $this->getAdminShopIds();
+            $query->whereIn('shop_id', !empty($adminShopIds) ? $adminShopIds : [-1]);
+            if ($request->filled('shop_id')) {
+                $this->ensureAdminOwnsShop((int) $request->shop_id);
+                $query->where('shop_id', (int) $request->shop_id);
+            }
         } elseif ($request->filled('shop_id')) {
             $query->where('shop_id', $request->shop_id);
         }
@@ -36,9 +41,9 @@ class PayrollOperatorAssignmentController extends Controller
         $systems  = collect();
 
         if (Auth::user()->role === 'admin') {
-            $shopId    = Auth::user()->admin?->shop_id;
-            $operators = $shopId ? Operator::with('user')->where('shop_id', $shopId)->get() : collect();
-            $systems   = $shopId ? PayrollSystem::where('shop_id', $shopId)->where('aktif', true)->get() : collect();
+            $adminShopIds = $this->getAdminShopIds();
+            $operators = !empty($adminShopIds) ? Operator::with('user')->whereIn('shop_id', $adminShopIds)->get() : collect();
+            $systems   = !empty($adminShopIds) ? PayrollSystem::whereIn('shop_id', $adminShopIds)->where('aktif', true)->get() : collect();
         }
 
         return view('payroll_operator_assignments.create', compact('shops', 'operators', 'systems'));
@@ -91,12 +96,35 @@ class PayrollOperatorAssignmentController extends Controller
         return response()->json($operators);
     }
 
+    /**
+     * Simpan assignment operator secara bulk (backwards-compatible dengan view lama).
+     */
+    public function bulk(Request $request)
+    {
+        $assignments = $request->input('assignments', []);
+        if (is_array($assignments)) {
+            foreach ($assignments as $operatorId => $systemId) {
+                if (empty($systemId)) {
+                    continue;
+                }
+                $operator = Operator::find($operatorId);
+                if ($operator) {
+                    PayrollOperatorAssignment::updateOrCreate(
+                        ['operator_id' => $operator->id],
+                        [
+                            'payroll_system_id' => $systemId,
+                            'shop_id'           => $operator->shop_id,
+                        ]
+                    );
+                }
+            }
+        }
+
+        return back()->with('success', 'Pengaturan assignment operator berhasil disimpan.');
+    }
+
     private function getAccessibleShops()
     {
-        if (Auth::user()->role === 'admin') {
-            $adminShopId = Auth::user()->admin?->shop_id;
-            return $adminShopId ? Shop::where('id', $adminShopId)->get() : collect();
-        }
-        return Shop::all();
+        return $this->getRoleScopedShops();
     }
 }

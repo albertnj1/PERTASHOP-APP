@@ -263,6 +263,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
         // Assign Operator ke Sistem Penggajian
         Route::get('payroll-operator-assignments/operators-by-shop/{shop}', [PayrollOperatorAssignmentController::class, 'operatorsByShop'])->name('payroll-operator-assignments.operators-by-shop');
+        Route::post('payroll-operator-assignments/bulk', [PayrollOperatorAssignmentController::class, 'bulk'])->name('payroll-operator-assignments.bulk');
         Route::resource('payroll-operator-assignments', PayrollOperatorAssignmentController::class)->only(['index', 'create', 'store', 'destroy']);
 
         // Proses Penggajian Bulanan
