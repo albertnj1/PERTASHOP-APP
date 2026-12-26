@@ -13,6 +13,7 @@ use App\Models\PayrollSystem;
 use App\Models\ShiftSchedule;
 use App\Models\AttendanceRecap;
 use App\Models\Shop;
+use App\Models\ShortfallSettlement;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -85,13 +86,13 @@ class PayrollCalculationService
             throw new \Exception("Belum ada operator yang terdaftar untuk cabang ini di periode {$bulan}/{$tahun}.");
         }
 
-        // 5. Ambil shift schedules bulan ini yang berstatus kerja (hadir / dijadwalkan)
+        // 5. Ambil shift schedules bulan ini yang berstatus kerja (hadir / dijadwalkan / training)
         //    Status libur, alpha, izin, sakit tidak dihitung sebagai hari masuk kerja.
         $shiftSchedules = ShiftSchedule::where('shop_id', $shopId)
             ->whereYear('tanggal', $tahun)
             ->whereMonth('tanggal', $bulan)
             ->whereIn('operator_id', $operatorIds)
-            ->whereIn('status', ['hadir', 'dijadwalkan'])
+            ->whereIn('status', ['hadir', 'dijadwalkan', 'training'])
             ->get()
             ->groupBy(fn($s) => $s->tanggal->format('Y-m-d'));
 
@@ -107,8 +108,16 @@ class PayrollCalculationService
         $dailySplitsData = [];
         $totalPenjualanLiter = 0.0;
 
+        $reportsPerDateCount = $dailyReports->groupBy(function ($r) {
+            return $r->report_date
+                ? Carbon::parse($r->report_date)->format('Y-m-d')
+                : Carbon::parse($r->created_at)->format('Y-m-d');
+        })->map->count();
+
         foreach ($dailyReports as $report) {
-            $tanggalStr = Carbon::parse($report->created_at)->format('Y-m-d');
+            $tanggalStr = $report->report_date
+                ? Carbon::parse($report->report_date)->format('Y-m-d')
+                : Carbon::parse($report->created_at)->format('Y-m-d');
 
             $volumeAktual  = floatval($report->volume_penjualan_aktual);
             $lossesGain    = floatval($report->losses_gain);
@@ -119,9 +128,11 @@ class PayrollCalculationService
 
             // Cari operator yang bertugas hari ini di toko ini
             $shiftHariIni = $shiftSchedules->get($tanggalStr, collect());
+            $isMultiReportSameDay = $reportsPerDateCount->get($tanggalStr, 0) > 1;
 
-            if ($shiftHariIni->isEmpty()) {
-                // Tidak ada jadwal shift hari ini → gunakan operator dari daily_report
+            // Jika tidak ada jadwal shift ATAU masing-masing operator input laporan per shift (>1 laporan di hari yang sama),
+            // langsung catat penjualan ke operator pembuat laporan tanpa split ulang.
+            if ($shiftHariIni->isEmpty() || $isMultiReportSameDay) {
                 $opIdHariIni = $report->operator_id;
                 if (isset($operatorTotals[$opIdHariIni])) {
                     $this->tambahSplitHariPenuh($dailySplitsData, $operatorTotals, $recordedWorkDates, $opIdHariIni, $tanggalStr, $volumeAktual, $volDihitung);
@@ -133,6 +144,15 @@ class PayrollCalculationService
                 $this->splitPerHariPenuh($dailySplitsData, $operatorTotals, $recordedWorkDates, $shiftHariIni, $tanggalStr, $volumeAktual, $volDihitung, $shop);
             } else {
                 $this->splitProporsionalJam($dailySplitsData, $operatorTotals, $recordedWorkDates, $shiftHariIni, $tanggalStr, $volumeAktual, $volDihitung, $shop);
+            }
+        }
+
+        // Hitung juga hari hadir / training dari ShiftSchedule jika belum tercatat dari DailyReport
+        foreach ($shiftSchedules as $tanggalStr => $shifts) {
+            foreach ($shifts as $s) {
+                if (in_array($s->status, ['hadir', 'training'], true) && isset($operatorTotals[$s->operator_id])) {
+                    $this->recordOperatorAttendanceDay($operatorTotals, $recordedWorkDates, (int) $s->operator_id, $tanggalStr, 8.0);
+                }
             }
         }
 
@@ -246,7 +266,14 @@ class PayrollCalculationService
             }
 
             // Pembagi hari kerja efektif (HK) bulanan untuk skema Hibrid: jumlah hari bulan - jatah_libur (default 4)
-            $hkBulanIni = $payrollSystem->hitungHariKerjaEfektif($tahun, $bulan);
+            ShortfallSettlement::ensureSchema();
+        $shortfallSettlements = ShortfallSettlement::where('shop_id', $shopId)
+            ->where('bulan', $bulan)
+            ->where('tahun', $tahun)
+            ->get()
+            ->keyBy('operator_id');
+
+        $hkBulanIni = $payrollSystem->hitungHariKerjaEfektif($tahun, $bulan);
 
             // Ambil data lembur yang sudah disetujui (baik penugasan Super Admin maupun pengajuan operator yang disetujui)
             $approvedOvertimeByOp = [];
@@ -345,8 +372,16 @@ class PayrollCalculationService
                     }
                 }
 
-                // Auto-pull kurang setoran (nilai asli dari daily_reports, desimal murni)
-                $kurangSetoran = floatval($kurangSetoranPerOperator[$opId] ?? 0.0);
+                // Auto-pull kurang setoran sesuai keputusan Admin/Super Admin (default menunggu_keputusan = 0)
+                ShortfallSettlement::ensureSchema();
+                $settlementRow = ShortfallSettlement::where('shop_id', $shopId)
+                    ->where('operator_id', $opId)
+                    ->where('bulan', $bulan)
+                    ->where('tahun', $tahun)
+                    ->first();
+                $kurangSetoranRaw = floatval($kurangSetoranPerOperator[$opId] ?? 0.0);
+                $resolvedShortfall = ShortfallSettlement::resolveCalculation($kurangSetoranRaw, $settlementRow);
+                $kurangSetoran = floatval($resolvedShortfall['potongan_gaji']);
 
                 // Auto-pull tabungan setoran (desimal murni)
                 $tabunganSetoran = $savingsTotals->get($opId) ? floatval($savingsTotals->get($opId)->total) : 0.0;
@@ -713,7 +748,7 @@ class PayrollCalculationService
             ->whereYear('tanggal', $tahun)
             ->whereMonth('tanggal', $bulan)
             ->whereIn('operator_id', $operatorIds)
-            ->whereIn('status', ['hadir', 'dijadwalkan'])
+            ->whereIn('status', ['hadir', 'dijadwalkan', 'training'])
             ->get()
             ->groupBy(fn($s) => $s->tanggal->format('Y-m-d'));
 
@@ -724,15 +759,24 @@ class PayrollCalculationService
             $recordedWorkDates[$opId] = [];
         }
 
+        $reportsPerDateCount = $dailyReports->groupBy(function ($r) {
+            return $r->report_date
+                ? Carbon::parse($r->report_date)->format('Y-m-d')
+                : Carbon::parse($r->created_at)->format('Y-m-d');
+        })->map->count();
+
         $dummySplits = [];
         foreach ($dailyReports as $report) {
-            $tanggalStr   = Carbon::parse($report->created_at)->format('Y-m-d');
+            $tanggalStr   = $report->report_date
+                ? Carbon::parse($report->report_date)->format('Y-m-d')
+                : Carbon::parse($report->created_at)->format('Y-m-d');
             $volumeAktual = floatval($report->volume_penjualan_aktual);
             $lossesGain   = floatval($report->losses_gain);
             $volDihitung  = max(0.0, $payrollSystem->hitungVolumeDihitung($volumeAktual, $lossesGain, $tanggalStr));
             $shiftHariIni = $shiftSchedules->get($tanggalStr, collect());
+            $isMultiReportSameDay = $reportsPerDateCount->get($tanggalStr, 0) > 1;
 
-            if ($shiftHariIni->isEmpty()) {
+            if ($shiftHariIni->isEmpty() || $isMultiReportSameDay) {
                 $opIdHariIni = $report->operator_id;
                 if (isset($operatorTotals[$opIdHariIni])) {
                     $this->tambahSplitHariPenuh($dummySplits, $operatorTotals, $recordedWorkDates, $opIdHariIni, $tanggalStr, $volumeAktual, $volDihitung);
@@ -747,10 +791,10 @@ class PayrollCalculationService
             }
         }
 
-        // Hitung juga hari hadir dari ShiftSchedule yang berstatus 'hadir' jika belum tercatat dari DailyReport
+        // Hitung juga hari hadir / training dari ShiftSchedule jika belum tercatat dari DailyReport
         foreach ($shiftSchedules as $tanggalStr => $shifts) {
             foreach ($shifts as $s) {
-                if ($s->status === 'hadir' && isset($operatorTotals[$s->operator_id])) {
+                if (in_array($s->status, ['hadir', 'training'], true) && isset($operatorTotals[$s->operator_id])) {
                     $this->recordOperatorAttendanceDay($operatorTotals, $recordedWorkDates, (int) $s->operator_id, $tanggalStr, 8.0);
                 }
             }
@@ -793,6 +837,13 @@ class PayrollCalculationService
             ->get()
             ->groupBy('operator_id');
 
+        ShortfallSettlement::ensureSchema();
+        $shortfallSettlements = ShortfallSettlement::where('shop_id', $shopId)
+            ->where('bulan', $bulan)
+            ->where('tahun', $tahun)
+            ->get()
+            ->keyBy('operator_id');
+
         $hkBulanIni = $payrollSystem->hitungHariKerjaEfektif($tahun, $bulan);
         $tipeSkema  = $payrollSystem->tipe_skema ?? 'komisi_murni';
 
@@ -834,7 +885,9 @@ class PayrollCalculationService
                     : $jumlahAlpha * floatval($payrollSystem->potongan_alpha_per_hari ?? 0);
             }
 
-            $kurangSetoran = floatval($kurangSetoranPerOperator[$opId] ?? 0.0);
+            $kurangSetoranRaw = floatval($kurangSetoranPerOperator[$opId] ?? 0.0);
+            $resolvedShortfall = ShortfallSettlement::resolveCalculation($kurangSetoranRaw, $shortfallSettlements->get($opId));
+            $kurangSetoran = floatval($resolvedShortfall['potongan_gaji']);
             $potonganKasbon = 0.0;
             foreach ($activeLoansByOperator->get($opId, collect()) as $loan) {
                 $sisaPokok = floatval($loan->sisa_pokok > 0 ? $loan->sisa_pokok : $loan->jumlah);
@@ -852,18 +905,24 @@ class PayrollCalculationService
             $totalThpAll   += $thp;
 
             $ops[(int) $opId] = [
-                'hari'             => (int) $totals['hari'],
-                'liter'            => $literBagian,
-                'gaji_pokok'       => $gajiPokok,
-                'gaji_variable'    => $gajiVariable,
-                'uang_transport'   => $uangTransport,
-                'lembur'           => $lemburBiasa,
-                'lembur_hari_raya' => $lemburHariRaya,
-                'gaji_kotor'       => $gajiKotor,
-                'kurang_setoran'   => $kurangSetoran,
-                'potongan_kasbon'  => $potonganKasbon,
-                'potongan_alpha'   => $potonganAlpha,
-                'thp'              => $thp,
+                'hari'                        => (int) $totals['hari'],
+                'liter'                       => $literBagian,
+                'gaji_pokok'                  => $gajiPokok,
+                'gaji_variable'               => $gajiVariable,
+                'uang_transport'              => $uangTransport,
+                'lembur'                      => $lemburBiasa,
+                'lembur_hari_raya'            => $lemburHariRaya,
+                'gaji_kotor'                  => $gajiKotor,
+                'kurang_setoran'              => $kurangSetoran,
+                'kurang_setoran_total'        => $kurangSetoranRaw,
+                'kurang_setoran_metode'       => $resolvedShortfall['metode'],
+                'kurang_setoran_metode_label' => $resolvedShortfall['metode_label'],
+                'kurang_setoran_cicilan'      => $resolvedShortfall['nominal_cicilan'],
+                'kurang_setoran_estimasi_bulan' => $resolvedShortfall['estimasi_bulan'],
+                'kurang_setoran_catatan'      => $resolvedShortfall['catatan'],
+                'potongan_kasbon'             => $potonganKasbon,
+                'potongan_alpha'              => $potonganAlpha,
+                'thp'                         => $thp,
             ];
         }
 

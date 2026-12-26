@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Shop;
+use App\Models\Operator;
 use App\Models\Price;
 use App\Models\Spending;
 use App\Models\DailyReport;
@@ -36,7 +37,11 @@ class DailyReportController extends Controller
     {
         $user = Auth::user();
         if ($user->role == 'admin') {
-            $shop_id = $user->admin?->shop_id;
+            $admin_shops = $this->getAdminShopIds();
+            $shop_id = $request->input('shop_id');
+            if (!$shop_id || !in_array((int) $shop_id, $admin_shops, true)) {
+                $shop_id = $admin_shops[0] ?? null;
+            }
         } elseif ($user->role == 'operator') {
             $shop_id = $user->operator?->shop_id;
         } elseif ($user->role == 'investor') {
@@ -142,10 +147,7 @@ class DailyReportController extends Controller
                 ->make(true);
         }
 
-        $shops = Shop::all();
-        if (Auth::user()->role == 'investor') {
-            $shops = Auth::user()->investor?->shops ?? collect();
-        }
+        $shops = $this->getRoleScopedShops();
 
         $selectedShopId = $shop?->id;
 
@@ -366,17 +368,44 @@ class DailyReportController extends Controller
      */
     public function create(Request $request)
     {
-        if (Auth::user()->role !== 'operator' || !Auth::user()->operator) {
-            return redirect()->route('daily-reports.index')->with('error', 'Hanya operator yang dapat membuat laporan harian.');
+        $user = Auth::user();
+        $isOperator = $user->role === 'operator';
+        $isAdminOrSuper = in_array($user->role, ['super-admin', 'super_admin', 'superadmin', 'admin'], true);
+
+        if (!$isOperator && !$isAdminOrSuper) {
+            return redirect()->route('daily-reports.index')->with('error', 'Anda tidak memiliki akses untuk membuat laporan harian.');
+        }
+        if ($isOperator && !$user->operator) {
+            return redirect()->route('daily-reports.index')->with('error', 'Profil operator tidak ditemukan.');
         }
 
-        #get shop id for operator login
-        $shop_id = Auth::user()->operator->shop_id;
+        $shops = $this->getRoleScopedShops();
+        if ($isOperator) {
+            $shop_id = $user->operator->shop_id;
+            $operator_id = $user->operator->id;
+            $operators = collect([$user->operator->load('user')]);
+        } else {
+            $requestedShopId = $request->filled('shop_id') ? (int) $request->input('shop_id') : null;
+            if ($user->role === 'admin') {
+                $shop_id = $this->resolveAdminShopId($requestedShopId);
+            } else {
+                $shop_id = $requestedShopId ?: ($shops->first()?->id ?? Shop::first()?->id);
+            }
+            $operators = $shop_id ? Operator::with('user')->where('shop_id', $shop_id)->get() : collect();
+            $operator_id = $request->filled('operator_id') ? (int) $request->input('operator_id') : ($operators->first()?->id ?? null);
+        }
+
+        if (!$shop_id || !($shop = Shop::find($shop_id))) {
+            return redirect()->route('daily-reports.index')->with('error', 'Cabang Pertashop belum tersedia.');
+        }
+
+        $selectedDate = $request->input('tanggal', Carbon::now()->format('Y-m-d'));
+        $selectedDateEnd = Carbon::parse($selectedDate)->endOfDay();
 
         // Resolve shop-specific active price based on dynamic shop_id and effective_at (with global fallback)
         $latest_price = Price::where('shop_id', $shop_id)
-            ->where(function($q) {
-                $q->whereNull('effective_at')->orWhere('effective_at', '<=', Carbon::now());
+            ->where(function($q) use ($selectedDateEnd) {
+                $q->whereNull('effective_at')->orWhere('effective_at', '<=', $selectedDateEnd);
             })
             ->orderByRaw('COALESCE(effective_at, created_at) DESC')
             ->orderBy('id', 'desc')
@@ -384,8 +413,8 @@ class DailyReportController extends Controller
 
         if (!$latest_price) {
             $latest_price = Price::whereNull('shop_id')
-                ->where(function($q) {
-                    $q->whereNull('effective_at')->orWhere('effective_at', '<=', Carbon::now());
+                ->where(function($q) use ($selectedDateEnd) {
+                    $q->whereNull('effective_at')->orWhere('effective_at', '<=', $selectedDateEnd);
                 })
                 ->orderByRaw('COALESCE(effective_at, created_at) DESC')
                 ->orderBy('id', 'desc')
@@ -394,35 +423,39 @@ class DailyReportController extends Controller
 
         $harga = $latest_price ? $latest_price->harga_jual : 0;
 
-        $shop = Shop::find($shop_id);
-
-        $operator_id = Auth::user()->operator->id;
-
+        // Ambil laporan terakhir sampai tanggal yang dipilih (termasuk shift sebelumnya di hari yang sama agar Shift 2, 3, ..., N otomatis menyambung totalisator & stik akhir Shift sebelumnya)
         $latest_daily_report = DailyReport::where('shop_id', $shop_id)
-            ->latest()
-            ->orderBy('totalisator_akhir', 'desc')
+            ->whereRaw('COALESCE(report_date, DATE(created_at)) <= ?', [$selectedDate])
+            ->orderByRaw('COALESCE(report_date, DATE(created_at)) DESC')
+            ->orderBy('created_at', 'desc')
+            ->orderBy('id', 'desc')
             ->first();
-        $totalisator_awal =  $latest_daily_report ? $latest_daily_report->totalisator_akhir : Shop::find($shop_id)->totalisator_awal;
-        $stik_awal =  $latest_daily_report ? $latest_daily_report->stik_akhir : Shop::find($shop_id)->stik_awal;
+        $totalisator_awal = $latest_daily_report ? $latest_daily_report->totalisator_akhir : $shop->totalisator_awal;
+        $stik_awal = $latest_daily_report ? $latest_daily_report->stik_akhir : $shop->stik_awal;
 
-        $latest_daily_report_by_operator = DailyReport::where('operator_id', $operator_id)
-            ->latest()
-            ->orderBy('totalisator_akhir', 'desc')
-            ->first();
+        $latest_daily_report_by_operator = $operator_id
+            ? DailyReport::where('operator_id', $operator_id)
+                ->latest()
+                ->orderBy('totalisator_akhir', 'desc')
+                ->first()
+            : null;
 
         $belum_disetorkan = $latest_daily_report_by_operator ? $latest_daily_report_by_operator->belum_disetorkan : 0;
 
         //ajax get total spendings where operator_id = $operator_id and created_at = now() and $daily_report_id = null
         if ($request->ajax()) {
-            $spendings = Spending::whereDate('created_at', Carbon::now()->format('Y-m-d'))
+            if (!$operator_id) {
+                return response()->json(['total_spendings' => 0, 'total_incomings' => 0, 'total_test_pumps' => 0]);
+            }
+            $spendings = Spending::whereDate('created_at', $selectedDate)
                 ->where('operator_id', $operator_id)
                 ->where('daily_report_id', null)
                 ->get();
-            $incomings = Incoming::whereDate('created_at', Carbon::now()->format('Y-m-d'))
+            $incomings = Incoming::whereDate('created_at', $selectedDate)
                 ->where('operator_id', $operator_id)
                 ->where('daily_report_id', null)
                 ->get();
-            $testPumps = TestPump::whereDate('created_at', Carbon::now()->format('Y-m-d'))
+            $testPumps = TestPump::whereDate('created_at', $selectedDate)
                 ->where('operator_id', $operator_id)
                 ->where('daily_report_id', null)
                 ->get();
@@ -434,9 +467,8 @@ class DailyReportController extends Controller
 
         $prices = Price::latest()->get();
 
-        $today = Carbon::now()->format('Y-m-d');
         $todayPriceChanges = Price::where('shop_id', $shop_id)
-            ->whereDate('effective_at', $today)
+            ->whereDate('effective_at', $selectedDate)
             ->orderBy('effective_at', 'asc')
             ->get();
 
@@ -463,7 +495,78 @@ class DailyReportController extends Controller
             ->orderBy('tanggal', 'asc')
             ->get();
 
-        return view('daily_report.create', compact('harga', 'shop', 'totalisator_awal', 'stik_awal', 'belum_disetorkan', 'prices', 'todayPriceChanges', 'pendingPurchases', 'pendingSoTrips', 'kolektans', 'unpaidReceivables'));
+        return view('daily_report.create', compact(
+            'harga', 'shop', 'shops', 'operators', 'operator_id', 'selectedDate',
+            'totalisator_awal', 'stik_awal', 'belum_disetorkan', 'prices',
+            'todayPriceChanges', 'pendingPurchases', 'pendingSoTrips', 'kolektans', 'unpaidReceivables'
+        ));
+    }
+
+    /**
+     * Bersihkan format angka (Excel Accounting / Comma Style / angka biasa) sebelum validasi & kalkulasi.
+     * Mendukung: "2,000,000.00", "Rp 2.000.000,00", "7, 888,500.000", "219,401.593", "-".
+     */
+    protected function sanitizeNumericInputs(Request $request): void
+    {
+        $cleanValue = static function ($val) {
+            if ($val === null || $val === '') {
+                return $val;
+            }
+            $str = preg_replace('/rp|idr|\$|[\s\x{00A0}]/iu', '', trim((string) $val));
+            if ($str === '' || $str === '-') {
+                return '0';
+            }
+            if (preg_match('/^\((.+)\)$/', $str, $m)) {
+                $str = '-' . $m[1];
+            }
+            $lastComma = strrpos($str, ',');
+            $lastDot   = strrpos($str, '.');
+            if ($lastComma !== false && $lastDot !== false) {
+                if ($lastDot > $lastComma) {
+                    // Format: 2,000,000.00 (koma ribuan, titik desimal)
+                    $str = str_replace(',', '', $str);
+                } else {
+                    // Format: 2.000.000,00 (titik ribuan, koma desimal)
+                    $str = str_replace('.', '', $str);
+                    $str = str_replace(',', '.', $str);
+                }
+            } elseif ($lastComma !== false) {
+                // Hanya koma: pemisah ribuan
+                $str = str_replace(',', '', $str);
+            } elseif ($lastDot !== false && substr_count($str, '.') > 1) {
+                // Banyak titik: pemisah ribuan (2.000.000)
+                $str = str_replace('.', '', $str);
+            }
+            return $str;
+        };
+
+        $scalarFields = [
+            'totalisator_awal', 'totalisator_akhir', 'stik_awal', 'stik_akhir',
+            'test_pump_volume', 'penerimaan_volume',
+            'setor_tunai', 'setor_qris', 'setor_transfer', 'setor_kolektan',
+            'hutang_bakulan', 'pelunasan_bakulan', 'spending_lain_nom',
+        ];
+
+        $merged = [];
+        foreach ($scalarFields as $field) {
+            if ($request->has($field)) {
+                $merged[$field] = $cleanValue($request->input($field));
+            }
+        }
+
+        foreach (['spendings', 'received_so_trip_volumes', 'received_purchases_volumes'] as $arrField) {
+            if (is_array($request->input($arrField))) {
+                $arr = [];
+                foreach ($request->input($arrField) as $k => $v) {
+                    $arr[$k] = $cleanValue($v);
+                }
+                $merged[$arrField] = $arr;
+            }
+        }
+
+        if (!empty($merged)) {
+            $request->merge($merged);
+        }
     }
 
     /**
@@ -471,6 +574,8 @@ class DailyReportController extends Controller
      */
     public function store(Request $request)
     {
+        $this->sanitizeNumericInputs($request);
+
         $customMessages = [
             'required' => ':attribute wajib diisi.',
         ];
@@ -515,14 +620,15 @@ class DailyReportController extends Controller
         self::ensureDailyReportSchema();
 
         if (Auth::user()->role == 'admin') {
-            $shop_id = Auth::user()->admin?->shop_id;
+            $shop_id = $this->resolveAdminShopId($request->filled('shop_id') ? (int) $request->input('shop_id') : null);
         } elseif (Auth::user()->role == 'operator') {
             $shop_id = Auth::user()->operator?->shop_id;
         } else {
             $shop_id = $request->input('shop_id', Shop::first()?->id ?? 1);
         }
 
-        $operator_id = Auth::user()->operator?->id ?? Operator::where('shop_id', $shop_id)->value('id');
+        $operator_id = Auth::user()->operator?->id
+            ?? ($request->filled('operator_id') ? (int) $request->input('operator_id') : Operator::where('shop_id', $shop_id)->value('id'));
         if (!$shop_id || !$operator_id) {
             return back()->withErrors(['operator' => 'Profil operator atau cabang Pertashop tidak ditemukan.'])->withInput();
         }
@@ -552,9 +658,13 @@ class DailyReportController extends Controller
         $validated['created_at'] = $reportDate;
 
         // Validasi lonjakan totalisator (max 5000 Liter, min 0)
+        // Gunakan totalisator_awal dari input jika Super Admin/Admin mengisi laporan tanggal lampau, atau laporan terakhir sebelum tanggal laporan
+        $reportDateOnlyCheck = Carbon::parse($reportDate)->toDateString();
         $latest_daily_report = DailyReport::where('shop_id', $shop_id)
-            ->latest()
-            ->orderBy('totalisator_akhir', 'desc')
+            ->whereRaw('COALESCE(report_date, DATE(created_at)) <= ?', [$reportDateOnlyCheck])
+            ->orderByRaw('COALESCE(report_date, DATE(created_at)) DESC')
+            ->orderBy('created_at', 'desc')
+            ->orderBy('id', 'desc')
             ->first();
         $totalisator_awal = $latest_daily_report ? floatval($latest_daily_report->totalisator_akhir) : floatval(Shop::find($shop_id)->totalisator_awal);
         $totalisator_akhir = floatval($request->input('totalisator_akhir'));
@@ -858,6 +968,8 @@ class DailyReportController extends Controller
         if ($this->isLockedPastMidnightForUser($dailyReport)) {
             abort(403, 'Laporan harian yang sudah melewati pukul 23:59 pada hari tersebut terkunci. Hanya Super Admin yang dapat mengedit.');
         }
+
+        $this->sanitizeNumericInputs($request);
 
         $customMessages = [
             'required' => ':attribute wajib diisi.',
