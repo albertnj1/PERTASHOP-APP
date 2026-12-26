@@ -559,4 +559,19 @@ class PayrollSystemController extends Controller
             Log::error('Gagal ensurePayrollSchema: ' . $e->getMessage());
         }
     }
+
+    /**
+     * Toggle status aktif/nonaktif skema penggajian.
+     */
+    public function toggleActive(PayrollSystem $payrollSystem)
+    {
+        if (Auth::user()?->role === 'admin') {
+            $this->ensureAdminOwnsShop((int) $payrollSystem->shop_id);
+        }
+
+        $payrollSystem->aktif = !$payrollSystem->aktif;
+        $payrollSystem->save();
+
+        return back()->with('success', 'Status sistem penggajian berhasil diperbarui.');
+    }
 }

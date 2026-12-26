@@ -257,6 +257,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::get('payroll-systems/{payrollSystem}/edit', [PayrollSystemController::class, 'edit'])->name('payroll-systems.edit');
         Route::put('payroll-systems/{payrollSystem}', [PayrollSystemController::class, 'update'])->name('payroll-systems.update');
         Route::patch('payroll-systems/{payrollSystem}', [PayrollSystemController::class, 'update']);
+        Route::post('payroll-systems/{payrollSystem}/toggle-active', [PayrollSystemController::class, 'toggleActive'])->name('payroll-systems.toggle-active');
         Route::delete('payroll-systems/{payrollSystem}', [PayrollSystemController::class, 'destroy'])->name('payroll-systems.destroy');
         Route::get('payroll-systems/{payrollSystem}', [PayrollSystemController::class, 'show'])->name('payroll-systems.show');
 
