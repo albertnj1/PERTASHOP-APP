@@ -177,11 +177,15 @@ class BackdateExcelExportService
         $expenseItems = [
             'Gaji Operator' => (float) ($s['gaji_operator_terdeteksi_rp'] ?? 0),
             'Gaji Admin' => (float) ($s['gaji_admin_terdeteksi_rp'] ?? 0),
-            'Ongkos Bongkar' => (float) ($expenseBreakdown['ongkos_bongkar'] ?? 0),
-            'Listrik, Air & Internet' => (float) (($expenseBreakdown['listrik'] ?? 0) + ($expenseBreakdown['air'] ?? 0) + ($expenseBreakdown['internet'] ?? 0)),
-            'Cashback & Discount' => (float) (($expenseBreakdown['cashback'] ?? 0) + ($expenseBreakdown['discount'] ?? 0)),
-            'Biaya TF & ATK' => (float) (($expenseBreakdown['biaya_tf'] ?? 0) + ($expenseBreakdown['atk'] ?? 0)),
-            'Lain-Lain / Operasional' => (float) ($expenseBreakdown['lain_lain'] ?? 0),
+            'Biaya Curah' => (float) ($expenseBreakdown['ongkos_bongkar'] ?? 0),
+            'Listrik' => (float) ($expenseBreakdown['listrik'] ?? 0),
+            'PDAM / Air Bersih' => (float) ($expenseBreakdown['air'] ?? 0),
+            'Internet' => (float) ($expenseBreakdown['internet'] ?? 0),
+            'Fotocopy & ATK' => (float) ($expenseBreakdown['atk'] ?? 0),
+            'Cashback' => (float) (($expenseBreakdown['cashback'] ?? 0) + ($expenseBreakdown['discount'] ?? 0)),
+            'Biaya Transfer' => (float) ($expenseBreakdown['biaya_tf'] ?? 0),
+            'Asuransi' => (float) ($expenseBreakdown['asuransi'] ?? 0),
+            'Lain2' => (float) ($expenseBreakdown['lain_lain'] ?? 0),
         ];
         $totalExp = (float) ($s['total_biaya_operasional_rp'] ?? 0);
 
@@ -363,7 +367,7 @@ class BackdateExcelExportService
         $lb->setTitle('Laba Bersih');
         $lb->setCellValue('A1', "PERHITUNGAN LABA BERSIH PERIODE {$label}");
         self::applyHeaderStyle($lb, 'A1:C1');
-        $lb->setCellValue('A2', "PERTASHOP {$shop->kode} {$shop->nama} | PT SERAYU AGUNG MANDIRI");
+        $lb->setCellValue('A2', "PERTASHOP {$shop->kode} {$shop->nama} | " . strtoupper($shop->company_name ?? 'PT SERAYU AGUNG MANDIRI'));
         self::applySubHeaderStyle($lb, 'A2:C2');
 
         $laba = (float) ($s['laba_operasional_bersih_rp'] ?? 0);
@@ -371,14 +375,15 @@ class BackdateExcelExportService
             ['A. TOTAL LABA KOTOR', (float) ($s['total_laba_kotor_rp'] ?? 0), true],
             ['1. Gaji Operator (+THR)', (float) ($s['gaji_operator_terdeteksi_rp'] ?? 0), false],
             ['2. Gaji Admin', (float) ($s['gaji_admin_terdeteksi_rp'] ?? 0), false],
-            ['3. Biaya Curah / Ongkos Bongkar', (float) ($rb['ongkos_bongkar'] ?? 0), false],
-            ['4. Biaya Transfer Bank', (float) ($rb['biaya_tf'] ?? 0), false],
-            ['5. Listrik', (float) ($rb['listrik'] ?? 0), false],
-            ['6. Air Bersih', (float) ($rb['air'] ?? 0), false],
+            ['3. Biaya Curah', (float) ($rb['ongkos_bongkar'] ?? 0), false],
+            ['4. Listrik', (float) ($rb['listrik'] ?? 0), false],
+            ['5. PDAM / Air Bersih', (float) ($rb['air'] ?? 0), false],
+            ['6. Internet', (float) ($rb['internet'] ?? 0), false],
             ['7. Fotocopy & ATK', (float) ($rb['atk'] ?? 0), false],
-            ['8. Cashback & Discount', (float) (($rb['cashback'] ?? 0) + ($rb['discount'] ?? 0)), false],
-            ['9. Internet', (float) ($rb['internet'] ?? 0), false],
-            ['10. Lain-lain', (float) ($rb['lain_lain'] ?? 0), false],
+            ['8. Cashback', (float) (($rb['cashback'] ?? 0) + ($rb['discount'] ?? 0)), false],
+            ['9. Biaya Transfer', (float) ($rb['biaya_tf'] ?? 0), false],
+            ['10. Asuransi', (float) ($rb['asuransi'] ?? 0), false],
+            ['11. Lain2', (float) ($rb['lain_lain'] ?? 0), false],
             ['B. TOTAL BIAYA', (float) ($s['total_biaya_operasional_rp'] ?? 0), true],
             ['LABA BERSIH (A - B)', $laba, true],
         ];
@@ -398,7 +403,7 @@ class BackdateExcelExportService
             $md->setTitle('MODAL');
             $md->setCellValue('A1', "POSISI MODAL KERJA PERIODE {$label}");
             self::applyHeaderStyle($md, 'A1:C1');
-            $md->setCellValue('A2', "PERTASHOP {$shop->kode} {$shop->nama} | PT SERAYU AGUNG MANDIRI");
+            $md->setCellValue('A2', "PERTASHOP {$shop->kode} {$shop->nama} | " . strtoupper($shop->company_name ?? 'PT SERAYU AGUNG MANDIRI'));
             self::applySubHeaderStyle($md, 'A2:C2');
             $writeRows($md, [
                 ['Saldo Awal Modal Periode Bulan Sebelumnya', (float) ($mk['saldo_awal_modal_rp'] ?? 0), true],

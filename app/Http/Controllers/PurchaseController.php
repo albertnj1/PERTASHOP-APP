@@ -22,7 +22,11 @@ class PurchaseController extends Controller
     {
         if ($request->ajax()) {
             if (Auth::user()->role == 'admin') {
-                $shop_id = Auth::user()->admin?->shop_id ?? -1;
+                $admin_shops = $this->getAdminShopIds();
+                $shop_id = $request->input('shop_id');
+                if (!$shop_id || !in_array((int) $shop_id, $admin_shops, true)) {
+                    $shop_id = $admin_shops[0] ?? -1;
+                }
             } else {
                 $shop_id = $request->input('shop_id', 1);
             }
@@ -42,7 +46,7 @@ class PurchaseController extends Controller
         }
 
 
-        $shops = Shop::all();
+        $shops = $this->getRoleScopedShops();
         $suppliers = Supplier::all();
         return view('purchase.index', compact('shops', 'suppliers'));
     }
@@ -53,7 +57,7 @@ class PurchaseController extends Controller
     public function create()
     {
         $suppliers = Supplier::all();
-        $shops = Shop::all();
+        $shops = $this->getRoleScopedShops();
 
         return view('purchase.create', compact('suppliers', 'shops'));
     }
@@ -97,6 +101,7 @@ class PurchaseController extends Controller
 
         if (Auth::user()->role == 'super-admin' || Auth::user()->role == 'admin') {
             $request->validate(['shop_id' => 'required|numeric']);
+            $this->ensureAdminOwnsShop((int) $request->shop_id);
             $validatedData['shop_id'] = $request->shop_id;
         } else {
             $validatedData['shop_id'] = Auth::user()->operator?->shop_id ?? 1;
@@ -220,6 +225,7 @@ class PurchaseController extends Controller
 
         if (Auth::user()->role == 'super-admin' || Auth::user()->role == 'admin') {
             $request->validate(['shop_id' => 'required|numeric']);
+            $this->ensureAdminOwnsShop((int) $request->shop_id);
             $validatedData['shop_id'] = $request->shop_id;
         }
 

@@ -612,9 +612,32 @@
                     {{ $shop->isShiftBased() ? 'Sistem Shift' : 'Reguler' }}
                   </span>
                 </div>
-                <p class="outlet-subtext mb-3 text-truncate" style="font-size: 11.5px; color: #64748b;" title="{{ $shop->alamat }}">
+                <p class="outlet-subtext mb-2 text-truncate" style="font-size: 11.5px; color: #64748b;" title="{{ $shop->alamat }}">
                   <i class="fas fa-map-marker-alt mr-1 text-danger"></i> {{ $shop->alamat }}
                 </p>
+
+                <!-- Info Perusahaan, Ship To, Sold To & Koordinat -->
+                <div class="mb-3 p-2 rounded" style="background: rgba(15, 23, 42, 0.04); border: 1px solid rgba(148, 163, 184, 0.25); font-size: 11px;">
+                  <div class="font-weight-bold text-truncate mb-1" title="{{ $shop->company_name }}">
+                    <i class="fas fa-building mr-1 text-info"></i> {{ $shop->company_name }}
+                  </div>
+                  <div class="d-flex flex-wrap justify-content-between" style="gap: 6px;">
+                    <span>Ship To: <strong>{{ $shop->ship_to_number ?: '-' }}</strong></span>
+                    <span>Sold To: <strong>{{ $shop->sold_to_number ?: '-' }}</strong></span>
+                  </div>
+                  <div class="d-flex align-items-center justify-content-between mt-1 pt-1" style="border-top: 1px dashed rgba(148,163,184,0.3); gap: 6px;">
+                    @if($shop->latitude !== null && $shop->longitude !== null)
+                      <span class="text-truncate" title="Titik Koordinat">
+                        <i class="fas fa-crosshairs mr-1"></i> {{ number_format($shop->latitude, 5) }}, {{ number_format($shop->longitude, 5) }}
+                      </span>
+                      <a href="{{ $shop->google_maps_url }}" target="_blank" rel="noopener" class="badge badge-primary px-2 py-1" style="white-space: nowrap;" onclick="event.stopPropagation();">
+                        <i class="fas fa-directions mr-1"></i> Google Maps
+                      </a>
+                    @else
+                      <span class="opacity-75"><i class="fas fa-crosshairs mr-1"></i> Koordinat belum diatur</span>
+                    @endif
+                  </div>
+                </div>
 
                 <!-- Total Modal Investasi -->
                 <div class="nominal-box">

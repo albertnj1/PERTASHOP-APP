@@ -22,9 +22,16 @@ class InvestorController extends Controller
     {
         if ($request->ajax()) {
             if (Auth::user()->role == 'admin') {
-                $shop_id = Auth::user()->admin?->shop_id ?? -1;
+                $adminShopIds = $this->getAdminShopIds();
+                $requestedShopId = $request->input('shop_id');
+                if ($requestedShopId) {
+                    $this->ensureAdminOwnsShop((int) $requestedShopId);
+                    $targetShopIds = [(int) $requestedShopId];
+                } else {
+                    $targetShopIds = !empty($adminShopIds) ? $adminShopIds : [-1];
+                }
                 $investors = Investor::with(['user', 'shops'])
-                    ->whereRelation('shops', 'shops.id', $shop_id)
+                    ->whereHas('shops', fn($q) => $q->whereIn('shops.id', $targetShopIds))
                     ->get()
                     ->sortByDesc(function ($investor) {
                         return $investor->shops->sum('pivot.nominal');
@@ -60,13 +67,39 @@ class InvestorController extends Controller
                 ->make(true);
         }
 
-        $shops = Shop::with('investors.user')->get();
-        $investorsList = Investor::with(['user', 'shops'])
-            ->get()
-            ->sortByDesc(function ($investor) {
-                return $investor->shops->sum('pivot.nominal');
-            })
-            ->values();
+        if (Auth::user()->role === 'admin') {
+            $adminShopIds = $this->getAdminShopIds();
+            $shops = Shop::with('investors.user')
+                ->whereIn('id', !empty($adminShopIds) ? $adminShopIds : [-1])
+                ->get();
+            $investorsList = Investor::with(['user', 'shops' => fn($q) => $q->whereIn('shops.id', !empty($adminShopIds) ? $adminShopIds : [-1])])
+                ->whereHas('shops', fn($q) => $q->whereIn('shops.id', !empty($adminShopIds) ? $adminShopIds : [-1]))
+                ->get()
+                ->sortByDesc(function ($investor) {
+                    return $investor->shops->sum('pivot.nominal');
+                })
+                ->values();
+        } elseif (Auth::user()->role === 'investor') {
+            $investorShopIds = $this->getInvestorShopIds();
+            $shops = Shop::with('investors.user')
+                ->whereIn('id', !empty($investorShopIds) ? $investorShopIds : [-1])
+                ->get();
+            $investorsList = Investor::with(['user', 'shops' => fn($q) => $q->whereIn('shops.id', !empty($investorShopIds) ? $investorShopIds : [-1])])
+                ->whereHas('shops', fn($q) => $q->whereIn('shops.id', !empty($investorShopIds) ? $investorShopIds : [-1]))
+                ->get()
+                ->sortByDesc(function ($investor) {
+                    return $investor->shops->sum('pivot.nominal');
+                })
+                ->values();
+        } else {
+            $shops = Shop::with('investors.user')->get();
+            $investorsList = Investor::with(['user', 'shops'])
+                ->get()
+                ->sortByDesc(function ($investor) {
+                    return $investor->shops->sum('pivot.nominal');
+                })
+                ->values();
+        }
 
         $totalCapitalAll = $investorsList->sum(function ($inv) {
             return $inv->shops->sum('pivot.nominal');
@@ -93,8 +126,7 @@ class InvestorController extends Controller
     public function store(Request $request)
     {
         if (Auth::user()->role === 'admin') {
-            $adminShopId = Auth::user()->admin?->shop_id;
-            if (!$adminShopId || (int) $request->input('shop_id') !== (int) $adminShopId) {
+            if (!in_array((int) $request->input('shop_id'), $this->getAdminShopIds(), true)) {
                 abort(403, 'Admin Cabang hanya dapat menambah investor untuk Pertashop yang dikelolanya.');
             }
         }
@@ -159,14 +191,22 @@ class InvestorController extends Controller
      */
     public function show(Investor $investor)
     {
-        $investor->load(['user', 'shops']);
-        
+        if (Auth::user()->role === 'admin') {
+            $adminShopIds = $this->getAdminShopIds();
+            if (empty($adminShopIds) || !$investor->shops()->whereIn('shops.id', $adminShopIds)->exists()) {
+                abort(403, 'Admin Cabang hanya dapat mengakses investor pada Pertashop yang dikelolanya.');
+            }
+            $investor->load(['user', 'shops' => fn($q) => $q->whereIn('shops.id', $adminShopIds)]);
+        } else {
+            $investor->load(['user', 'shops']);
+        }
+
         $totalInvestasi = 0;
         foreach ($investor->shops as $shop) {
             $totalInvestasi += $shop->pivot->nominal ?? 0;
         }
 
-        $shops = Shop::all();
+        $shops = $this->getRoleScopedShops();
 
         return view('investor.show', compact('investor', 'totalInvestasi', 'shops'));
     }
@@ -176,6 +216,12 @@ class InvestorController extends Controller
      */
     public function edit(Investor $investor)
     {
+        if (Auth::user()->role === 'admin') {
+            $adminShopIds = $this->getAdminShopIds();
+            if (empty($adminShopIds) || !$investor->shops()->whereIn('shops.id', $adminShopIds)->exists()) {
+                abort(403, 'Admin Cabang hanya dapat mengelola investor pada Pertashop yang dikelolanya.');
+            }
+        }
         return view('investor.edit', compact('investor'));
     }
 
@@ -184,6 +230,12 @@ class InvestorController extends Controller
      */
     public function update(Request $request, Investor $investor)
     {
+        if (Auth::user()->role === 'admin') {
+            $adminShopIds = $this->getAdminShopIds();
+            if (empty($adminShopIds) || !$investor->shops()->whereIn('shops.id', $adminShopIds)->exists()) {
+                abort(403, 'Admin Cabang hanya dapat mengubah investor pada Pertashop yang dikelolanya.');
+            }
+        }
         $rules = [
             'name'                  => 'required|string|max:255',
             'nama_lengkap_gelar'    => 'required|string|max:255',
@@ -247,8 +299,8 @@ class InvestorController extends Controller
     public function destroy(Investor $investor)
     {
         if (Auth::user()->role === 'admin') {
-            $adminShopId = Auth::user()->admin?->shop_id ?? -1;
-            if (!$investor->shops()->where('shops.id', $adminShopId)->exists()) {
+            $adminShopIds = $this->getAdminShopIds();
+            if (empty($adminShopIds) || !$investor->shops()->whereIn('shops.id', $adminShopIds)->exists()) {
                 abort(403, 'Admin Cabang hanya dapat mengelola investor pada Pertashop yang dikelolanya.');
             }
         }

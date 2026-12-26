@@ -144,7 +144,7 @@
         <tr>
             <td class="summary-box" style="width: 20%;">
                 <div class="label">Total Volume Terjual</div>
-                <div class="value">{{ number_format($totals['volume_penjualan'], 3, ',', '.') }} &ell;</div>
+                <div class="value">{{ number_format($totals['volume_penjualan'], 3, ',', '.') }} L</div>
             </td>
             <td class="summary-box" style="width: 20%;">
                 <div class="label">Total Omset Penjualan</div>
@@ -172,11 +172,11 @@
                 <th style="width: 65px;">Tanggal</th>
                 <th style="width: 55px;">Sumber</th>
                 <th style="width: 75px;">Operator</th>
-                <th style="width: 50px;">Penerimaan (&ell;)</th>
-                <th style="width: 55px;">Vol Jual (&ell;)</th>
+                <th style="width: 50px;">Penerimaan (L)</th>
+                <th style="width: 55px;">Vol Jual (L)</th>
                 <th style="width: 70px;">Rupiah Jual</th>
-                <th style="width: 50px;">Stok Akhir (&ell;)</th>
-                <th style="width: 50px;">Loss/Gain (&ell;)</th>
+                <th style="width: 50px;">Stok Akhir (L)</th>
+                <th style="width: 50px;">Loss/Gain (L)</th>
                 <th style="width: 65px;">Pengeluaran</th>
                 <th style="width: 65px;">Pendapatan</th>
                 <th style="width: 65px;">Disetorkan</th>

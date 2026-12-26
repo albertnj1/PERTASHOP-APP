@@ -22,6 +22,47 @@ class Shop extends Model
     ];
 
     /**
+     * Nama perusahaan resmi sesuai cabang Pertashop (dari relasi corporation atau fallback kode/nama cabang).
+     */
+    public function getCompanyNameAttribute(): string
+    {
+        $corpName = trim((string) ($this->corporation?->nama ?? ''));
+        if ($corpName !== '') {
+            return $corpName;
+        }
+
+        $kode = strtoupper(trim((string) ($this->kode ?? '')));
+        $nama = strtolower(trim((string) ($this->nama ?? '')));
+
+        if (in_array($kode, ['4P.53143'], true) || str_contains($nama, 'kemutug')) {
+            return 'KPRI Kokarnaba Baturraden';
+        }
+        if (in_array($kode, ['4P.53158'], true) || str_contains($nama, 'gumelar')) {
+            return 'CV Sinergy Petrajaya Abadi';
+        }
+        if (in_array($kode, ['4P.53240'], true) || str_contains($nama, 'sumingkir')) {
+            return 'CV Kina Berkah Mandiri';
+        }
+        if (in_array($kode, ['4P.53130'], true) || str_contains($nama, 'wlahar')) {
+            return 'CV Risqya Jaya Sentosa';
+        }
+
+        return 'PT Serayu Agung Mandiri';
+    }
+
+    /**
+     * URL Google Maps arah menuju lokasi Pertashop berdasarkan titik koordinat.
+     */
+    public function getGoogleMapsUrlAttribute(): ?string
+    {
+        if ($this->latitude === null || $this->longitude === null) {
+            return null;
+        }
+
+        return 'https://www.google.com/maps/dir/?api=1&destination=' . $this->latitude . ',' . $this->longitude;
+    }
+
+    /**
      * Hitung jarak (meter) menggunakan rumus Haversine ke koordinat Pertashop ini.
      */
     public function distanceMetersTo(float $lat, float $lng): ?int
@@ -86,6 +127,11 @@ class Shop extends Model
     public function startingBalances()
     {
         return $this->hasMany(ShopStartingBalance::class);
+    }
+
+    public function admins()
+    {
+        return $this->belongsToMany(Admin::class, 'admin_shops')->withTimestamps();
     }
 
     public function activePayrollSystem()

@@ -40,6 +40,10 @@ class DailyReportMonitoringController extends Controller
         if (\Illuminate\Support\Facades\Schema::hasColumn('shops', 'is_active')) {
             $shopQuery->where('is_active', true);
         }
+        if (Auth::user()->role === 'admin') {
+            $adminShopIds = $this->getAdminShopIds();
+            $shopQuery->whereIn('id', !empty($adminShopIds) ? $adminShopIds : [-1]);
+        }
         $shops = $shopQuery->orderBy('nama')->get();
 
         if ($shops->isEmpty()) {
@@ -54,11 +58,18 @@ class DailyReportMonitoringController extends Controller
         }
 
         $selectedShopId = (int) $request->input('shop_id', $shops->first()->id);
+        if (Auth::user()->role === 'admin') {
+            $this->ensureAdminOwnsShop($selectedShopId);
+        }
         $selectedMonth  = (int) $request->input('month', Carbon::now()->month);
         $selectedYear   = (int) $request->input('year', Carbon::now()->year);
 
         $recapData = PertashopDailyRecapService::getMonthlyRecap($selectedShopId, $selectedMonth, $selectedYear);
         $multiShopOverview = PertashopDailyRecapService::getMultiShopTodayOverview();
+        if (Auth::user()->role === 'admin') {
+            $adminShopIds = $this->getAdminShopIds();
+            $multiShopOverview = collect($multiShopOverview)->filter(fn($item) => in_array((int) ($item['shop_id'] ?? 0), $adminShopIds, true))->values();
+        }
 
         $yearMonth = sprintf('%04d-%02d', $selectedYear, $selectedMonth);
         $periodLock = PeriodLock::where('shop_id', $selectedShopId)
@@ -81,6 +92,16 @@ class DailyReportMonitoringController extends Controller
             ->orderByRaw('COALESCE(report_date, DATE(created_at)) ASC')
             ->get();
 
+        $latestReportUpdate = DailyReport::where('shop_id', $selectedShopId)
+            ->where(function ($q) use ($startDate, $endDate) {
+                $q->whereBetween('report_date', [$startDate->toDateString(), $endDate->toDateString()])
+                  ->orWhere(function ($q2) use ($startDate, $endDate) {
+                      $q2->whereNull('report_date')->whereBetween('created_at', [$startDate, $endDate]);
+                  });
+            })
+            ->max('updated_at');
+        $initialTimestamp = $latestReportUpdate ? Carbon::parse($latestReportUpdate)->toIso8601String() : 'empty';
+
         return view('monitoring.daily_reports', [
             'shops'             => $shops,
             'selectedShopId'    => $selectedShopId,
@@ -92,6 +113,7 @@ class DailyReportMonitoringController extends Controller
             'periodLock'        => $periodLock,
             'dailyReports'      => $dailyReports,
             'yearMonth'         => $yearMonth,
+            'initialTimestamp'  => $initialTimestamp,
         ]);
     }
 
@@ -101,6 +123,9 @@ class DailyReportMonitoringController extends Controller
     public function getData(Request $request): JsonResponse
     {
         $shopId = (int) $request->input('shop_id');
+        if (Auth::user()->role === 'admin') {
+            $this->ensureAdminOwnsShop($shopId);
+        }
         $month  = (int) $request->input('month', Carbon::now()->month);
         $year   = (int) $request->input('year', Carbon::now()->year);
         $lastClientTimestamp = $request->input('last_timestamp');
@@ -118,10 +143,10 @@ class DailyReportMonitoringController extends Controller
             })
             ->max('updated_at');
 
-        $latestTimestampStr = $latestReportUpdate ? Carbon::parse($latestReportUpdate)->toIso8601String() : null;
+        $latestTimestampStr = $latestReportUpdate ? Carbon::parse($latestReportUpdate)->toIso8601String() : 'empty';
 
         // Jika client sudah memiliki data paling baru, kirim respons ringan tanpa hitung ulang
-        if ($lastClientTimestamp && $latestTimestampStr && $lastClientTimestamp === $latestTimestampStr) {
+        if ($lastClientTimestamp && $lastClientTimestamp === $latestTimestampStr) {
             return response()->json([
                 'has_changes' => false,
                 'timestamp'   => $latestTimestampStr,
@@ -152,6 +177,9 @@ class DailyReportMonitoringController extends Controller
     public function exportExcel(Request $request): StreamedResponse
     {
         $shopId = (int) $request->input('shop_id');
+        if (Auth::user()->role === 'admin') {
+            $this->ensureAdminOwnsShop($shopId);
+        }
         $month  = (int) $request->input('month', Carbon::now()->month);
         $year   = (int) $request->input('year', Carbon::now()->year);
 
@@ -178,6 +206,9 @@ class DailyReportMonitoringController extends Controller
     public function validatePeriod(Request $request)
     {
         $shopId = (int) $request->input('shop_id');
+        if (Auth::user()->role === 'admin') {
+            $this->ensureAdminOwnsShop($shopId);
+        }
         $month  = (int) $request->input('month');
         $year   = (int) $request->input('year');
         $action = $request->input('action', 'lock'); // 'lock' or 'unlock'
@@ -236,6 +267,9 @@ class DailyReportMonitoringController extends Controller
     public function exportPdf(Request $request)
     {
         $shopId = (int) $request->input('shop_id');
+        if (Auth::user()->role === 'admin') {
+            $this->ensureAdminOwnsShop($shopId);
+        }
         $month  = (int) $request->input('month', Carbon::now()->month);
         $year   = (int) $request->input('year', Carbon::now()->year);
 

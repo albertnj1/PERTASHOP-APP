@@ -643,11 +643,11 @@
           </small>
         </div>
         <div class="d-flex flex-wrap align-items-center" style="gap: 6px;">
-          <button type="button" id="bdg-btn-col-compact" class="bdg-btn-sub active" title="Tampilkan hanya kolom wajib utama agar muat satu layar">
-            Mode Cepat (Wajib)
+          <button type="button" id="bdg-btn-col-compact" class="bdg-btn-sub active" title="Tampilkan kolom wajib + 9 komponen biaya tetap">
+            Mode Standar (Wajib + Biaya)
           </button>
-          <button type="button" id="bdg-btn-col-full" class="bdg-btn-sub" title="Tampilkan seluruh 9 rincian pos pengeluaran, piutang, dan bakulan">
-            Semua Pos Biaya (25 Kolom)
+          <button type="button" id="bdg-btn-col-full" class="bdg-btn-sub" title="Tampilkan kolom opsional tambahan (Tot. Awal, Keluar Lain, Hutang Bakulan, Piutang)">
+            Semua Kolom (Dengan Opsional)
           </button>
           <button type="button" id="bdg-copy-datang-to-do" class="bdg-btn-sub" title="Isi kolom Beli DO otomatis menyamakan nilai Terima BBM yang masih kosong">
             Samakan Beli DO = Terima
@@ -685,15 +685,15 @@
               <th class="bdg-col-calc">Omset (Rp)</th>
               <th class="bdg-col-calc">Stok Aktual</th>
               <th class="bdg-col-calc">Losses / Gain</th>
-              <th class="bdg-col-exp">Curah</th>
-              <th class="bdg-col-exp bdg-opt-col bdg-hide-col">Biaya TF</th>
-              <th class="bdg-col-exp bdg-opt-col bdg-hide-col">ATK</th>
-              <th class="bdg-col-exp bdg-opt-col bdg-hide-col">Listrik</th>
-              <th class="bdg-col-exp bdg-opt-col bdg-hide-col">Air Bersih</th>
-              <th class="bdg-col-exp bdg-opt-col bdg-hide-col">Internet</th>
+              <th class="bdg-col-exp">Biaya Curah</th>
+              <th class="bdg-col-exp">Listrik</th>
+              <th class="bdg-col-exp">PDAM / Air Bersih</th>
+              <th class="bdg-col-exp">Internet</th>
+              <th class="bdg-col-exp">Fotocopy &amp; ATK</th>
               <th class="bdg-col-exp">Cashback</th>
-              <th class="bdg-col-exp bdg-opt-col bdg-hide-col">Discount</th>
-              <th class="bdg-col-exp">Biaya Lain</th>
+              <th class="bdg-col-exp">Biaya Transfer</th>
+              <th class="bdg-col-exp">Asuransi</th>
+              <th class="bdg-col-exp">Lain2</th>
               <th class="bdg-col-exp">Keterangan Biaya</th>
               <th class="bdg-col-calc">Tot. Biaya</th>
               <th class="bdg-col-setor bdg-opt-col bdg-hide-col">Hutang Bakulan</th>
@@ -777,7 +777,7 @@
       <div class="bdg-doc-head">
         <h2 class="bdg-doc-title" id="bdg-rekap-title">REKAP OPERASIONAL HARIAN PERTASHOP</h2>
         <p class="bdg-doc-sub" id="bdg-rekap-sub">-</p>
-        <p class="bdg-doc-corp">PT SERAYU AGUNG MANDIRI</p>
+        <p class="bdg-doc-corp" id="bdg-rekap-corp">-</p>
       </div>
       <div class="bdg-table-wrap">
         <table class="bdg-formal-table" id="bdg-computed-rekap-table">
@@ -901,11 +901,11 @@
   const ALL_EDITABLE_FIELDS = [
     'shift_ke', 'operator', 'totalisator_awal', 'totalisator_akhir', 'test_pump', 'bbm_keluar_lain',
     'pembelian_do', 'bbm_datang', 'stik_akhir_cm',
-    'ongkos_bongkar', 'biaya_tf', 'atk', 'listrik', 'air', 'internet', 'cashback', 'discount', 'lain_lain', 'ket_pengeluaran',
+    'ongkos_bongkar', 'listrik', 'air', 'internet', 'atk', 'cashback', 'biaya_tf', 'asuransi', 'lain_lain', 'ket_pengeluaran',
     'hutang_bakulan', 'setor_tunai', 'setor_transfer', 'setor_qris', 'piutang'
   ];
 
-  const EXPENSE_KEYS = ['ongkos_bongkar', 'biaya_tf', 'atk', 'listrik', 'air', 'internet', 'cashback', 'discount', 'lain_lain'];
+  const EXPENSE_KEYS = ['ongkos_bongkar', 'listrik', 'air', 'internet', 'atk', 'cashback', 'biaya_tf', 'asuransi', 'lain_lain'];
 
   let currentContext = null;
   let editFileId = new URLSearchParams(window.location.search).get('edit_file_id') || null;
@@ -1063,7 +1063,7 @@
     const showShift = shiftsPerDay > 1 || fullColumnsMode;
     return ALL_EDITABLE_FIELDS.filter(f => {
       if ((f === 'shift_ke' || f === 'operator') && !showShift) return false;
-      if (!fullColumnsMode && ['totalisator_awal', 'bbm_keluar_lain', 'biaya_tf', 'atk', 'listrik', 'air', 'internet', 'discount', 'hutang_bakulan', 'piutang'].includes(f)) {
+      if (!fullColumnsMode && ['totalisator_awal', 'bbm_keluar_lain', 'hutang_bakulan', 'piutang'].includes(f)) {
         return false;
       }
       return true;
@@ -1152,14 +1152,14 @@
         <td class="bdg-calc" data-calc="stok_aktual">-</td>
         <td class="bdg-calc" data-calc="losses_gain">-</td>
         <td><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="ongkos_bongkar" aria-label="Biaya curah" value="${v('ongkos_bongkar')}"></td>
-        <td class="bdg-opt-col ${optCls}"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="biaya_tf" aria-label="Biaya transfer" value="${v('biaya_tf')}"></td>
-        <td class="bdg-opt-col ${optCls}"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="atk" aria-label="Biaya ATK" value="${v('atk')}"></td>
-        <td class="bdg-opt-col ${optCls}"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="listrik" aria-label="Biaya listrik" value="${v('listrik')}"></td>
-        <td class="bdg-opt-col ${optCls}"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="air" aria-label="Biaya air bersih" value="${v('air')}"></td>
-        <td class="bdg-opt-col ${optCls}"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="internet" aria-label="Biaya internet" value="${v('internet')}"></td>
+        <td><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="listrik" aria-label="Biaya listrik" value="${v('listrik')}"></td>
+        <td><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="air" aria-label="PDAM / Air bersih" value="${v('air')}"></td>
+        <td><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="internet" aria-label="Biaya internet" value="${v('internet')}"></td>
+        <td><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="atk" aria-label="Fotocopy & ATK" value="${v('atk')}"></td>
         <td><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="cashback" aria-label="Biaya cashback" value="${v('cashback')}"></td>
-        <td class="bdg-opt-col ${optCls}"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="discount" aria-label="Biaya discount" value="${v('discount')}"></td>
-        <td><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="lain_lain" aria-label="Biaya lain-lain" value="${v('lain_lain')}"></td>
+        <td><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="biaya_tf" aria-label="Biaya transfer" value="${v('biaya_tf')}"></td>
+        <td><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="asuransi" aria-label="Biaya asuransi" value="${v('asuransi')}"></td>
+        <td><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="lain_lain" aria-label="Biaya lain2" value="${v('lain_lain')}"></td>
         <td><input type="text" class="bdg-cell-input bdg-w-lg" data-field="ket_pengeluaran" aria-label="Keterangan biaya" value="${vText('ket_pengeluaran')}"></td>
         <td class="bdg-calc" data-calc="total_biaya">-</td>
         <td class="bdg-opt-col ${optCls}"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="hutang_bakulan" aria-label="Hutang bakulan" value="${v('hutang_bakulan')}"></td>
@@ -1191,7 +1191,7 @@
 
   function checkHasOptionalValues(rows) {
     return (rows || []).some(r =>
-      ['biaya_tf', 'atk', 'listrik', 'air', 'internet', 'discount', 'hutang_bakulan', 'piutang', 'bbm_keluar_lain']
+      ['hutang_bakulan', 'piutang', 'bbm_keluar_lain']
         .some(k => parseNum(r[k]) !== 0)
     );
   }
@@ -1288,7 +1288,7 @@
     const colSums = {
       test_pump: 0, bbm_keluar_lain: 0, pembelian_do: 0, bbm_datang: 0,
       penjualan_liter: 0, penjualan_rp: 0, losses_gain: 0, losses_gain_rp: 0,
-      ongkos_bongkar: 0, biaya_tf: 0, atk: 0, listrik: 0, air: 0, internet: 0, cashback: 0, discount: 0, lain_lain: 0,
+      ongkos_bongkar: 0, listrik: 0, air: 0, internet: 0, atk: 0, cashback: 0, biaya_tf: 0, asuransi: 0, lain_lain: 0,
       total_biaya: 0, hutang_bakulan: 0, setor_tunai: 0, setor_transfer: 0, setor_qris: 0, piutang: 0,
       total_setoran: 0, pendapatan_bersih: 0, dasar_komisi: 0, komisi_rp: 0
     };
@@ -1646,13 +1646,13 @@
         <td>${fmtNum(endStok, 2)}</td>
         <td style="color:${c.losses_gain < -0.005 ? '#b91c1c' : '#047857'};">${(c.losses_gain > 0 ? '+' : '') + fmtNum(c.losses_gain, 2)}</td>
         <td>${fmtRp(c.ongkos_bongkar)}</td>
-        <td class="bdg-opt-col ${optCls}">${fmtRp(c.biaya_tf)}</td>
-        <td class="bdg-opt-col ${optCls}">${fmtRp(c.atk)}</td>
-        <td class="bdg-opt-col ${optCls}">${fmtRp(c.listrik)}</td>
-        <td class="bdg-opt-col ${optCls}">${fmtRp(c.air)}</td>
-        <td class="bdg-opt-col ${optCls}">${fmtRp(c.internet)}</td>
+        <td>${fmtRp(c.listrik)}</td>
+        <td>${fmtRp(c.air)}</td>
+        <td>${fmtRp(c.internet)}</td>
+        <td>${fmtRp(c.atk)}</td>
         <td>${fmtRp(c.cashback)}</td>
-        <td class="bdg-opt-col ${optCls}">${fmtRp(c.discount)}</td>
+        <td>${fmtRp(c.biaya_tf)}</td>
+        <td>${fmtRp(c.asuransi)}</td>
         <td>${fmtRp(c.lain_lain)}</td>
         <td></td>
         <td>${fmtRp(c.total_biaya)}</td>
@@ -1686,11 +1686,21 @@
     if (!m) return;
     const shopName = currentContext?.shop?.nama || 'Pertashop';
     const shopCode = currentContext?.shop?.kode || '-';
+    const shopCorp = (currentContext?.shop?.company_name || (() => {
+      const c = String(shopCode).toUpperCase();
+      const n = String(shopName).toLowerCase();
+      if (c === '4P.53143' || n.includes('kemutug')) return 'KPRI Kokarnaba Baturraden';
+      if (c === '4P.53158' || n.includes('gumelar')) return 'CV Sinergy Petrajaya Abadi';
+      if (c === '4P.53240' || n.includes('sumingkir')) return 'CV Kina Berkah Mandiri';
+      if (c === '4P.53130' || n.includes('wlahar')) return 'CV Risqya Jaya Sentosa';
+      return 'PT Serayu Agung Mandiri';
+    })()).toUpperCase();
     const periodLabel = currentContext?.period_label || ($('#bdg-bulan-tahun').val() || '-');
 
     // Sheet 2: Full Computed Rekap Harian
     $('#bdg-rekap-title').text(`REKAP OPERASIONAL HARIAN - PERTASHOP ${shopName.toUpperCase()}`);
     $('#bdg-rekap-sub').text(`KODE OUTLET ${shopCode} | PERIODE ${periodLabel.toUpperCase()} | SKALA ${fmtNum(m.skala, 2)} ℓ/CM`);
+    $('#bdg-rekap-corp').text(shopCorp);
 
     let rekapHtml = `
       <tr style="background:#f1f5f9; font-weight:700;">
@@ -1853,7 +1863,7 @@
       <div class="bdg-doc-head">
         <h2 class="bdg-doc-title">LAPORAN STOK, PENJUALAN &amp; LABA KOTOR PERIODE ${escHtml(periodLabel.toUpperCase())}</h2>
         <p class="bdg-doc-sub">PERTASHOP ${escHtml(shopCode)} ${escHtml(shopName.toUpperCase())}</p>
-        <p class="bdg-doc-corp">PT SERAYU AGUNG MANDIRI</p>
+        <p class="bdg-doc-corp">${escHtml(shopCorp)}</p>
       </div>
       <table class="bdg-formal-table mb-3">
         <tbody>
@@ -1897,14 +1907,15 @@
     const expItems = [
       ['1.', 'GAJI OPERATOR' + (m.thrOp > 0 ? ' + THR / BONUS' : ''), m.gajiOpTotal],
       ['2.', 'GAJI ADMIN', m.gajiAdmin],
-      ['3.', 'BIAYA CURAH / ONGKOS BONGKAR', c.ongkos_bongkar],
-      ['4.', 'BIAYA TRANSFER BANK', c.biaya_tf],
-      ['5.', 'LISTRIK', c.listrik],
-      ['6.', 'AIR BERSIH', c.air],
+      ['3.', 'BIAYA CURAH', c.ongkos_bongkar],
+      ['4.', 'LISTRIK', c.listrik],
+      ['5.', 'PDAM / AIR BERSIH', c.air],
+      ['6.', 'INTERNET', c.internet],
       ['7.', 'FOTOCOPY & ATK', c.atk],
-      ['8.', 'CASHBACK KULAKAN & DISCOUNT', c.cashback + c.discount],
-      ['9.', 'INTERNET', c.internet],
-      ['10.', 'LAIN-LAIN OPERASIONAL HARIAN', c.lain_lain],
+      ['8.', 'CASHBACK', c.cashback],
+      ['9.', 'BIAYA TRANSFER', c.biaya_tf],
+      ['10.', 'ASURANSI', c.asuransi],
+      ['11.', 'LAIN2', c.lain_lain],
     ];
     const investors = currentContext?.investors || [];
     const invRowsHtml = investors.length
@@ -1925,7 +1936,7 @@
       <div class="bdg-doc-head">
         <h2 class="bdg-doc-title">PERHITUNGAN LABA BERSIH PERIODE ${escHtml(periodLabel.toUpperCase())}</h2>
         <p class="bdg-doc-sub">PERTASHOP ${escHtml(shopCode)} ${escHtml(shopName.toUpperCase())}</p>
-        <p class="bdg-doc-corp">PT SERAYU AGUNG MANDIRI</p>
+        <p class="bdg-doc-corp">${escHtml(shopCorp)}</p>
       </div>
       <div class="row">
         <div class="col-lg-6 mb-3 mb-lg-0">
@@ -1968,7 +1979,7 @@
       <div class="bdg-doc-head">
         <h2 class="bdg-doc-title">POSISI MODAL KERJA PERIODE ${escHtml(periodLabel.toUpperCase())}</h2>
         <p class="bdg-doc-sub">PERTASHOP ${escHtml(shopCode)} ${escHtml(shopName.toUpperCase())}</p>
-        <p class="bdg-doc-corp">PT SERAYU AGUNG MANDIRI</p>
+        <p class="bdg-doc-corp">${escHtml(shopCorp)}</p>
       </div>
       <div class="row">
         <div class="col-lg-7 mb-3 mb-lg-0">
@@ -2330,8 +2341,8 @@
           listrik: parseNum(getC(27)),
           internet: isKlb ? parseNum(getC(28)) : parseNum(getC(30)),
           air: isKlb ? 0 : parseNum(getC(28)),
-          cashback: parseNum(getC(29)),
-          discount: isKlb ? parseNum(getC(30)) : 0,
+          cashback: parseNum(getC(29)) + (isKlb ? parseNum(getC(30)) : 0),
+          asuransi: 0,
           lain_lain: parseNum(getC(31)),
           ket_pengeluaran: (getC(33) || '').trim(),
           hutang_bakulan: isKlb ? parseNum(getC(37)) : 0,

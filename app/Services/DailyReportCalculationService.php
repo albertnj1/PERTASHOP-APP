@@ -28,7 +28,10 @@ class DailyReportCalculationService
     ): void {
         DailyReport::clearInternalCache();
 
-        $query = DailyReport::where('shop_id', $shopId)->orderBy('created_at', 'asc');
+        $query = DailyReport::where('shop_id', $shopId)
+            ->orderByRaw('COALESCE(report_date, DATE(created_at)) ASC')
+            ->orderBy('created_at', 'asc')
+            ->orderBy('id', 'asc');
         $allReports = $query->get();
 
         if ($allReports->isEmpty()) {

@@ -17,14 +17,15 @@ class BackdateGridTemplateService
 {
     public const EXPENSE_KEYS = [
         'ongkos_bongkar',
-        'biaya_tf',
-        'atk',
         'listrik',
         'air',
         'internet',
+        'atk',
         'cashback',
-        'discount',
+        'biaya_tf',
+        'asuransi',
         'lain_lain',
+        'discount',
     ];
 
     public static function getTemplateContext(Shop $shop, string $bulanTahun, ?int $editFileId = null): array
@@ -753,6 +754,7 @@ class BackdateGridTemplateService
             'Setor QRIS',
             'Setor Transfer',
             'Air Bersih',
+            'Asuransi',
         ];
 
         $rowNum = 5;
@@ -761,7 +763,7 @@ class BackdateGridTemplateService
             $sheet->setCellValue($col . $rowNum, $h);
             $sheet->getColumnDimension($col)->setWidth(16);
         }
-        $sheet->getStyle('A5:Y5')->applyFromArray([
+        $sheet->getStyle('A5:Z5')->applyFromArray([
             'font' => ['bold' => true, 'color' => ['argb' => 'FFFFFFFF'], 'size' => 10],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['argb' => 'FF047857']],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
@@ -878,8 +880,8 @@ class BackdateGridTemplateService
                 'listrik' => $num('N' . $r),
                 'air' => $hasAirCol ? $num('Y' . $r) : 0.0,
                 'internet' => $num('O' . $r),
-                'cashback' => $num('P' . $r),
-                'discount' => $num('Q' . $r),
+                'cashback' => $num('P' . $r) + $num('Q' . $r),
+                'asuransi' => $num('Z' . $r),
                 'lain_lain' => $num('R' . $r),
                 'ket_pengeluaran' => trim((string) $sheet->getCell('S' . $r)->getFormattedValue()),
                 'hutang_bakulan' => $num('T' . $r),
@@ -976,8 +978,8 @@ class BackdateGridTemplateService
                 'listrik' => floatval($rincian['listrik'] ?? 0),
                 'air' => floatval($rincian['air'] ?? 0),
                 'internet' => floatval($rincian['internet'] ?? 0),
-                'cashback' => floatval($rincian['cashback'] ?? 0),
-                'discount' => floatval($rincian['discount'] ?? 0),
+                'cashback' => floatval($rincian['cashback'] ?? 0) + floatval($rincian['discount'] ?? 0),
+                'asuransi' => floatval($rincian['asuransi'] ?? 0),
                 'lain_lain' => $lainLain,
                 'ket_pengeluaran' => trim((string) ($rr['ket_pengeluaran'] ?? '')),
                 'hutang_bakulan' => floatval($rr['hutang_bakulan'] ?? 0),
@@ -1089,8 +1091,8 @@ class BackdateGridTemplateService
                 'listrik' => floatval($rincian['listrik'] ?? 0),
                 'air' => floatval($rincian['air'] ?? 0),
                 'internet' => floatval($rincian['internet'] ?? 0),
-                'cashback' => floatval($rincian['cashback'] ?? 0),
-                'discount' => floatval($rincian['discount'] ?? 0),
+                'cashback' => floatval($rincian['cashback'] ?? 0) + floatval($rincian['discount'] ?? 0),
+                'asuransi' => floatval($rincian['asuransi'] ?? 0),
                 'lain_lain' => $sumRincian > 0 ? floatval($rincian['lain_lain'] ?? 0) : $totExp,
                 'ket_pengeluaran' => $dr['keterangan_pengeluaran'] ?? ($dr['ket_pengeluaran'] ?? ''),
                 'hutang_bakulan' => floatval($dr['hutang_bakulan_rp'] ?? 0),

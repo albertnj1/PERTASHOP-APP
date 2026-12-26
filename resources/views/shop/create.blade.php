@@ -62,6 +62,28 @@
                         </div>
 
                         <div class="form-group row">
+                            <label for="ship_to_number" class="col-sm-4 col-form-label">No. Ship To</label>
+                            <div class="col-sm-8">
+                                <input type="text" class="form-control @error('ship_to_number') is-invalid @enderror"
+                                    id="ship_to_number" name="ship_to_number" value="{{ old('ship_to_number') }}" placeholder="Contoh: 968592">
+                                @error('ship_to_number')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        </div>
+
+                        <div class="form-group row">
+                            <label for="sold_to_number" class="col-sm-4 col-form-label">No. Sold To</label>
+                            <div class="col-sm-8">
+                                <input type="text" class="form-control @error('sold_to_number') is-invalid @enderror"
+                                    id="sold_to_number" name="sold_to_number" value="{{ old('sold_to_number') }}" placeholder="Masukkan nomor Sold To Pertamina">
+                                @error('sold_to_number')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        </div>
+
+                        <div class="form-group row">
                             <label for="nama" class="col-sm-4 col-form-label">Nama</label>
                             <div class="col-sm-8">
                                 <input type="text" class="form-control @error('nama') is-invalid @enderror"

@@ -27,10 +27,15 @@ class OperatorController extends Controller
         $shops = $this->getRoleScopedShops();
 
         if ($user->role === 'admin') {
-            $shopId    = $user->admin?->shop_id;
-            $operators = $shopId
-                ? Operator::with(['user', 'shop'])->where('shop_id', $shopId)->latest()->get()
-                : collect();
+            $adminShopIds = $this->getAdminShopIds();
+            $operatorsQuery = !empty($adminShopIds)
+                ? Operator::with(['user', 'shop'])->whereIn('shop_id', $adminShopIds)->latest()
+                : Operator::whereRaw('1 = 0');
+            if ($request->ajax() && $request->filled('shop_id')) {
+                $this->ensureAdminOwnsShop((int) $request->input('shop_id'));
+                $operatorsQuery->where('shop_id', (int) $request->input('shop_id'));
+            }
+            $operators = $operatorsQuery->get();
         } elseif ($user->role === 'investor') {
             $investorShopIds = $shops->pluck('id');
             $operators       = $investorShopIds->isNotEmpty()
@@ -107,8 +112,7 @@ class OperatorController extends Controller
     {
         $this->abortIfInvestor('Investor hanya memiliki akses baca pada data operator.');
         if (Auth::user()->role === 'admin') {
-            $adminShopId = Auth::user()->admin?->shop_id;
-            if (!$adminShopId || (int) $request->input('shop_id') !== (int) $adminShopId) {
+            if (!in_array((int) $request->input('shop_id'), $this->getAdminShopIds(), true)) {
                 abort(403, 'Admin Cabang hanya dapat menambah operator untuk Pertashop yang dikelolanya.');
             }
         }
@@ -186,7 +190,7 @@ class OperatorController extends Controller
     public function show(Operator $operator)
     {
         $this->ensureInvestorOwnsShop((int) $operator->shop_id, 'Anda tidak memiliki hak akses untuk melihat operator cabang ini.');
-        if (Auth::user()->role === 'admin' && $operator->shop_id != Auth::user()->admin?->shop_id) {
+        if (Auth::user()->role === 'admin' && !in_array((int) $operator->shop_id, $this->getAdminShopIds(), true)) {
             abort(403, 'Anda tidak memiliki hak akses untuk melihat operator cabang ini.');
         }
 
@@ -199,8 +203,11 @@ class OperatorController extends Controller
     public function edit(Operator $operator)
     {
         $this->abortIfInvestor('Investor hanya memiliki akses baca pada data operator.');
+        if (Auth::user()->role === 'admin') {
+            $this->ensureAdminOwnsShop((int) $operator->shop_id, 'Anda tidak memiliki hak akses untuk mengubah operator cabang lain.');
+        }
 
-        $shops = Shop::all();
+        $shops = $this->getRoleScopedShops();
 
         return view('operator.edit', compact('operator', 'shops'));
     }
@@ -211,6 +218,10 @@ class OperatorController extends Controller
     public function update(Request $request, Operator $operator)
     {
         $this->abortIfInvestor('Investor hanya memiliki akses baca pada data operator.');
+        if (Auth::user()->role === 'admin') {
+            $this->ensureAdminOwnsShop((int) $operator->shop_id, 'Anda tidak memiliki hak akses untuk mengubah operator cabang lain.');
+            $this->ensureAdminOwnsShop((int) $request->input('shop_id'), 'Admin Cabang hanya dapat menugaskan operator ke Pertashop yang dikelolanya.');
+        }
 
         $isSuperAdmin = Auth::user()->role === 'super-admin';
 

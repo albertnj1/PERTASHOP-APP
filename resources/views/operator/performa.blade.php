@@ -15,6 +15,160 @@
   </div>
 </div>
 
+{{-- KARTU MOTIVASI: GAJI BERJALAN BULAN INI --}}
+<div class="shadow-sm mb-4" style="border-radius: 16px; background: linear-gradient(135deg, #14261b 0%, #065f46 100%) !important; background-color: #14261b !important; color: #ffffff !important; overflow: hidden; border: 1px solid #065f46;">
+  <div class="p-4" style="color: #ffffff;">
+    <div class="d-flex flex-wrap align-items-start justify-content-between mb-3" style="gap: 12px;">
+      <div>
+        <div class="d-flex align-items-center mb-1" style="gap: 8px;">
+          <span style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #a7f3d0;">
+            <i class="fas fa-wallet mr-1"></i> Gaji Berjalan Bulan Ini
+          </span>
+          @if($runningSalary['is_final'])
+            <span class="badge badge-light text-success font-weight-bold px-2 py-1" style="border-radius: 9999px; font-size: 10px;">
+              <i class="fas fa-check-circle mr-1"></i> Final
+            </span>
+          @else
+            <span class="badge px-2 py-1 font-weight-bold" style="background: rgba(167, 243, 208, 0.2); color: #a7f3d0; border-radius: 9999px; font-size: 10px;">
+              <i class="fas fa-bolt mr-1"></i> Estimasi Berjalan (Live)
+            </span>
+          @endif
+        </div>
+        <div style="font-size: 32px; font-weight: 900; letter-spacing: -0.02em; line-height: 1.15; color: #ffffff;">
+          Rp {{ number_format($runningSalary['estimasi_bersih'], 0, ',', '.') }}
+        </div>
+        <div class="mt-2" style="font-size: 13px; color: #d1fae5;">
+          <strong class="text-white">{{ $runningSalary['hari_kerja'] }} HK Tercatat</strong>
+          @if($runningSalary['rate_1_hk'] > 0)
+            &bull; Tarif 1 HK: <strong class="text-white">Rp {{ number_format($runningSalary['rate_1_hk'], 0, ',', '.') }}</strong>
+          @endif
+          @if(in_array($runningSalary['tipe_skema'], ['komisi_murni', 'hibrid']) && $runningSalary['rate_per_liter'] > 0)
+            &bull; Komisi: <strong class="text-white">Rp {{ number_format($runningSalary['rate_per_liter'], 0, ',', '.') }}/L</strong>
+          @endif
+        </div>
+      </div>
+
+      <div class="p-3 rounded" style="background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.16); min-width: 240px;">
+        <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: #a7f3d0; font-weight: 700;">
+          Rincian Gaji Berjalan
+        </div>
+        <div class="d-flex justify-content-between mt-2" style="font-size: 12.5px;">
+          <span style="color: #e2e8f0;">Gaji Kotor Berjalan</span>
+          <strong class="text-white">Rp {{ number_format($runningSalary['gaji_kotor'], 0, ',', '.') }}</strong>
+        </div>
+        @if($runningSalary['gaji_pokok'] > 0)
+          <div class="d-flex justify-content-between mt-1" style="font-size: 11.5px; color: #cbd5e1;">
+            <span>&bull; Gaji Pokok ({{ $runningSalary['hari_kerja'] }} HK)</span>
+            <span>Rp {{ number_format($runningSalary['gaji_pokok'], 0, ',', '.') }}</span>
+          </div>
+        @endif
+        @if($runningSalary['gaji_variable'] > 0)
+          <div class="d-flex justify-content-between mt-1" style="font-size: 11.5px; color: #cbd5e1;">
+            <span>&bull; Komisi ({{ number_format($runningSalary['liter'], 1, ',', '.') }} L)</span>
+            <span>Rp {{ number_format($runningSalary['gaji_variable'], 0, ',', '.') }}</span>
+          </div>
+        @endif
+        @if($runningSalary['uang_transport'] > 0)
+          <div class="d-flex justify-content-between mt-1" style="font-size: 11.5px; color: #cbd5e1;">
+            <span>&bull; Uang Transport</span>
+            <span>Rp {{ number_format($runningSalary['uang_transport'], 0, ',', '.') }}</span>
+          </div>
+        @endif
+        @if($runningSalary['lembur'] > 0)
+          <div class="d-flex justify-content-between mt-1" style="font-size: 11.5px; color: #cbd5e1;">
+            <span>&bull; Lembur Disetujui</span>
+            <span>Rp {{ number_format($runningSalary['lembur'], 0, ',', '.') }}</span>
+          </div>
+        @endif
+        <div class="d-flex justify-content-between mt-2 pt-2" style="font-size: 12.5px; border-top: 1px dashed rgba(255,255,255,0.2);">
+          <span style="color: #fecaca;">Potongan Kasbon</span>
+          <strong style="color: #fecaca;">- Rp {{ number_format($runningSalary['potongan_kasbon'], 0, ',', '.') }}</strong>
+        </div>
+        <div class="d-flex justify-content-between mt-1" style="font-size: 12.5px;">
+          <span style="color: #fecaca;">Potongan Kurang Setor Bulan Ini</span>
+          <strong style="color: #fecaca;">- Rp {{ number_format($runningSalary['kurang_setoran'], 0, ',', '.') }}</strong>
+        </div>
+      </div>
+    </div>
+
+    @if(!$runningSalary['is_final'])
+      <div class="pt-2 d-flex align-items-center flex-wrap" style="border-top: 1px solid rgba(255, 255, 255, 0.15); font-size: 12.5px; color: #fef08a; gap: 8px;">
+        <i class="fas fa-fire"></i>
+        @if($runningSalary['next_hk_increment'] > 0)
+          @php
+            $komisiText = (in_array($runningSalary['tipe_skema'], ['komisi_murni', 'hibrid']) && $runningSalary['rate_per_liter'] > 0)
+              ? ' + komisi Rp ' . number_format($runningSalary['rate_per_liter'], 0, ',', '.') . '/L penjualan'
+              : '';
+          @endphp
+          <span>Masuk 1 HK berikutnya: <strong>+Rp {{ number_format($runningSalary['next_hk_increment'], 0, ',', '.') }}</strong>{{ $komisiText }}. Semangat terus!</span>
+        @elseif($runningSalary['rate_per_liter'] > 0)
+          <span>Masuk 1 HK berikutnya: gaji otomatis bertambah <strong>Rp {{ number_format($runningSalary['rate_per_liter'], 0, ',', '.') }}/L</strong> dari setiap liter penjualan Anda. Semangat terus!</span>
+        @else
+          <span>Setiap kehadiran &amp; laporan harian Anda otomatis tercatat untuk perhitungan gaji bulan ini. Semangat terus!</span>
+        @endif
+      </div>
+    @endif
+  </div>
+</div>
+
+{{-- TABEL 2 TERPISAH: STATUS KURANG SETORAN OPERATOR --}}
+<div class="panel mb-4">
+  <div class="panel-head">
+    <div class="panel-title"><i class="fas fa-balance-scale text-danger mr-2"></i>Kurang Setoran &amp; Skema Penyelesaian</div>
+    <span class="small text-muted">Diatur oleh Admin / Super Admin</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table mb-0" style="font-size: 13px;">
+      <thead style="background: var(--page-bg);">
+        <tr>
+          <th style="font-size: 11px; text-transform: uppercase; color: var(--muted);">Total Kurang Setoran</th>
+          <th style="font-size: 11px; text-transform: uppercase; color: var(--muted);">Keputusan / Metode</th>
+          <th style="font-size: 11px; text-transform: uppercase; color: var(--muted);">Potongan Gaji Bulan Ini</th>
+          <th style="font-size: 11px; text-transform: uppercase; color: var(--muted);">Estimasi Lunas</th>
+          <th style="font-size: 11px; text-transform: uppercase; color: var(--muted);">Keterangan</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="font-weight-bold" style="color: {{ $runningSalary['kurang_setoran_total'] > 0 ? 'var(--red)' : 'var(--green)' }};">
+            Rp {{ number_format($runningSalary['kurang_setoran_total'], 0, ',', '.') }}
+          </td>
+          <td>
+            @if($runningSalary['kurang_setoran_total'] <= 0)
+              <span class="status-pill" style="background:#dcfce7; color:#15803d;">Tidak Ada Kurang Setoran</span>
+            @elseif($runningSalary['kurang_setoran_metode'] === 'cicil_gaji')
+              <span class="status-pill" style="background:#dbeafe; color:#1d4ed8;">Dicicil Rp {{ number_format($runningSalary['kurang_setoran_cicilan'], 0, ',', '.') }}/bln</span>
+            @elseif($runningSalary['kurang_setoran_metode'] === 'potong_langsung')
+              <span class="status-pill" style="background:#fee2e2; color:#b91c1c;">Potong Gaji Langsung</span>
+            @elseif($runningSalary['kurang_setoran_metode'] === 'lainnya')
+              <span class="status-pill" style="background:#e2e8f0; color:#334155;">Lainnya (Di Luar Gaji)</span>
+            @else
+              <span class="status-pill" style="background:#fef3c7; color:#b45309;">Menunggu Keputusan Admin</span>
+            @endif
+          </td>
+          <td class="font-weight-bold text-dark">
+            Rp {{ number_format($runningSalary['kurang_setoran'], 0, ',', '.') }}
+          </td>
+          <td>
+            @if($runningSalary['kurang_setoran_total'] <= 0)
+              <span class="text-muted">-</span>
+            @elseif($runningSalary['kurang_setoran_metode'] === 'cicil_gaji' && $runningSalary['kurang_setoran_estimasi_bulan'] > 0)
+              <strong class="text-primary">{{ $runningSalary['kurang_setoran_estimasi_bulan'] }} bulan</strong>
+            @elseif($runningSalary['kurang_setoran_metode'] === 'potong_langsung')
+              <strong class="text-danger">1 bulan (langsung)</strong>
+            @else
+              <span class="text-muted">Menunggu keputusan</span>
+            @endif
+          </td>
+          <td class="text-muted">
+            {{ $runningSalary['kurang_setoran_catatan'] ?: '-' }}
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
 <div class="summary-grid mb-4">
   <div class="metric-card pos">
     <div class="metric-label">Total Volume Dijual</div>

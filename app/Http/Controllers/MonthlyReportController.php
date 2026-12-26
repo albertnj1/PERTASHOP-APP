@@ -22,9 +22,9 @@ class MonthlyReportController extends Controller
             $shopIds = $this->getInvestorShopIds();
             $reports = MonthlyReport::with('shop')->whereIn('shop_id', $shopIds)->orderBy('created_at', 'desc')->get();
         } elseif (auth()->user()->role === 'admin') {
-            $adminShopId = auth()->user()->admin?->shop_id;
-            $reports = $adminShopId
-                ? MonthlyReport::with('shop')->where('shop_id', $adminShopId)->orderBy('created_at', 'desc')->get()
+            $adminShopIds = $this->getAdminShopIds();
+            $reports = !empty($adminShopIds)
+                ? MonthlyReport::with('shop')->whereIn('shop_id', $adminShopIds)->orderBy('created_at', 'desc')->get()
                 : collect();
         } else {
             $reports = MonthlyReport::with('shop')->orderBy('created_at', 'desc')->get();
@@ -35,7 +35,9 @@ class MonthlyReportController extends Controller
     public function create()
     {
         $this->abortIfInvestor();
-        $shops = Shop::with('investors.user')->get();
+        $shops = Auth::user()->role === 'admin'
+            ? Shop::with('investors.user')->whereIn('id', $this->getAdminShopIds() ?: [-1])->get()
+            : Shop::with('investors.user')->get();
         $lastReport = MonthlyReport::orderBy('created_at', 'desc')->first();
         $lastSaldoModal = $lastReport ? $lastReport->saldo_akhir_modal : 0;
         return view('monthly_reports.create', compact('shops', 'lastSaldoModal'));

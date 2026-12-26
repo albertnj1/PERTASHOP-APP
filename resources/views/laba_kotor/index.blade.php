@@ -10,9 +10,9 @@
                 @if (Auth::user()->role == 'operator')
                     <h2 class="card-title" style="margin: 0; font-size: 1.2rem;">
                         {{ trim((Auth::user()->operator?->shop?->kode ?? '') . ' ' . (Auth::user()->operator?->shop?->nama ?? '-')) }}</h2>
-                @elseif(Auth::user()->role == 'admin')
+                @elseif(Auth::user()->role == 'admin' && $shops->count() <= 1)
                     <h2 class="card-title" style="margin: 0; font-size: 1.2rem;">
-                        {{ trim((Auth::user()->admin?->shop?->kode ?? '') . ' ' . (Auth::user()->admin?->shop?->nama ?? '-')) }}</h2>
+                        {{ trim(($shops->first()?->kode ?? '') . ' ' . ($shops->first()?->nama ?? '-')) }}</h2>
                 @else
                     <select name="shop_id" class="form-control" style="padding: 8px 16px; border-radius: 20px; border: 1px solid rgba(0,0,0,0.1); outline: none; background: #fff; cursor: pointer;">
                         @foreach ($shops as $shop)

@@ -290,7 +290,7 @@
             <div class="report-paper">
                 <div class="report-header-title">LAPORAN STOCK, PENJUALAN &amp; LABA KOTOR {{ $reportData['period']->isoFormat('DD-MMMM-YYYY') }}</div>
                 <div class="report-header-sub">PERTASHOP {{ $report->shop->kode }} {{ $report->shop->alamat }}</div>
-                <div class="report-header-pt">PT SERAYU AGUNG MANDIRI</div>
+                <div class="report-header-pt">{{ strtoupper($report->shop->company_name ?? 'PT SERAYU AGUNG MANDIRI') }}</div>
 
                 {{-- Header Prices & Daily Average --}}
                 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 text-dark" style="font-size: 12px; font-weight: 700; border-bottom: 1px solid #cbd5e1; padding-bottom: 6px;">
@@ -518,7 +518,7 @@
                     <div class="text-center">
                         <div class="text-muted mb-1">{{ $report->shop->kota ?? 'Banyumas' }}, {{ $reportData['period']->endOfMonth()->isoFormat('DD MMMM YYYY') }}</div>
                         <div class="font-weight-bold mb-2">Dibuat Oleh,</div>
-                        <div class="font-weight-bold" style="color: #1e3a8a;">PT. SERAYU AGUNG MANDIRI</div>
+                        <div class="font-weight-bold" style="color: #1e3a8a;">{{ strtoupper($report->shop->company_name ?? 'PT. SERAYU AGUNG MANDIRI') }}</div>
                         <div class="signature-stamp">
                             <i class="fas fa-file-signature text-primary fa-2x opacity-50"></i>
                         </div>
@@ -536,7 +536,7 @@
             <div class="report-paper">
                 <div class="report-header-title">PERHITUNGAN LABA BERSIH {{ $reportData['period']->isoFormat('DD-MMMM-YYYY') }}</div>
                 <div class="report-header-sub">PERTASHOP {{ $report->shop->kode }} {{ $report->shop->alamat }}</div>
-                <div class="report-header-pt">PT SERAYU AGUNG MANDIRI</div>
+                <div class="report-header-pt">{{ strtoupper($report->shop->company_name ?? 'PT SERAYU AGUNG MANDIRI') }}</div>
 
                 {{-- PENDAPATAN --}}
                 <div class="font-weight-bold text-uppercase mb-1" style="font-size: 13px; text-decoration: underline;">PENDAPATAN</div>
@@ -673,7 +673,7 @@
                     <div class="text-center">
                         <div class="text-muted mb-1">{{ $report->shop->kota ?? 'Banyumas' }}, {{ $reportData['period']->endOfMonth()->isoFormat('DD MMMM YYYY') }}</div>
                         <div class="font-weight-bold mb-2">Dibuat Oleh,</div>
-                        <div class="font-weight-bold" style="color: #1e3a8a;">PT. SERAYU AGUNG MANDIRI</div>
+                        <div class="font-weight-bold" style="color: #1e3a8a;">{{ strtoupper($report->shop->company_name ?? 'PT. SERAYU AGUNG MANDIRI') }}</div>
                         <div class="signature-stamp">
                             <i class="fas fa-file-signature text-primary fa-2x opacity-50"></i>
                         </div>
@@ -691,7 +691,7 @@
             <div class="report-paper">
                 <div class="report-header-title">POSISI MODAL KERJA PERIODE {{ $reportData['period']->isoFormat('DD-MMMM-YYYY') }}</div>
                 <div class="report-header-sub">PERTASHOP {{ $report->shop->kode }} {{ $report->shop->alamat }}</div>
-                <div class="report-header-pt">PT SERAYU AGUNG MANDIRI</div>
+                <div class="report-header-pt">{{ strtoupper($report->shop->company_name ?? 'PT SERAYU AGUNG MANDIRI') }}</div>
 
                 {{-- Working Capital Table --}}
                 <div class="d-flex justify-content-between align-items-center mb-2 font-weight-bold" style="font-size: 13.5px; border-bottom: 2px solid #0f172a; padding-bottom: 4px;">
@@ -805,7 +805,7 @@
                     <div class="text-center" style="min-width: 250px;">
                         <div class="text-muted mb-1">{{ $report->shop->kota ?? 'Banyumas' }}, {{ $reportData['period']->endOfMonth()->isoFormat('DD MMMM YYYY') }}</div>
                         <div class="font-weight-bold mb-2">Dibuat Oleh,</div>
-                        <div class="font-weight-bold" style="color: #1e3a8a;">PT. SERAYU AGUNG MANDIRI</div>
+                        <div class="font-weight-bold" style="color: #1e3a8a;">{{ strtoupper($report->shop->company_name ?? 'PT. SERAYU AGUNG MANDIRI') }}</div>
                         <div class="signature-stamp">
                             <i class="fas fa-file-signature text-primary fa-2x opacity-50"></i>
                         </div>
@@ -823,7 +823,7 @@
             <div class="report-paper">
                 <div class="report-header-title">REKAPITULASI NILAI MODAL {{ $report->shop->nama }}</div>
                 <div class="report-header-sub">{{ $report->shop->kode }} {{ $report->shop->alamat }}</div>
-                <div class="report-header-pt">PT SERAYU AGUNG MANDIRI</div>
+                <div class="report-header-pt">{{ strtoupper($report->shop->company_name ?? 'PT SERAYU AGUNG MANDIRI') }}</div>
 
                 <div class="table-responsive mb-4" style="max-height: 520px; overflow-y: auto;">
                     <table class="table-formal table-formal-bordered table-sm text-center" style="font-size: 11.5px; white-space: nowrap;">
@@ -935,7 +935,7 @@
                     <div class="text-center" style="min-width: 250px;">
                         <div class="text-muted mb-1">{{ $report->shop->kota ?? 'Banyumas' }}, {{ $reportData['period']->endOfMonth()->isoFormat('DD MMMM YYYY') }}</div>
                         <div class="font-weight-bold mb-2">Dibuat Oleh,</div>
-                        <div class="font-weight-bold" style="color: #1e3a8a;">PT. SERAYU AGUNG MANDIRI</div>
+                        <div class="font-weight-bold" style="color: #1e3a8a;">{{ strtoupper($report->shop->company_name ?? 'PT. SERAYU AGUNG MANDIRI') }}</div>
                         <div class="signature-stamp">
                             <i class="fas fa-file-signature text-primary fa-2x opacity-50"></i>
                         </div>

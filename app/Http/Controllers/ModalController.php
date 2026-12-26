@@ -25,7 +25,10 @@ class ModalController extends Controller
                     $shop_id = reset($investor_shops) ?: 1;
                 }
             } elseif (Auth::user()->role == 'admin') {
-                $shop_id = Auth::user()->admin?->shop_id ?? $shop_id ?? 1;
+                $admin_shops = $this->getAdminShopIds();
+                if (!$shop_id || !in_array((int) $shop_id, $admin_shops, true)) {
+                    $shop_id = reset($admin_shops) ?: 1;
+                }
             } else {
                 $shop_id = $shop_id ?: (Shop::first()?->id ?: 1);
             }
@@ -137,10 +140,7 @@ class ModalController extends Controller
             return response()->json($response);
         }
 
-        $shops = Shop::all();
-        if (Auth::user()->role == 'investor') {
-            $shops = Auth::user()->investor?->shops ?? collect();
-        }
+        $shops = $this->getRoleScopedShops();
 
 
         return view('modal.index', compact('shops'));

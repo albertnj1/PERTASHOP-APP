@@ -75,6 +75,12 @@ class InvestorDashboardController extends Controller
         $totalLabaKotor    = 0.0;
         $totalBebanHarian  = 0.0;
         $allFinalPayroll   = $targetShops->isNotEmpty();
+        $operatorShortfalls = [];
+
+        $operatorNames = \App\Models\Operator::with('user')
+            ->whereIn('shop_id', $targetShops->pluck('id')->all() ?: [-1])
+            ->get()
+            ->keyBy('id');
 
         foreach ($targetShops as $tShop) {
             $running = $payrollService->estimateRunningPayroll((int) $tShop->id, (int) $bulan, (int) $tahun);
@@ -82,6 +88,24 @@ class InvestorDashboardController extends Controller
             $totalPayrollKotor += floatval($running['total_gaji_kotor'] ?? 0);
             if (empty($running['is_final'])) {
                 $allFinalPayroll = false;
+            }
+
+            foreach (($running['operators'] ?? []) as $opId => $opData) {
+                $totalKurang = floatval($opData['kurang_setoran_total'] ?? $opData['kurang_setoran'] ?? 0);
+                if ($totalKurang > 0) {
+                    $opModel = $operatorNames->get($opId);
+                    $operatorShortfalls[] = [
+                        'shop_nama'       => $tShop->nama,
+                        'operator_nama'   => $opModel?->user?->name ?? 'Operator #' . $opId,
+                        'total_kurang'    => $totalKurang,
+                        'potongan_gaji'   => floatval($opData['kurang_setoran'] ?? 0),
+                        'metode'          => $opData['kurang_setoran_metode'] ?? 'menunggu_keputusan',
+                        'metode_label'    => $opData['kurang_setoran_metode_label'] ?? 'Menunggu Keputusan Admin',
+                        'nominal_cicilan' => floatval($opData['kurang_setoran_cicilan'] ?? 0),
+                        'estimasi_bulan'  => (int) ($opData['kurang_setoran_estimasi_bulan'] ?? 0),
+                        'catatan'         => $opData['kurang_setoran_catatan'] ?? null,
+                    ];
+                }
             }
 
             try {
@@ -111,7 +135,7 @@ class InvestorDashboardController extends Controller
             'shops', 'selectedShopId', 'selectedMonth',
             'totalVolume', 'totalRevenue', 'totalPayrollTHP', 'totalPayrollKotor',
             'totalBebanHarian', 'allFinalPayroll',
-            'estMargin', 'estNettProfit', 'isPeriodLocked', 'payrollPeriods'
+            'estMargin', 'estNettProfit', 'isPeriodLocked', 'payrollPeriods', 'operatorShortfalls'
         ));
     }
 }

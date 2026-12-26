@@ -578,7 +578,7 @@ class BackdateExcelFileController extends Controller
 
         $request->validate([
             'files'     => 'required|array|min:1|max:12',
-            'files.*'   => 'required|file|max:25600',
+            'files.*'   => 'required|file|mimes:xlsx,xls|max:25600',
         ], [
             'files.required' => 'Silakan pilih minimal 1 file Excel.',
             'files.max'      => 'Maksimal 12 file dalam satu kali upload.',
@@ -1260,7 +1260,8 @@ class BackdateExcelFileController extends Controller
     {
         $user = Auth::user();
         if ($user->role === 'admin') {
-            return Shop::where('id', $user->admin?->shop_id)->get();
+            $shopIds = $this->getAdminShopIds();
+            return !empty($shopIds) ? Shop::whereIn('id', $shopIds)->get() : collect();
         } elseif ($user->role === 'investor') {
             return $user->investor?->shops ?? collect();
         }
@@ -1270,7 +1271,7 @@ class BackdateExcelFileController extends Controller
     private function authorizeShopAccess($shopId)
     {
         $user = Auth::user();
-        if ($user->role === 'admin' && $user->admin?->shop_id != $shopId) {
+        if ($user->role === 'admin' && !in_array((int) $shopId, $this->getAdminShopIds(), true)) {
             abort(403, 'Anda tidak memiliki akses ke toko ini.');
         }
         if ($user->role === 'investor') {

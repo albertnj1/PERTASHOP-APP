@@ -24,7 +24,11 @@ class IncomingController extends Controller
         if ($request->ajax()) {
 
             if (Auth::user()->role == 'admin') {
-                $shop_id = Auth::user()->admin?->shop_id ?? -1;
+                $admin_shops = $this->getAdminShopIds();
+                $shop_id = $request->input('shop_id');
+                if (!$shop_id || !in_array((int) $shop_id, $admin_shops, true)) {
+                    $shop_id = $admin_shops[0] ?? -1;
+                }
             } elseif (Auth::user()->role == 'operator') {
                 $shop_id = Auth::user()->operator?->shop_id ?? -1;
             } elseif (Auth::user()->role == 'investor') {
@@ -63,10 +67,7 @@ class IncomingController extends Controller
                 ->make(true);
         }
 
-        $shops = Shop::all();
-        if (Auth::user()->role == 'investor') {
-            $shops = Auth::user()->investor?->shops ?? Shop::all();
-        }
+        $shops = $this->getRoleScopedShops();
         return view('incoming.index', compact('shops'));
     }
 
@@ -76,7 +77,10 @@ class IncomingController extends Controller
     public function create(Request $request)
     {
         $operator = Auth::user()->operator;
-        $shop = $operator?->shop ?? (Auth::user()->admin?->shop ?? Shop::find($request->input('shop_id')) ?? Shop::first());
+        $adminShopId = Auth::user()->role === 'admin'
+            ? $this->resolveAdminShopId($request->filled('shop_id') ? (int) $request->input('shop_id') : null)
+            : null;
+        $shop = $operator?->shop ?? ($adminShopId ? Shop::find($adminShopId) : (Shop::find($request->input('shop_id')) ?? Shop::first()));
         if (!$shop) {
             return redirect()->route('incomings.index')->with('error', 'Tidak ada data outlet.');
         }

@@ -13,6 +13,7 @@
 
     $outletName = $shop->nama ?? 'Pertashop';
     $outletCode = $shop->kode ?? '-';
+    $outletCompany = $shop->company_name ?? 'PT Serayu Agung Mandiri';
     $periodLabel = $period ?? ($summary['period'] ?? '-');
     try {
         if ($periodLabel !== 'Multi-Periode' && preg_match('/^\d{4}-\d{2}$/', $periodLabel)) {
@@ -36,12 +37,15 @@
     $expenseRows = [
         ['label' => 'Gaji Operator', 'val' => floatval($s['gaji_operator_terdeteksi_rp'] ?? 0)],
         ['label' => 'Gaji Admin', 'val' => floatval($s['gaji_admin_terdeteksi_rp'] ?? 0)],
-        ['label' => 'Ongkos Bongkar / Curah', 'val' => floatval($rincianBiaya['ongkos_bongkar'] ?? 0)],
-        ['label' => 'Biaya Transfer Bank', 'val' => floatval($rincianBiaya['biaya_tf'] ?? 0)],
-        ['label' => 'Listrik & Air Bersih', 'val' => floatval($rincianBiaya['listrik'] ?? 0) + floatval($rincianBiaya['air'] ?? 0)],
-        ['label' => 'Internet & ATK', 'val' => floatval($rincianBiaya['internet'] ?? 0) + floatval($rincianBiaya['atk'] ?? 0)],
-        ['label' => 'Cashback & Discount', 'val' => floatval($rincianBiaya['cashback'] ?? 0) + floatval($rincianBiaya['discount'] ?? 0)],
-        ['label' => 'Lain-lain Harian', 'val' => floatval($rincianBiaya['lain_lain'] ?? 0)],
+        ['label' => 'Biaya Curah', 'val' => floatval($rincianBiaya['ongkos_bongkar'] ?? 0)],
+        ['label' => 'Listrik', 'val' => floatval($rincianBiaya['listrik'] ?? 0)],
+        ['label' => 'PDAM / Air Bersih', 'val' => floatval($rincianBiaya['air'] ?? 0)],
+        ['label' => 'Internet', 'val' => floatval($rincianBiaya['internet'] ?? 0)],
+        ['label' => 'Fotocopy & ATK', 'val' => floatval($rincianBiaya['atk'] ?? 0)],
+        ['label' => 'Cashback', 'val' => floatval($rincianBiaya['cashback'] ?? 0) + floatval($rincianBiaya['discount'] ?? 0)],
+        ['label' => 'Biaya Transfer', 'val' => floatval($rincianBiaya['biaya_tf'] ?? 0)],
+        ['label' => 'Asuransi', 'val' => floatval($rincianBiaya['asuransi'] ?? 0)],
+        ['label' => 'Lain2', 'val' => floatval($rincianBiaya['lain_lain'] ?? 0)],
     ];
     $maxExpense = max(1, max(array_column($expenseRows, 'val')));
 @endphp
@@ -286,7 +290,7 @@
         <table>
             <tr>
                 <td class="text-left">
-                    <div class="masthead-kicker">PT. Serayu Agung Mandiri | Audit Arsip Backdate</div>
+                    <div class="masthead-kicker">{{ $outletCompany }} | Audit Arsip Backdate</div>
                     <div class="masthead-title">{{ $outletName }} ({{ $outletCode }})</div>
                     <div class="masthead-meta">
                         Periode: <strong>{{ $periodLabel }}</strong> | Sumber Sheet: <strong>{{ $meta['daily_sheet_name'] ?? '-' }}</strong> | Berkas: {{ $meta['source_filename'] ?? ($backdateExcelFile->original_filename ?? '-') }}
@@ -647,7 +651,7 @@
     @endif
 
     <div class="doc-footer">
-        PT. Serayu Agung Mandiri | {{ $outletName }} ({{ $outletCode }}) | Dicetak {{ date('d/m/Y H:i') }} WIB | Halaman 1
+        {{ $outletCompany }} | {{ $outletName }} ({{ $outletCode }}) | Dicetak {{ date('d/m/Y H:i') }} WIB | Halaman 1
     </div>
 
     <div class="page-break"></div>
@@ -737,7 +741,7 @@
     </table>
 
     <div class="doc-footer">
-        PT. Serayu Agung Mandiri | {{ $outletName }} ({{ $outletCode }}) | Dicetak {{ date('d/m/Y H:i') }} WIB | Halaman 2
+        {{ $outletCompany }} | {{ $outletName }} ({{ $outletCode }}) | Dicetak {{ date('d/m/Y H:i') }} WIB | Halaman 2
     </div>
 </body>
 </html>

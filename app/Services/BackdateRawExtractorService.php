@@ -38,6 +38,7 @@ class BackdateRawExtractorService
         'cashback',
         'internet',
         'discount',
+        'asuransi',
         'lain_lain',
         'ket_pengeluaran',
         'setor_tunai',
@@ -580,6 +581,7 @@ class BackdateRawExtractorService
                 'cashback' => $colMap['cashback'] ? self::readNumeric($sheet, $colMap['cashback'], $r) : 0.0,
                 'internet' => $colMap['internet'] ? self::readNumeric($sheet, $colMap['internet'], $r) : 0.0,
                 'discount' => $colMap['discount'] ? self::readNumeric($sheet, $colMap['discount'], $r) : 0.0,
+                'asuransi' => $colMap['asuransi'] ? self::readNumeric($sheet, $colMap['asuransi'], $r) : 0.0,
                 'lain_lain' => $colMap['lain_lain'] ? self::readNumeric($sheet, $colMap['lain_lain'], $r) : 0.0,
             ];
             $sumBreakdown = array_sum($expenseBreakdown);
@@ -732,6 +734,8 @@ class BackdateRawExtractorService
                 $map['internet'] = $c;
             } elseif (str_contains($label, 'discount')) {
                 $map['discount'] = $c;
+            } elseif (str_contains($label, 'asuransi')) {
+                $map['asuransi'] = $c;
             } elseif ($label === 'lain-lain' && $map['lain_lain'] === null) {
                 $map['lain_lain'] = $c;
             }

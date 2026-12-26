@@ -19,6 +19,8 @@
 
     $shopName = $backdateExcelFile->shop->nama ?? 'Pertashop';
     $shopCode = $backdateExcelFile->shop->kode ?? '-';
+    $shopCompany = $backdateExcelFile->shop->company_name ?? 'PT Serayu Agung Mandiri';
+    $shopCompanyUpper = strtoupper($shopCompany);
     $periodFormatted = $backdateExcelFile->formatted_period;
     $skala = floatval($meta['skala_tangki'] ?? ($meta['shop_skala'] ?? 21.49));
 
@@ -34,14 +36,15 @@
     $officialExpenses = [
         ['1.', 'GAJI OPERATOR' . (floatval($s['thr_operator_rp'] ?? 0) > 0 ? ' + THR / BONUS' : ''), floatval($s['gaji_operator_terdeteksi_rp'] ?? 0)],
         ['2.', 'GAJI ADMIN', floatval($s['gaji_admin_terdeteksi_rp'] ?? 0)],
-        ['3.', 'BIAYA CURAH / ONGKOS BONGKAR', floatval($rincianBiaya['ongkos_bongkar'] ?? 0)],
-        ['4.', 'BIAYA TRANSFER BANK', floatval($rincianBiaya['biaya_tf'] ?? 0)],
-        ['5.', 'LISTRIK', floatval($rincianBiaya['listrik'] ?? 0)],
-        ['6.', 'AIR BERSIH', floatval($rincianBiaya['air'] ?? 0)],
+        ['3.', 'BIAYA CURAH', floatval($rincianBiaya['ongkos_bongkar'] ?? 0)],
+        ['4.', 'LISTRIK', floatval($rincianBiaya['listrik'] ?? 0)],
+        ['5.', 'PDAM / AIR BERSIH', floatval($rincianBiaya['air'] ?? 0)],
+        ['6.', 'INTERNET', floatval($rincianBiaya['internet'] ?? 0)],
         ['7.', 'FOTOCOPY & ATK', floatval($rincianBiaya['atk'] ?? 0)],
-        ['8.', 'CASHBACK KULAKAN & DISCOUNT', floatval($rincianBiaya['cashback'] ?? 0) + floatval($rincianBiaya['discount'] ?? 0)],
-        ['9.', 'INTERNET', floatval($rincianBiaya['internet'] ?? 0)],
-        ['10.', 'LAIN-LAIN OPERASIONAL HARIAN', floatval($rincianBiaya['lain_lain'] ?? 0)],
+        ['8.', 'CASHBACK', floatval($rincianBiaya['cashback'] ?? 0) + floatval($rincianBiaya['discount'] ?? 0)],
+        ['9.', 'BIAYA TRANSFER', floatval($rincianBiaya['biaya_tf'] ?? 0)],
+        ['10.', 'ASURANSI', floatval($rincianBiaya['asuransi'] ?? 0)],
+        ['11.', 'LAIN2', floatval($rincianBiaya['lain_lain'] ?? 0)],
     ];
 
     $alokasiPct = floatval($profitSharing['alokasi_modal_persen'] ?? 10);
@@ -323,7 +326,7 @@
         <a href="{{ Auth::user()->role === 'investor' ? route('investor.dashboard') : route('backdate-excel-files.index', ['tab' => 'archive']) }}" class="bd-back-link">
           <i class="fas fa-arrow-left" aria-hidden="true"></i> {{ Auth::user()->role === 'investor' ? 'Kembali ke Dashboard Investor' : 'Kembali ke Arsip Backdate' }}
         </a>
-        <div class="bd-kicker">Murni Arsip Backdate | Format Workbook Resmi PT Serayu Agung Mandiri</div>
+        <div class="bd-kicker">Murni Arsip Backdate | Format Workbook Resmi {{ $shopCompany }}</div>
         <h1 class="mb-1 mt-1" style="font-size: 22px; font-weight: 700; color: #ffffff;">
           Laporan Backdate Mandiri: {{ $shopName }} ({{ $periodFormatted }})
         </h1>
@@ -412,7 +415,7 @@
     <div class="bd-doc-head">
       <h2 class="bd-doc-title">LAPORAN STOK, PENJUALAN &amp; LABA KOTOR PERIODE {{ strtoupper($periodFormatted) }}</h2>
       <p class="bd-doc-sub">PERTASHOP {{ $shopCode }} {{ strtoupper($shopName) }}</p>
-      <p class="bd-doc-pt">PT SERAYU AGUNG MANDIRI</p>
+      <p class="bd-doc-pt">{{ $shopCompanyUpper }}</p>
     </div>
 
     <div class="table-responsive mb-3">
@@ -575,7 +578,7 @@
     <div class="bd-doc-head">
       <h2 class="bd-doc-title">PERHITUNGAN LABA BERSIH PERIODE {{ strtoupper($periodFormatted) }}</h2>
       <p class="bd-doc-sub">PERTASHOP {{ $shopCode }} {{ strtoupper($shopName) }}</p>
-      <p class="bd-doc-pt">PT SERAYU AGUNG MANDIRI</p>
+      <p class="bd-doc-pt">{{ $shopCompanyUpper }}</p>
     </div>
 
     <div class="row">
@@ -706,7 +709,7 @@
       <div class="bd-doc-head">
         <h2 class="bd-doc-title">POSISI AKHIR MODAL KERJA PERIODE {{ strtoupper($periodFormatted) }}</h2>
         <p class="bd-doc-sub">PERTASHOP {{ $shopCode }} {{ strtoupper($shopName) }}</p>
-        <p class="bd-doc-pt">PT SERAYU AGUNG MANDIRI</p>
+        <p class="bd-doc-pt">{{ $shopCompanyUpper }}</p>
       </div>
 
       <div class="row">
@@ -867,8 +870,21 @@
             <th class="text-right">Stik / Stok Aktual</th>
             <th class="text-right">Stok Teoritis</th>
             <th class="text-right">Losses / Gain</th>
-            <th class="text-right">Pengeluaran</th>
-            <th class="text-right">Setoran Masuk</th>
+            <th class="text-right">Biaya Curah</th>
+            <th class="text-right">Listrik</th>
+            <th class="text-right">PDAM / Air</th>
+            <th class="text-right">Internet</th>
+            <th class="text-right">Fotocopy &amp; ATK</th>
+            <th class="text-right">Cashback</th>
+            <th class="text-right">Biaya TF</th>
+            <th class="text-right">Asuransi</th>
+            <th class="text-right">Lain2</th>
+            <th>Keterangan Biaya</th>
+            <th class="text-right">Tot. Biaya</th>
+            <th class="text-right">Setor Tunai</th>
+            <th class="text-right">Setor Transfer</th>
+            <th class="text-right">Setor QRIS</th>
+            <th class="text-right">Tot. Setoran</th>
           </tr>
         </thead>
         <tbody>
@@ -882,6 +898,16 @@
                 $hasExpense = ($row['pengeluaran_rp'] ?? 0) > 0;
                 $rowCls = $isDelivery ? 'bd-row-delivery' : ($isHighLoss ? 'bd-row-alert' : '');
                 $ketNote = $row['keterangan_pengeluaran'] ?? ($row['ket_pengeluaran'] ?? '');
+                $rinc = $row['pengeluaran_rincian'] ?? [];
+                $rCurah = floatval($rinc['ongkos_bongkar'] ?? 0);
+                $rListrik = floatval($rinc['listrik'] ?? 0);
+                $rAir = floatval($rinc['air'] ?? 0);
+                $rInternet = floatval($rinc['internet'] ?? 0);
+                $rAtk = floatval($rinc['atk'] ?? 0);
+                $rCashback = floatval($rinc['cashback'] ?? 0) + floatval($rinc['discount'] ?? 0);
+                $rTf = floatval($rinc['biaya_tf'] ?? 0);
+                $rAsuransi = floatval($rinc['asuransi'] ?? 0);
+                $rLain = floatval($rinc['lain_lain'] ?? 0);
             @endphp
             <tr class="{{ $rowCls }}"
                 data-delivery="{{ $hasSupplyEvent ? '1' : '0' }}"
@@ -920,16 +946,24 @@
                   -
                 @endif
               </td>
-              <td class="text-right">
-                {{ $hasExpense ? 'Rp ' . number_format($row['pengeluaran_rp'], 0, ',', '.') : '-' }}
-                @if(!empty($ketNote))
-                  <div style="font-size: 11px; color: #475569;">{{ $ketNote }}</div>
-                @endif
-              </td>
-              <td class="text-right">Rp {{ number_format($row['total_setoran_rp'] ?? 0, 0, ',', '.') }}</td>
+              <td class="text-right">{{ $rCurah > 0 ? 'Rp ' . number_format($rCurah, 0, ',', '.') : '-' }}</td>
+              <td class="text-right">{{ $rListrik > 0 ? 'Rp ' . number_format($rListrik, 0, ',', '.') : '-' }}</td>
+              <td class="text-right">{{ $rAir > 0 ? 'Rp ' . number_format($rAir, 0, ',', '.') : '-' }}</td>
+              <td class="text-right">{{ $rInternet > 0 ? 'Rp ' . number_format($rInternet, 0, ',', '.') : '-' }}</td>
+              <td class="text-right">{{ $rAtk > 0 ? 'Rp ' . number_format($rAtk, 0, ',', '.') : '-' }}</td>
+              <td class="text-right">{{ $rCashback > 0 ? 'Rp ' . number_format($rCashback, 0, ',', '.') : '-' }}</td>
+              <td class="text-right">{{ $rTf > 0 ? 'Rp ' . number_format($rTf, 0, ',', '.') : '-' }}</td>
+              <td class="text-right">{{ $rAsuransi > 0 ? 'Rp ' . number_format($rAsuransi, 0, ',', '.') : '-' }}</td>
+              <td class="text-right">{{ $rLain > 0 ? 'Rp ' . number_format($rLain, 0, ',', '.') : '-' }}</td>
+              <td style="font-size: 11px; color: #475569;">{{ $ketNote ?: '-' }}</td>
+              <td class="text-right font-weight-bold">{{ $hasExpense ? 'Rp ' . number_format($row['pengeluaran_rp'], 0, ',', '.') : '-' }}</td>
+              <td class="text-right">{{ ($row['setor_tunai_rp'] ?? 0) > 0 ? 'Rp ' . number_format($row['setor_tunai_rp'], 0, ',', '.') : '-' }}</td>
+              <td class="text-right">{{ ($row['setor_transfer_rp'] ?? 0) > 0 ? 'Rp ' . number_format($row['setor_transfer_rp'], 0, ',', '.') : '-' }}</td>
+              <td class="text-right">{{ ($row['setor_qris_rp'] ?? 0) > 0 ? 'Rp ' . number_format($row['setor_qris_rp'], 0, ',', '.') : '-' }}</td>
+              <td class="text-right font-weight-bold">Rp {{ number_format($row['total_setoran_rp'] ?? 0, 0, ',', '.') }}</td>
             </tr>
           @empty
-            <tr><td colspan="15" class="text-center text-muted py-4">Belum ada baris harian yang tersimpan pada arsip periode ini.</td></tr>
+            <tr><td colspan="28" class="text-center text-muted py-4">Belum ada baris harian yang tersimpan pada arsip periode ini.</td></tr>
           @endforelse
         </tbody>
         @if(!empty($dailyRows))
@@ -947,7 +981,20 @@
               <td class="text-right" style="color: {{ $lgLiter < 0 ? '#b91c1c' : '#047857' }};">
                 {{ ($lgLiter > 0 ? '+' : '') . number_format($lgLiter, 2, ',', '.') }} ℓ
               </td>
+              <td class="text-right">Rp {{ number_format($rincianBiaya['ongkos_bongkar'] ?? 0, 0, ',', '.') }}</td>
+              <td class="text-right">Rp {{ number_format($rincianBiaya['listrik'] ?? 0, 0, ',', '.') }}</td>
+              <td class="text-right">Rp {{ number_format($rincianBiaya['air'] ?? 0, 0, ',', '.') }}</td>
+              <td class="text-right">Rp {{ number_format($rincianBiaya['internet'] ?? 0, 0, ',', '.') }}</td>
+              <td class="text-right">Rp {{ number_format($rincianBiaya['atk'] ?? 0, 0, ',', '.') }}</td>
+              <td class="text-right">Rp {{ number_format(($rincianBiaya['cashback'] ?? 0) + ($rincianBiaya['discount'] ?? 0), 0, ',', '.') }}</td>
+              <td class="text-right">Rp {{ number_format($rincianBiaya['biaya_tf'] ?? 0, 0, ',', '.') }}</td>
+              <td class="text-right">Rp {{ number_format($rincianBiaya['asuransi'] ?? 0, 0, ',', '.') }}</td>
+              <td class="text-right">Rp {{ number_format($rincianBiaya['lain_lain'] ?? 0, 0, ',', '.') }}</td>
+              <td></td>
               <td class="text-right">Rp {{ number_format($s['total_pengeluaran_harian_rp'] ?? 0, 0, ',', '.') }}</td>
+              <td class="text-right">Rp {{ number_format($s['total_setor_tunai_rp'] ?? 0, 0, ',', '.') }}</td>
+              <td class="text-right">Rp {{ number_format($s['total_setor_transfer_rp'] ?? 0, 0, ',', '.') }}</td>
+              <td class="text-right">Rp {{ number_format($s['total_setor_qris_rp'] ?? 0, 0, ',', '.') }}</td>
               <td class="text-right">Rp {{ number_format($s['total_disetorkan_rp'] ?? 0, 0, ',', '.') }}</td>
             </tr>
           </tfoot>

@@ -6,6 +6,8 @@ use App\Models\DailyReport;
 use App\Models\AttendanceRecap;
 use App\Models\ShiftSchedule;
 use App\Models\PayrollDetail;
+use App\Models\PayrollSystem;
+use App\Services\PayrollCalculationService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -60,6 +62,80 @@ class OperatorProfileController extends Controller
             })
             ->get();
 
+        // Estimasi Gaji Berjalan (Real-Time) untuk motivasi operator
+        $runningPayrollAll = app(PayrollCalculationService::class)->estimateRunningPayroll(
+            (int) $operator->shop_id,
+            (int) $month,
+            (int) $year
+        );
+        $opSalary = $runningPayrollAll['operators'][$operator->id] ?? [
+            'hari'             => 0,
+            'liter'            => 0.0,
+            'gaji_pokok'       => 0.0,
+            'gaji_variable'    => 0.0,
+            'uang_transport'   => 0.0,
+            'lembur'           => 0.0,
+            'lembur_hari_raya' => 0.0,
+            'gaji_kotor'       => 0.0,
+            'kurang_setoran'   => 0.0,
+            'potongan_kasbon'  => 0.0,
+            'thp'              => 0.0,
+        ];
+
+        $shop = $operator->shop;
+        $payrollSystem = PayrollSystem::where('shop_id', $operator->shop_id)
+            ->where('aktif', true)
+            ->latest()
+            ->first();
+        if (!$payrollSystem && $shop) {
+            $payrollSystem = new PayrollSystem(array_merge($shop->getDefaultPayrollNominals(), [
+                'shop_id' => $operator->shop_id,
+                'aktif'   => true,
+            ]));
+        }
+
+        $hkBulanIni = $payrollSystem ? $payrollSystem->hitungHariKerjaEfektif((int) $year, (int) $month) : 26;
+        $tipeSkema = $payrollSystem->tipe_skema ?? 'komisi_murni';
+        $nominalPokok = floatval($payrollSystem->nominal_gaji_pokok ?? 0);
+        $rateHarian = $hkBulanIni > 0 ? ($nominalPokok / $hkBulanIni) : 0.0;
+        $rateTransport = floatval($payrollSystem->rate_transport_per_hari ?? 0);
+        $ratePerLiter = ($payrollSystem && ($payrollSystem->ada_rate_per_liter ?? true)) ? floatval($payrollSystem->rate_per_liter ?? 0) : 0.0;
+
+        $isProrataHk = ($tipeSkema === 'hibrid' && ($payrollSystem->ada_gaji_pokok ?? true))
+            || ($tipeSkema === 'gaji_pokok_murni' && ($payrollSystem->ada_gaji_pokok ?? true) && ($payrollSystem->metode_split === 'flat_bulanan_prorata_hari'));
+
+        $nextHkIncrement = ($isProrataHk ? $rateHarian : 0.0) + $rateTransport;
+        $displayRate1Hk = $rateHarian + $rateTransport;
+        $gajiKotorBerjalan = floatval($opSalary['gaji_kotor'] ?? 0);
+        $kurangSetoranPotongan = floatval($opSalary['kurang_setoran'] ?? 0);
+        $kurangSetoranTotal = floatval($opSalary['kurang_setoran_total'] ?? $kurangSetoranPotongan);
+        $potonganKasbon = floatval($opSalary['potongan_kasbon'] ?? 0);
+        $estimasiBersih = $gajiKotorBerjalan - ($potonganKasbon + $kurangSetoranPotongan);
+
+        $runningSalary = [
+            'is_final'                      => (bool) ($runningPayrollAll['is_final'] ?? false),
+            'hari_kerja'                    => (int) ($opSalary['hari'] ?? 0),
+            'liter'                         => floatval($opSalary['liter'] ?? 0),
+            'gaji_pokok'                    => floatval($opSalary['gaji_pokok'] ?? 0),
+            'gaji_variable'                 => floatval($opSalary['gaji_variable'] ?? 0),
+            'uang_transport'                => floatval($opSalary['uang_transport'] ?? 0),
+            'lembur'                        => floatval($opSalary['lembur'] ?? 0) + floatval($opSalary['lembur_hari_raya'] ?? 0),
+            'gaji_kotor'                    => $gajiKotorBerjalan,
+            'kurang_setoran'                => $kurangSetoranPotongan,
+            'kurang_setoran_total'          => $kurangSetoranTotal,
+            'kurang_setoran_metode'         => $opSalary['kurang_setoran_metode'] ?? 'menunggu_keputusan',
+            'kurang_setoran_metode_label'   => $opSalary['kurang_setoran_metode_label'] ?? 'Menunggu Keputusan Admin',
+            'kurang_setoran_cicilan'        => floatval($opSalary['kurang_setoran_cicilan'] ?? 0),
+            'kurang_setoran_estimasi_bulan' => (int) ($opSalary['kurang_setoran_estimasi_bulan'] ?? 0),
+            'kurang_setoran_catatan'        => $opSalary['kurang_setoran_catatan'] ?? null,
+            'potongan_kasbon'               => $potonganKasbon,
+            'estimasi_bersih'               => $estimasiBersih,
+            'rate_1_hk'         => $displayRate1Hk,
+            'next_hk_increment' => $nextHkIncrement,
+            'rate_per_liter'    => $ratePerLiter,
+            'tipe_skema'        => $tipeSkema,
+        ];
+
         return view('operator.performa', compact(
             'operator',
             'recap',
@@ -71,6 +147,7 @@ class OperatorProfileController extends Controller
             'setoranAccuracyPct',
             'upcomingShifts',
             'payrollDetails',
+            'runningSalary',
             'selectedMonth',
             'year',
             'month'

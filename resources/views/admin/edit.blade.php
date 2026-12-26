@@ -27,14 +27,27 @@
             @error('name')<div class="invalid-feedback">{{ $message }}</div>@enderror
           </div>
 
-          <div class="col-md-6 form-group">
-            <label class="font-weight-bold text-dark" style="font-size: 12.5px;">Penugasan Cabang Pertashop <span class="text-danger">*</span></label>
-            <select name="shop_id" class="form-control @error('shop_id') is-invalid @enderror" required style="min-height: 44px;">
-              @foreach($shops as $s)
-                <option value="{{ $s->id }}" {{ old('shop_id', $admin->shop_id) == $s->id ? 'selected' : '' }}>{{ $s->nama }} ({{ $s->kode }})</option>
-              @endforeach
-            </select>
-            @error('shop_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
+          <div class="col-md-12 form-group">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <label class="font-weight-bold text-dark mb-0" style="font-size: 12.5px;">Penugasan Cabang Pertashop (Bisa Pilih Lebih Dari 1) <span class="text-danger">*</span></label>
+              <label class="mb-0 small font-weight-bold text-success" style="cursor: pointer;">
+                <input type="checkbox" id="checkAllShops" class="mr-1"> Pilih Semua Pertashop
+              </label>
+            </div>
+            <div class="p-3 border rounded @error('shop_ids') border-danger @enderror" style="background: #f8fafc;">
+              <div class="row">
+                @php $checkedShops = array_map('intval', (array) old('shop_ids', $selectedShopIds ?? [])); @endphp
+                @foreach($shops as $s)
+                  <div class="col-md-4 col-sm-6 mb-2">
+                    <label class="d-flex align-items-center p-2 bg-white border rounded mb-0" style="cursor: pointer; gap: 8px;">
+                      <input type="checkbox" name="shop_ids[]" value="{{ $s->id }}" class="shop-checkbox" {{ in_array((int) $s->id, $checkedShops, true) ? 'checked' : '' }}>
+                      <span class="font-weight-bold text-dark" style="font-size: 13px;">{{ $s->nama }} <small class="text-muted">({{ $s->kode }})</small></span>
+                    </label>
+                  </div>
+                @endforeach
+              </div>
+            </div>
+            @error('shop_ids')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
           </div>
 
           <div class="col-md-6 form-group">
@@ -71,3 +84,20 @@
   </div>
 </div>
 @endsection
+
+@push('script')
+<script>
+$(function() {
+  const syncCheckAll = () => {
+    const total = $('.shop-checkbox').length;
+    const checked = $('.shop-checkbox:checked').length;
+    $('#checkAllShops').prop('checked', total > 0 && total === checked);
+  };
+  syncCheckAll();
+  $('#checkAllShops').on('change', function() {
+    $('.shop-checkbox').prop('checked', $(this).is(':checked'));
+  });
+  $('.shop-checkbox').on('change', syncCheckAll);
+});
+</script>
+@endpush

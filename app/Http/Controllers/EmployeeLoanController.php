@@ -102,11 +102,12 @@ class EmployeeLoanController extends Controller
         $query = EmployeeLoan::with(['operator.user', 'operator.shop', 'approver'])->latest();
 
         if ($user->role === 'admin') {
-            $adminShopId = $user->admin ? $user->admin->shop_id : null;
-            $query->whereHas('operator', function ($q) use ($adminShopId) {
-                $q->where('shop_id', $adminShopId);
+            $adminShopIds = $this->getAdminShopIds();
+            $shops = $this->getRoleScopedShops();
+            $query->whereHas('operator', function ($q) use ($adminShopIds) {
+                $q->whereIn('shop_id', !empty($adminShopIds) ? $adminShopIds : [-1]);
             });
-            $operators = Operator::with(['user', 'shop'])->where('shop_id', $adminShopId)->get();
+            $operators = Operator::with(['user', 'shop'])->whereIn('shop_id', !empty($adminShopIds) ? $adminShopIds : [-1])->get();
         } elseif ($user->role === 'operator') {
             $operator = Operator::where('user_id', $user->id)->first();
             $query->where('operator_id', $operator ? $operator->id : 0);

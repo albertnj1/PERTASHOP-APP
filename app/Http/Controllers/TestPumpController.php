@@ -20,7 +20,11 @@ class TestPumpController extends Controller
         if ($request->ajax()) {
 
             if (Auth::user()->role == 'admin') {
-                $shop_id = Auth::user()->admin?->shop_id ?? -1;
+                $admin_shops = $this->getAdminShopIds();
+                $shop_id = $request->input('shop_id');
+                if (!$shop_id || !in_array((int) $shop_id, $admin_shops, true)) {
+                    $shop_id = $admin_shops[0] ?? -1;
+                }
             } elseif (Auth::user()->role == 'operator') {
                 $shop_id = Auth::user()->operator?->shop_id ?? -1;
             } else {
@@ -53,7 +57,7 @@ class TestPumpController extends Controller
                 ->make(true);
         }
 
-        $shops = Shop::all();
+        $shops = $this->getRoleScopedShops();
 
         return view('test_pump.index', compact('shops'));
     }
@@ -61,9 +65,12 @@ class TestPumpController extends Controller
     /**
      * Show the form for creating a new resource.
      */
-    public function create()
+    public function create(Request $request)
     {
-        $shop = Auth::user()->operator?->shop ?? (Auth::user()->admin?->shop ?? Shop::first());
+        $adminShopId = Auth::user()->role === 'admin'
+            ? $this->resolveAdminShopId($request->filled('shop_id') ? (int) $request->input('shop_id') : null)
+            : null;
+        $shop = Auth::user()->operator?->shop ?? ($adminShopId ? Shop::find($adminShopId) : Shop::first());
 
         return view('test_pump.create', compact('shop'));
     }

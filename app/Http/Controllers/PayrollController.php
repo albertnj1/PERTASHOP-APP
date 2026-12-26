@@ -164,7 +164,7 @@ class PayrollController extends Controller
 
         $shops = Shop::query();
         if (Auth::user()->role === 'admin') {
-            $shops->where('id', Auth::user()->admin?->shop_id ?? -1);
+            $shops->whereIn('id', $this->getAdminShopIds() ?: [-1]);
         }
         $activeShops = $shops->get();
 
@@ -334,7 +334,7 @@ class PayrollController extends Controller
                 abort(403, 'Anda tidak memiliki hak akses ke data penggajian outlet ini.');
             }
         } elseif ($user->role === 'admin') {
-            if ($payroll->shop_id != $user->admin?->shop_id) {
+            if (!in_array((int) $payroll->shop_id, $this->getAdminShopIds(), true)) {
                 abort(403, 'Anda tidak memiliki hak akses ke data penggajian outlet ini.');
             }
         }
@@ -374,13 +374,6 @@ class PayrollController extends Controller
 
     private function getAccessibleShops()
     {
-        $user = Auth::user();
-        if ($user->role === 'admin') {
-            return Shop::where('id', $user->admin?->shop_id)->get();
-        }
-        if ($user->role === 'investor') {
-            return $user->investor?->shops ?? collect();
-        }
-        return Shop::all();
+        return $this->getRoleScopedShops();
     }
 }

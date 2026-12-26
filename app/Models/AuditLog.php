@@ -126,8 +126,9 @@ class AuditLog extends Model
         }
 
         if ($user->role === 'admin') {
-            $shopId = Admin::where('user_id', $user->id)->value('shop_id');
-            return $shopId ? (int) $shopId : null;
+            $admin = Admin::where('user_id', $user->id)->first();
+            $shopIds = $admin ? $admin->getShopIds() : [];
+            return !empty($shopIds) ? (int) $shopIds[0] : null;
         }
 
         if ($user->role === 'operator') {
