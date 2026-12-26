@@ -37,16 +37,9 @@ class LabaBersihController extends Controller
             return ['pengeluaran' => $category, 'jumlah' => $value->sum('jumlah')];
         })->values();
 
-        // Tambahkan Beban dari Laba Kotor
-        if (isset($summary['beban_losses_rp']) && $summary['beban_losses_rp'] > 0) {
-            $spendings->push(['pengeluaran' => 'Beban Losses Fisik BBM', 'jumlah' => $summary['beban_losses_rp']]);
-        }
-        if (isset($summary['beban_test_pump_rp']) && $summary['beban_test_pump_rp'] > 0) {
-            $spendings->push(['pengeluaran' => 'Beban Test Pump', 'jumlah' => $summary['beban_test_pump_rp']]);
-        }
-        if (isset($summary['beban_keluar_lain_rp']) && $summary['beban_keluar_lain_rp'] > 0) {
-            $spendings->push(['pengeluaran' => 'Beban BBM Keluar Lain', 'jumlah' => $summary['beban_keluar_lain_rp']]);
-        }
+        // Catatan: Losses/Gain fisik BBM sudah dihitung di Laba Kotor (omzet - hpp + losses_gain * harga_beli),
+        // sedangkan Test Pump & BBM Keluar Lain sudah dikeluarkan dari penjualan aktual.
+        // Tidak dipotong ulang di sini agar tidak terjadi double counting.
 
         $laba_bersih = LabaBersih::where('shop_id', $shop_id)->whereYear('created_at', $year)->whereMonth('created_at', $month)->first();
 
@@ -54,8 +47,13 @@ class LabaBersihController extends Controller
 
         $total_biaya = $spendings->sum('jumlah');
         $laba_bersih_val = $laba_kotor - $total_biaya;
-        $alokasi_modal = $persentase_alokasi_modal / 100 * $laba_bersih_val;
-        $laba_bersih_dibagi = $laba_bersih_val - $alokasi_modal;
+        if ($laba_bersih_val <= 0) {
+            $alokasi_modal = 0;
+            $laba_bersih_dibagi = 0;
+        } else {
+            $alokasi_modal = $persentase_alokasi_modal / 100 * $laba_bersih_val;
+            $laba_bersih_dibagi = $laba_bersih_val - $alokasi_modal;
+        }
 
         return [
             'laba_kotor' => $laba_kotor,
@@ -79,7 +77,10 @@ class LabaBersihController extends Controller
                     $shop_id = reset($investor_shops) ?: -1;
                 }
             } elseif (Auth::user()->role == 'admin') {
-                $shop_id = Auth::user()->admin?->shop_id ?? -1;
+                $admin_shops = $this->getAdminShopIds();
+                if (!$shop_id || !in_array((int) $shop_id, $admin_shops, true)) {
+                    $shop_id = reset($admin_shops) ?: -1;
+                }
             } else {
                 $shop_id = $shop_id ?: (Shop::first()?->id ?: 1);
             }
@@ -119,10 +120,7 @@ class LabaBersihController extends Controller
             return response()->json($response);
         }
 
-        $shops = Shop::all();
-        if (Auth::user()->role == 'investor') {
-            $shops = Auth::user()->investor?->shops ?? collect();
-        }
+        $shops = $this->getRoleScopedShops();
 
         return view('laba_bersih.index', compact('shops'));
     }

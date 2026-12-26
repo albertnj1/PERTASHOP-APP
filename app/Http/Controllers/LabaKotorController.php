@@ -81,24 +81,36 @@ class LabaKotorController extends Controller
 
         $reports = [];
         $i = 0;
-        $stok_awal = $shop->kapasitas ?? 3500;
+        $defaultStokAwal = floatval($shop->stok_awal ?? ($shop->stik_awal ? $shop->stik_awal * ($shop->skala ?: 21.49) : 0));
+        $stok_awal = $defaultStokAwal;
 
         foreach ($segments_group as $price_id => $group_segments) {
             $harga = Price::find($price_id);
             $harga_beli = $harga ? $harga->harga_beli : 0;
             $harga_jual = $harga ? $harga->harga_jual : 0;
 
-            $sisa_stok_akhir = collect($group_segments)->whereNotNull('stok_akhir_aktual')->last() ? collect($group_segments)->whereNotNull('stok_akhir_aktual')->last()['stok_akhir_aktual'] : $stok_awal;
-            $stik_akhir = collect($group_segments)->whereNotNull('stik_akhir')->last() ? collect($group_segments)->whereNotNull('stik_akhir')->last()['stik_akhir'] : 0;
-
             if ($i == 0) {
-                $daily_report_sebelumnya = DailyReport::where('shop_id', $shop_id)->where('report_date', '<', collect($group_segments)->first()['report']->report_date)->orderBy('report_date', 'desc')->first();
-                $stok_awal = $daily_report_sebelumnya ? $daily_report_sebelumnya->stok_akhir_aktual : ($shop->kapasitas ?? 3500);
-                
-                $stok_awal_harga_beli = $daily_report_sebelumnya ? ($daily_report_sebelumnya->harga_beli_snapshot ?? ($daily_report_sebelumnya->price ? $daily_report_sebelumnya->price->harga_beli : $harga_beli)) : (Price::where('created_at', '<', collect($group_segments)->first()['report']->report_date)->latest()->first() ? Price::where('created_at', '<', collect($group_segments)->first()['report']->report_date)->latest()->first()->harga_beli : $harga_beli);
+                $firstReport = collect($group_segments)->first()['report'];
+                $daily_report_sebelumnya = DailyReport::where('shop_id', $shop_id)
+                    ->where('report_date', '<', $firstReport->report_date)
+                    ->orderBy('report_date', 'desc')
+                    ->orderBy('id', 'desc')
+                    ->first();
+                if ($daily_report_sebelumnya) {
+                    $stok_awal = floatval($daily_report_sebelumnya->stok_akhir_aktual);
+                } elseif (floatval($firstReport->stok_awal ?? 0) > 0) {
+                    $stok_awal = floatval($firstReport->stok_awal);
+                } else {
+                    $stok_awal = $defaultStokAwal;
+                }
+
+                $stok_awal_harga_beli = $daily_report_sebelumnya ? ($daily_report_sebelumnya->harga_beli_snapshot ?? ($daily_report_sebelumnya->price ? $daily_report_sebelumnya->price->harga_beli : $harga_beli)) : (Price::where('created_at', '<', $firstReport->report_date)->latest()->first() ? Price::where('created_at', '<', $firstReport->report_date)->latest()->first()->harga_beli : $harga_beli);
             } else {
                 $stok_awal_harga_beli = Price::where('created_at', '<', collect($group_segments)->first()['report']->report_date)->latest()->first() ? Price::where('created_at', '<', collect($group_segments)->first()['report']->report_date)->latest()->first()->harga_beli : $harga_beli;
             }
+
+            $sisa_stok_akhir = collect($group_segments)->whereNotNull('stok_akhir_aktual')->last() ? collect($group_segments)->whereNotNull('stok_akhir_aktual')->last()['stok_akhir_aktual'] : $stok_awal;
+            $stik_akhir = collect($group_segments)->whereNotNull('stik_akhir')->last() ? collect($group_segments)->whereNotNull('stik_akhir')->last()['stik_akhir'] : 0;
 
             $stok_awal_rp = $stok_awal * $stok_awal_harga_beli;
 
@@ -242,6 +254,11 @@ class LabaKotorController extends Controller
                 if (!$shop_id || !in_array($shop_id, $investor_shops)) {
                     $shop_id = reset($investor_shops) ?: $defaultShopId;
                 }
+            } elseif (Auth::user()->role == 'admin') {
+                $admin_shops = $this->getAdminShopIds();
+                if (!$shop_id || !in_array((int) $shop_id, $admin_shops, true)) {
+                    $shop_id = reset($admin_shops) ?: -1;
+                }
             } else {
                 $shop_id = $shop_id ?: $defaultShopId;
             }
@@ -281,10 +298,7 @@ class LabaKotorController extends Controller
             return response()->json($response);
         }
 
-        $shops = Shop::all();
-        if (Auth::user()->role == 'investor') {
-            $shops = Auth::user()->investor?->shops ?? collect();
-        }
+        $shops = $this->getRoleScopedShops();
 
         return view('laba_kotor.index', compact('shops'));
     }

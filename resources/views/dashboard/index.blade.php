@@ -278,8 +278,10 @@
   <div>
     <h1 class="page-title mb-1" style="font-size: 24px; font-weight: 800; color: #0f172a;">Dashboard Utama</h1>
     <p class="mb-0" style="font-size: 13px; color: #475569;">
-      @if(Auth::user()->role === 'admin')
+      @if(Auth::user()->role === 'admin' && $shops->count() <= 1)
         Ringkasan kinerja operasional, penjualan BBM, margin, dan arus kas cabang {{ $shops->first()?->nama ?? '-' }}.
+      @elseif(Auth::user()->role === 'admin')
+        Ringkasan kinerja operasional, penjualan BBM, margin, dan arus kas seluruh cabang kelolaan Anda.
       @else
         Ringkasan kinerja operasional, penjualan BBM, margin, dan arus kas seluruh cabang.
       @endif
@@ -287,7 +289,7 @@
   </div>
 
   <div class="d-flex align-items-center flex-wrap" style="gap: 10px;">
-    @if(Auth::user()->role === 'admin')
+    @if(Auth::user()->role === 'admin' && $shops->count() <= 1)
       <span class="badge badge-light border px-3 py-2" style="border-radius: 10px; font-size: 13px; font-weight: 700; color: #065f46; background: #ecfdf5; border-color: #a7f3d0 !important;">
         <i class="fas fa-gas-pump mr-1"></i> {{ $shops->first()?->nama ?? 'Cabang Belum Ditugaskan' }}
       </span>
@@ -553,7 +555,7 @@
         <div class="p-3 mb-3" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px;">
           <div class="d-flex justify-content-between align-items-center mb-2">
             <span style="font-size: 12px; font-weight: 700; color: #475569;">Laba Bersih Total:</span>
-            <span style="font-size: 15px; font-weight: 800; color: #059669;">{{ formatRpFull($totals['laba_bersih']) }}</span>
+            <span style="font-size: 15px; font-weight: 800; color: {{ ($totals['laba_bersih'] ?? 0) >= 0 ? '#059669' : '#dc2626' }};">{{ formatRpFull($totals['laba_bersih']) }}</span>
           </div>
           <div class="d-flex justify-content-between mb-1" style="font-size: 12px;">
             <span class="text-muted"><i class="fas fa-building text-primary mr-1"></i> Corporate Share:</span>
@@ -641,12 +643,61 @@
           <td class="text-right" style="color: {{ $totals['belum_disetorkan'] >= 0 ? '#d97706' : '#dc2626' }};">{{ formatRpFull($totals['belum_disetorkan']) }}</td>
           <td class="text-right" style="color: #2563eb;">{{ formatRpFull($totals['setor_kolektan']) }}</td>
           <td class="text-right" style="color: #059669;">{{ formatRpFull($totals['laba_kotor']) }}</td>
-          <td class="text-center"><span class="badge badge-primary px-2 py-1" style="border-radius: 6px;">6 Outlet</span></td>
+          <td class="text-center"><span class="badge badge-primary px-2 py-1" style="border-radius: 6px;">{{ count($summaries) }} Outlet</span></td>
         </tr>
       </tfoot>
     </table>
   </div>
 </div>
+
+@if(isset($shops) && $shops->isNotEmpty())
+<div class="card border-0 shadow-sm mb-4" style="border-radius: 16px; border: 1px solid #e2e8f0 !important; overflow: hidden;">
+  <div class="card-header bg-white py-3 d-flex align-items-center justify-content-between" style="border-bottom: 1px solid #e2e8f0;">
+    <div>
+      <h2 class="h6 font-weight-bold mb-0 text-dark">
+        <i class="fas fa-gas-pump text-success mr-2"></i>Informasi Lengkap Cabang Pertashop ({{ $shops->count() }} Outlet)
+      </h2>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0" style="font-size: 12.5px;">
+      <thead class="bg-light">
+        <tr>
+          <th>Kode</th>
+          <th>Nama Pertashop</th>
+          <th>Perusahaan / Badan Usaha</th>
+          <th>No. Ship To</th>
+          <th>No. Sold To</th>
+          <th>Alamat</th>
+          <th>Koordinat &amp; Google Maps</th>
+        </tr>
+      </thead>
+      <tbody>
+        @foreach($shops as $shopItem)
+        <tr>
+          <td class="align-middle"><span class="badge badge-light border font-weight-bold">{{ $shopItem->kode }}</span></td>
+          <td class="align-middle font-weight-bold text-dark">{{ $shopItem->nama }}</td>
+          <td class="align-middle">{{ $shopItem->company_name }}</td>
+          <td class="align-middle font-weight-bold">{{ $shopItem->ship_to_number ?: '-' }}</td>
+          <td class="align-middle font-weight-bold">{{ $shopItem->sold_to_number ?: '-' }}</td>
+          <td class="align-middle text-muted" style="max-width: 240px;">{{ $shopItem->alamat ?: '-' }}</td>
+          <td class="align-middle text-nowrap">
+            @if($shopItem->latitude !== null && $shopItem->longitude !== null)
+              <div class="small text-muted">{{ number_format($shopItem->latitude, 5) }}, {{ number_format($shopItem->longitude, 5) }}</div>
+              <a href="{{ $shopItem->google_maps_url }}" target="_blank" rel="noopener" class="btn btn-xs btn-outline-primary font-weight-bold mt-1">
+                <i class="fas fa-directions mr-1"></i> Arah Google Maps
+              </a>
+            @else
+              <span class="text-muted small">Belum diatur</span>
+            @endif
+          </td>
+        </tr>
+        @endforeach
+      </tbody>
+    </table>
+  </div>
+</div>
+@endif
 
 @if(Auth::user()?->role === 'investor')
   @include('partials.investor_backdate_viewer', ['shops' => $shops ?? collect()])
