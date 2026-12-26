@@ -27,9 +27,9 @@
                             @if (Auth::user()->role == 'operator')
                                 <h3 class="card-title mr-2">
                                     {{ trim((Auth::user()->operator?->shop?->kode ?? '') . ' ' . (Auth::user()->operator?->shop?->nama ?? '-')) }}</h3>
-                            @elseif(Auth::user()->role == 'admin')
+                            @elseif(Auth::user()->role == 'admin' && $shops->count() <= 1)
                                 <h3 class="card-title mr-2">
-                                    {{ trim((Auth::user()->admin?->shop?->kode ?? '') . ' ' . (Auth::user()->admin?->shop?->nama ?? '-')) }}</h3>
+                                    {{ trim(($shops->first()?->kode ?? '') . ' ' . ($shops->first()?->nama ?? '-')) }}</h3>
                             @else
                                 <select name="shop_id" class="form-control mr-2" style="width: 200px">
                                     @foreach ($shops as $shop)
@@ -133,7 +133,7 @@
                                     <div class="input-group-prepend">
                                         <span class="input-group-text">Rp</span>
                                     </div>
-                                    <input type="number" class="form-control" id="jumlah" name="jumlah" value="" min="0" step="any" placeholder="Masukkan jumlah nominal"
+                                    <input type="text" inputmode="numeric" class="form-control" id="jumlah" name="jumlah" value="" placeholder="Contoh: 53.000"
                                         required>
                                 </div>
                             </div>
@@ -283,6 +283,16 @@
                 checkKategoriLainLain();
             });
 
+            // Format otomatis pemisah ribuan titik pada input Jumlah (Rp) agar ketik "53.000" tidak terbaca 53
+            $('#jumlah').on('input', function() {
+                var digits = String(this.value || '').replace(/\D/g, '');
+                if (digits === '') {
+                    this.value = '';
+                    return;
+                }
+                this.value = Number(digits).toLocaleString('id-ID');
+            });
+
             //show modal add
             $('.btn-add').on('click', function() {
                 $('#modal_spending').removeClass('is-editing').modal('show');
@@ -308,7 +318,8 @@
                         $('#form_spending').attr('method', "PUT");
                         $('#spending_category_id').val(response.spending.spending_category_id);
                         $('#keterangan').val(response.spending.keterangan);
-                        $('#jumlah').val(response.spending.jumlah);
+                        var rawJumlah = Math.round(parseFloat(response.spending.jumlah) || 0);
+                        $('#jumlah').val(rawJumlah > 0 ? rawJumlah.toLocaleString('id-ID') : '');
                         let dt = new Date(response.spending.created_at);
                         $('#created_at').val(dt.toLocaleDateString("en-CA"));
                         checkKategoriLainLain();

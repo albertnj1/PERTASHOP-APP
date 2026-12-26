@@ -62,7 +62,11 @@ class SpendingController extends Controller
 
         if ($request->ajax()) {
             if (Auth::user()->role == 'admin') {
-                $shop_id = Auth::user()->admin ? Auth::user()->admin->shop_id : 1;
+                $admin_shops = $this->getAdminShopIds();
+                $shop_id = $request->input('shop_id');
+                if (!$shop_id || !in_array((int) $shop_id, $admin_shops, true)) {
+                    $shop_id = $admin_shops[0] ?? 1;
+                }
             } elseif (Auth::user()->role == 'operator') {
                 $shop_id = Auth::user()->operator ? Auth::user()->operator->shop_id : 1;
             } elseif (Auth::user()->role == 'investor') {
@@ -111,11 +115,7 @@ class SpendingController extends Controller
                 ->make(true);
         }
 
-        $shops = Shop::all();
-        if (Auth::user()->role == 'investor') {
-            $investor = Auth::user()->investor;
-            $shops = ($investor && $investor->shops) ? $investor->shops : Shop::all();
-        }
+        $shops = $this->getRoleScopedShops();
 
         // Tampilkan 8 kategori lengkap untuk semua role (dengan Lain-lain selalu di urutan terakhir)
         $spendingCategories = SpendingCategory::orderByRaw("CASE WHEN id = 99 OR LOWER(nama) = 'lain-lain' THEN 999 ELSE id END ASC")->get();
@@ -144,7 +144,7 @@ class SpendingController extends Controller
         self::ensureCategories();
 
         if (Auth::user()->role == 'admin') {
-            $shop_id = Auth::user()->admin ? Auth::user()->admin->shop_id : 1;
+            $shop_id = $this->resolveAdminShopId($request->filled('shop_id') ? (int) $request->input('shop_id') : null) ?? 1;
         } elseif (Auth::user()->role == 'operator') {
             $shop_id = Auth::user()->operator ? Auth::user()->operator->shop_id : 1;
         } else {
@@ -167,6 +167,8 @@ class SpendingController extends Controller
         // Cek apakah kategori adalah Lain-lain (ID 99 atau nama 'Lain-lain')
         $isLainLain = ((int)$categoryId === 99) || 
                       (SpendingCategory::where('id', $categoryId)->value('nama') === 'Lain-lain');
+
+        $request->merge(['jumlah' => $this->normalizeRupiahInput($request->input('jumlah'))]);
 
         $validated = $request->validate([
             'created_at'           => 'required',
@@ -228,6 +230,8 @@ class SpendingController extends Controller
         $isLainLain = ((int)$categoryId === 99) || 
                       (SpendingCategory::where('id', $categoryId)->value('nama') === 'Lain-lain');
 
+        $request->merge(['jumlah' => $this->normalizeRupiahInput($request->input('jumlah'))]);
+
         $validated = $request->validate([
             'created_at'           => 'required',
             'spending_category_id' => 'required',
@@ -254,6 +258,19 @@ class SpendingController extends Controller
         return response()->json([
             'message' => 'Data pengeluaran berhasil diupdate.',
         ]);
+    }
+
+    /**
+     * Bersihkan format ribuan Rupiah (misal "53.000" atau "Rp 1.250.000") sebelum validasi numeric.
+     */
+    private function normalizeRupiahInput($value): string
+    {
+        $clean = str_replace(['Rp', 'rp', 'IDR', 'idr', ' '], '', trim((string) $value));
+        if ($clean === '') {
+            return '';
+        }
+        $clean = str_replace('.', '', $clean);
+        return str_replace(',', '.', $clean);
     }
 
     /**
