@@ -42,6 +42,12 @@
                     </div>
                 </div>
                 <div class="card-body">
+                    <div class="ux-guide-banner">
+                        <span class="font-weight-bold text-dark"><i class="fas fa-info-circle text-primary mr-1"></i>Panduan:</span>
+                        <span><strong>1-Trip</strong> untuk kirim sekaligus • <strong>Multi-Trip</strong> untuk kirim bertahap beberapa kali.</span>
+                        <span><span class="ux-badge-manual"><i class="fas fa-pen"></i> Isi Manual</span> = Diisi Anda</span>
+                        <span><span class="ux-badge-auto"><i class="fas fa-calculator"></i> Otomatis</span> = Dihitung sistem</span>
+                    </div>
                     <form id="insertForm" action="{{ route('purchases.store') }}" method="POST" class="needs-validation" novalidate>
                         @csrf
                         <div class="row align-items-end">
@@ -87,28 +93,39 @@
 
                             <div class="col-md-2 mb-3">
                                 <label for="trip"><i class="fas fa-route text-primary"></i> Trip</label>
-                                <input type="text" class="form-control @error('trip') is-invalid @enderror" id="trip" name="trip" value="{{ old('trip') }}" placeholder="Trip">
+                                <input type="text" class="form-control @error('trip') is-invalid @enderror" id="trip" name="trip" value="{{ old('trip', 1) }}" placeholder="Contoh: 1">
+                                <small class="ux-hint">Isi 1 jika dikirim sekaligus.</small>
                             </div>
 
                             <div class="col-md-2 mb-3">
-                                <label for="volume"><i class="fas fa-tint text-primary"></i> Kuantitas (&ell;)</label>
-                                <input type="number" class="form-control @error('volume') is-invalid @enderror" id="volume" name="volume" value="{{ old('volume') }}" placeholder="Liter" required>
+                                <label for="volume"><i class="fas fa-tint text-primary"></i> Kuantitas (&ell;) <span class="text-danger">*</span></label>
+                                <input type="number" class="form-control @error('volume') is-invalid @enderror" id="volume" name="volume" value="{{ old('volume') }}" placeholder="Contoh: 2.000" required>
+                                <small class="ux-hint">Total liter BBM yang dibeli.</small>
                                 @error('volume')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                             </div>
 
                             <div class="col-md-2 mb-3">
                                 <label for="delivery_date"><i class="fas fa-shipping-fast text-primary"></i> Tgl Kirim</label>
                                 <input type="date" class="form-control @error('delivery_date') is-invalid @enderror" id="delivery_date" name="delivery_date" value="{{ old('delivery_date', date('Y-m-d')) }}">
+                                <small class="ux-hint">Perkiraan tanggal tiba.</small>
                             </div>
 
-                            <div class="col-md-3 mb-3">
-                                <label for="total_bayar"><i class="fas fa-money-bill-wave text-primary"></i> Total Bayar (Rp)</label>
-                                <input type="number" class="form-control @error('total_bayar') is-invalid @enderror" id="total_bayar" name="total_bayar" value="{{ old('total_bayar') }}" placeholder="Rupiah" required>
+                            <div class="col-md-4 mb-3">
+                                <label for="total_bayar"><i class="fas fa-money-bill-wave text-primary"></i> Total Bayar (Rp) <span class="text-danger">*</span></label>
+                                <input type="number" class="form-control @error('total_bayar') is-invalid @enderror" id="total_bayar" name="total_bayar" value="{{ old('total_bayar') }}" placeholder="Contoh: 24.000.000" required>
+                                <small class="ux-hint">Total nominal transfer ke Pertamina.</small>
                                 @error('total_bayar')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                             </div>
+
+                            <div class="col-md-4 mb-3">
+                                <label for="preview_harga_satuan"><i class="fas fa-calculator text-secondary"></i> Estimasi Harga / Liter</label>
+                                <input type="text" class="form-control" id="preview_harga_satuan" value="Rp 0 / ℓ" readonly>
+                                <small class="ux-hint">Dihitung otomatis: Total Bayar ÷ Kuantitas.</small>
+                            </div>
                             
-                            <div class="col-md-3 mb-3">
-                                <button type="submit" class="btn btn-primary btn-block"><i class="fas fa-save"></i> Simpan Pembelian</button>
+                            <div class="col-md-4 mb-3">
+                                <button type="submit" class="btn btn-primary btn-block font-weight-bold" style="min-height: 42px;"><i class="fas fa-save mr-1"></i> Simpan Pembelian</button>
+                                <small class="ux-hint">&nbsp;</small>
                             </div>
                         </div>
                     </form>
@@ -118,13 +135,15 @@
 
             <div class="card card-primary card-outline">
                 <div class="card-header">
-                    <div class=" d-flex justify-content-between align-items-center">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center" style="gap: 10px;">
+                        <h3 class="card-title font-weight-bold mb-0"><i class="fas fa-list mr-1 text-primary"></i> Riwayat Pembelian BBM</h3>
                         <div class="d-flex align-items-center">
-                            @if (Auth::user()->role == 'admin')
-                                <h3 class="card-title mr-2">
-                                    {{ trim((Auth::user()->admin?->shop?->kode ?? '') . ' ' . (Auth::user()->admin?->shop?->nama ?? '-')) }}</h3>
+                            @if (Auth::user()->role == 'admin' && $shops->count() <= 1)
+                                <span class="badge badge-light border px-3 py-2 font-weight-bold">
+                                    {{ trim(($shops->first()?->kode ?? '') . ' ' . ($shops->first()?->nama ?? '-')) }}</span>
                             @else
-                                <select name="shop_id" class="form-control mr-2" style="width: 200px">
+                                <span class="text-muted small font-weight-bold mr-2">Cabang:</span>
+                                <select id="filter_shop_id" name="shop_id" class="form-control form-control-sm" style="width: 230px">
                                     @foreach ($shops as $shop)
                                         <option value="{{ $shop->id }}">{{ $shop->kode . ' ' . $shop->nama }}</option>
                                     @endforeach
@@ -278,7 +297,15 @@
                 }
             });
 
-            $('select[name=shop_id]').on('change', function() {
+            function updateHargaSatuanPreview() {
+                var vol = parseFloat($('#volume').val()) || 0;
+                var bayar = parseFloat($('#total_bayar').val()) || 0;
+                var perLiter = vol > 0 ? (bayar / vol) : 0;
+                $('#preview_harga_satuan').val('Rp ' + Math.round(perLiter).toLocaleString('id-ID') + ' / ℓ');
+            }
+            $('#volume, #total_bayar').on('input change blur', updateHargaSatuanPreview);
+
+            $('#filter_shop_id').on('change', function() {
                 dataTable.ajax.url(`?shop_id=${this.value}`).load();
             });
 
