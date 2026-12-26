@@ -312,7 +312,7 @@
                     
                     let feedbackHtml = '';
                     if (isPertamax) {
-                        feedbackHtml = `<span class="text-success font-weight-bold"><i class="fas fa-check-circle"></i> Terindikasi Pertamax (Density 15°C: ${d15 ? d15.toFixed(4) : '-'})</span>`;
+                        feedbackHtml = `<span class="text-success font-weight-bold"><i class="fas fa-check-circle"></i> Terindikasi Pertamax (Density 15°C: ${d15 ? d15.toFixed(3) : '-'})</span>`;
                     } else {
                         feedbackHtml = `<span class="text-danger font-weight-bold"><i class="fas fa-times-circle"></i> Bukan Pertamax (Di luar rentang 0.700-0.759)</span>`;
                     }
