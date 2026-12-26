@@ -36,12 +36,69 @@
                     novalidate>
                     @csrf
                     <div class="card-body">
+                        <div class="ux-guide-banner">
+                            <span class="font-weight-bold text-dark"><i class="fas fa-info-circle text-primary mr-1"></i>Panduan Pengisian:</span>
+                            <span><span class="ux-badge-manual"><i class="fas fa-pen"></i> Isi Manual</span> = Kotak putih yang <strong>wajib / bisa Anda isi</strong></span>
+                            <span><span class="ux-badge-auto"><i class="fas fa-calculator"></i> Otomatis</span> = Kotak abu-abu yang <strong>dihitung otomatis oleh sistem</strong></span>
+                        </div>
+
+                        <div class="ux-section-title"><span class="ux-step-num">1</span> Identitas Shift &amp; Tanggal Laporan</div>
+
+                        @if(Auth::user()->role !== 'operator')
+                            <div class="alert alert-info py-2 px-3 mb-3" style="font-size: 12.5px;">
+                                <i class="fas fa-user-shield mr-1"></i>
+                                <strong>Mode Super Admin / Admin:</strong> Anda dapat memilih cabang Pertashop dan tanggal laporan (misalnya kemarin) apabila operator lupa membuat laporan harian.
+                            </div>
+
+                            <div class="form-group row">
+                                <label for="shop_id" class="col-sm-4 col-form-label">Cabang Pertashop <span class="text-danger">*</span></label>
+                                <div class="col-sm-8">
+                                    <select class="form-control font-weight-bold" id="shop_id" name="shop_id" required
+                                        onchange="window.location.href='{{ route('daily-reports.create') }}?shop_id=' + this.value + '&tanggal=' + encodeURIComponent(document.getElementById('tanggal')?.value || '')">
+                                        @foreach(($shops ?? collect()) as $s)
+                                            <option value="{{ $s->id }}" {{ (int) ($shop->id ?? 0) === (int) $s->id ? 'selected' : '' }}>
+                                                {{ $s->kode }} - {{ $s->nama }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="form-group row">
+                                <label for="operator_id" class="col-sm-4 col-form-label">Operator Penanggung Jawab</label>
+                                <div class="col-sm-8">
+                                    <select class="form-control" id="operator_id" name="operator_id">
+                                        @forelse(($operators ?? collect()) as $op)
+                                            <option value="{{ $op->id }}" {{ (int) ($operator_id ?? 0) === (int) $op->id ? 'selected' : '' }}>
+                                                {{ $op->user->name ?? 'Operator #' . $op->id }}
+                                            </option>
+                                        @empty
+                                            <option value="">-- Belum ada operator terdaftar di cabang ini --</option>
+                                        @endforelse
+                                    </select>
+                                </div>
+                            </div>
+                        @endif
 
                         <div class="form-group row">
                             <label for="tanggal" class="col-sm-4 col-form-label">Tanggal</label>
                             <div class="col-sm-8">
-                                <input type="date" class="form-control @error('tanggal') is-invalid @enderror"
-                                    id="tanggal" name="tanggal" value="{{ old('tanggal', date('Y-m-d')) }}" readonly>
+                                <div class="input-group">
+                                    <input type="date" class="form-control @error('tanggal') is-invalid @enderror"
+                                        id="tanggal" name="tanggal" value="{{ old('tanggal', $selectedDate ?? date('Y-m-d')) }}"
+                                        {{ Auth::user()->role === 'operator' ? 'readonly' : '' }}
+                                        @if(Auth::user()->role !== 'operator')
+                                            onchange="window.location.href='{{ route('daily-reports.create') }}?shop_id=' + encodeURIComponent(document.getElementById('shop_id')?.value || '{{ $shop->id ?? '' }}') + '&operator_id=' + encodeURIComponent(document.getElementById('operator_id')?.value || '') + '&tanggal=' + encodeURIComponent(this.value)"
+                                        @endif>
+                                    @if(Auth::user()->role !== 'operator')
+                                        <div class="input-group-append">
+                                            <button type="button" class="btn btn-outline-secondary"
+                                                onclick="var t=document.getElementById('tanggal'); t.value='{{ \Carbon\Carbon::yesterday()->format('Y-m-d') }}'; t.dispatchEvent(new Event('change'));">
+                                                <i class="fas fa-history mr-1"></i> Kemarin
+                                            </button>
+                                        </div>
+                                    @endif
+                                </div>
                                 @error('tanggal')
                                     <div class="invalid-feedback d-block">{{ $message }}</div>
                                 @enderror
@@ -83,8 +140,10 @@
                             </div>
                         </div>
 
+                        <div class="ux-section-title"><span class="ux-step-num">2</span> Meteran Dispenser &amp; Penjualan BBM</div>
+
                         <div class="form-group row">
-                            <label for="totalisator_awal" class="col-sm-4 col-form-label">Totalisator Awal</label>
+                            <label for="totalisator_awal" class="col-sm-4 col-form-label">Totalisator Awal <span class="ux-badge-auto ml-1">Otomatis</span></label>
                             <div class="col-sm-8">
                                 <div class="input-group">
                                     <input type="number" class="form-control" id="totalisator_awal" name="totalisator_awal"
@@ -93,21 +152,24 @@
                                         <span class="input-group-text">&ell;</span>
                                     </div>
                                 </div>
+                                <small class="ux-hint">Angka meteran awal otomatis diambil dari penutupan shift sebelumnya.</small>
                             </div>
 
                         </div>
                         <div class="form-group row">
-                            <label for="totalisator_akhir" class="col-sm-4 col-form-label">Totalisator Akhir</label>
+                            <label for="totalisator_akhir" class="col-sm-4 col-form-label">Totalisator Akhir <span class="text-danger">*</span> <span class="ux-badge-manual ml-1">Isi Manual</span></label>
                             <div class="col-sm-8">
                                 <div class="input-group">
-                                    <input type="number" step="0.001" inputmode="decimal"
-                                        class="form-control @error('totalisator_akhir') is-invalid @enderror"
+                                    <input type="text" inputmode="decimal"
+                                        class="form-control comma-decimal-input @error('totalisator_akhir') is-invalid @enderror"
                                         id="totalisator_akhir" name="totalisator_akhir"
+                                        placeholder="Contoh: 1.250,5"
                                         value="{{ old('totalisator_akhir') }}" required>
                                     <div class="input-group-append">
                                         <span class="input-group-text">&ell;</span>
                                     </div>
                                 </div>
+                                <small class="ux-hint">Masukkan angka meteran akhir yang tampil di layar dispenser saat tutup shift.</small>
                                 @error('totalisator_akhir')
                                     <div class="invalid-feedback d-block">{{ $message }}</div>
                                 @enderror
@@ -115,59 +177,64 @@
                         </div>
 
                         <div class="form-group row">
-                            <label for="test_pump" class="col-sm-4 col-form-label">Test Pump</label>
+                            <label for="test_pump" class="col-sm-4 col-form-label">Test Pump <span class="ux-badge-manual ml-1">Isi Manual</span></label>
                             <div class="col-sm-8">
                                 <div class="input-group">
-                                    <input type="number" step="0.001" inputmode="decimal" class="form-control" id="test_pump" name="test_pump_volume"
+                                    <input type="text" inputmode="decimal" class="form-control comma-decimal-input" id="test_pump" name="test_pump_volume"
                                         value="{{ old('test_pump_volume', 0) }}">
                                     <div class="input-group-append">
                                         <span class="input-group-text">&ell;</span>
                                     </div>
                                 </div>
+                                <small class="ux-hint">Isi jika ada pengujian takaran/tera dispenser (liter tidak dijual, dikembalikan ke tangki). Biarkan 0 jika tidak ada.</small>
                             </div>
                         </div>
 
                         <div class="form-group row">
-                            <label for="volume_penjualan" class="col-sm-4 col-form-label">Volume Penjualan</label>
+                            <label for="volume_penjualan" class="col-sm-4 col-form-label">Volume Penjualan <span class="ux-badge-auto ml-1">Otomatis</span></label>
                             <div class="col-sm-8">
                                 <div class="input-group">
                                     <input type="number" step="0.001" inputmode="decimal" class="form-control" id="volume_penjualan" name="volume_penjualan"
-                                        value="{{ old('volume_penjualan') }}" readonly>
+                                        value="{{ old('volume_penjualan', 0) }}" readonly>
                                     <div class="input-group-append">
                                         <span class="input-group-text">&ell;</span>
                                     </div>
                                 </div>
+                                <small class="ux-hint">Dihitung otomatis: Totalisator Akhir − Totalisator Awal − Test Pump.</small>
                             </div>
                         </div>
 
                         <div class="form-group row">
-                            <label for="harga" class="col-sm-4 col-form-label">Harga per Liter</label>
+                            <label for="harga" class="col-sm-4 col-form-label">Harga per Liter <span class="ux-badge-auto ml-1">Otomatis</span></label>
                             <div class="col-sm-8">
                                 <div class="input-group">
                                     <div class="input-group-prepend">
                                         <span class="input-group-text">Rp</span>
                                     </div>
-                                    <input type="text" class="form-control" id="harga" value="{{ $harga }}"
+                                    <input type="text" class="form-control" id="harga" value="{{ number_format((float) $harga, 0, ',', '.') }}"
                                         readonly>
                                 </div>
                             </div>
                         </div>
 
                         <div class="form-group row">
-                            <label for="rupiah_penjualan" class="col-sm-4 col-form-label">Rupiah Penjualan</label>
+                            <label for="rupiah_penjualan" class="col-sm-4 col-form-label">Rupiah Penjualan <span class="ux-badge-auto ml-1">Otomatis</span></label>
                             <div class="col-sm-8">
                                 <div class="input-group">
                                     <div class="input-group-prepend">
                                         <span class="input-group-text">Rp</span>
                                     </div>
                                     <input type="text" class="form-control" id="rupiah_penjualan"
-                                        value="{{ old('rupiah_penjualan') }}" readonly>
+                                        value="{{ old('rupiah_penjualan', 0) }}" readonly>
                                 </div>
+                                <small class="ux-hint">Total uang hasil penjualan BBM (Volume Penjualan × Harga per Liter).</small>
                             </div>
                         </div>
 
+                        <div class="ux-section-title"><span class="ux-step-num">3</span> Stok Tangki, Penerimaan DO &amp; Pengukuran Stik</div>
+
                         <div class="form-group row">
-                            <label for="stik_awal" class="col-sm-4 col-form-label">Stik Awal</label>
+                            <label for="stik_awal" class="col-sm-4 col-form-label">Stik Awal <span class="ux-badge-auto ml-1">Otomatis</span></label>
                             <div class="col-sm-8">
                                 <div class="input-group">
                                     <input type="number" class="form-control" id="stik_awal" name="stik_awal"
@@ -180,7 +247,7 @@
                         </div>
 
                         <div class="form-group row">
-                            <label for="stok_awal" class="col-sm-4 col-form-label">Stok Awal</label>
+                            <label for="stok_awal" class="col-sm-4 col-form-label">Stok Awal <span class="ux-badge-auto ml-1">Otomatis</span></label>
                             <div class="col-sm-8">
                                 <div class="input-group">
                                     <input type="number" class="form-control" id="stok_awal" name="stok_awal"
@@ -193,10 +260,10 @@
                         </div>
 
                         <div class="form-group row">
-                            <label for="penerimaan" class="col-sm-4 col-form-label">Penerimaan</label>
+                            <label for="penerimaan" class="col-sm-4 col-form-label">Penerimaan BBM <span class="ux-badge-manual ml-1">Isi Manual</span></label>
                             <div class="col-sm-8">
                                 <div class="input-group">
-                                    <input type="number" step="0.01" inputmode="decimal" class="form-control" id="penerimaan" name="penerimaan_volume"
+                                    <input type="text" inputmode="decimal" class="form-control comma-decimal-input" id="penerimaan" name="penerimaan_volume"
                                         value="{{ old('penerimaan_volume', 0) }}">
                                     <div class="input-group-append">
                                         <span class="input-group-text">&ell;</span>
@@ -258,31 +325,31 @@
                                         <div class="row">
                                             <div class="col-md-6 mb-2">
                                                 <label class="text-xs">Ongkos Bongkar</label>
-                                                <input type="number" name="spendings[1]" class="form-control form-control-sm spending-input" value="0">
+                                                <input type="text" inputmode="numeric" name="spendings[1]" class="form-control form-control-sm spending-input comma-rupiah-input" value="0">
                                             </div>
                                             <div class="col-md-6 mb-2">
                                                 <label class="text-xs">Biaya Transfer</label>
-                                                <input type="number" name="spendings[2]" class="form-control form-control-sm spending-input" value="0">
+                                                <input type="text" inputmode="numeric" name="spendings[2]" class="form-control form-control-sm spending-input comma-rupiah-input" value="0">
                                             </div>
                                             <div class="col-md-6 mb-2">
                                                 <label class="text-xs">Fotocopy & ATK</label>
-                                                <input type="number" name="spendings[3]" class="form-control form-control-sm spending-input" value="0">
+                                                <input type="text" inputmode="numeric" name="spendings[3]" class="form-control form-control-sm spending-input comma-rupiah-input" value="0">
                                             </div>
                                             <div class="col-md-6 mb-2">
                                                 <label class="text-xs">Listrik</label>
-                                                <input type="number" name="spendings[4]" class="form-control form-control-sm spending-input" value="0">
+                                                <input type="text" inputmode="numeric" name="spendings[4]" class="form-control form-control-sm spending-input comma-rupiah-input" value="0">
                                             </div>
                                             <div class="col-md-6 mb-2">
                                                 <label class="text-xs">Air Bersih</label>
-                                                <input type="number" name="spendings[5]" class="form-control form-control-sm spending-input" value="0">
+                                                <input type="text" inputmode="numeric" name="spendings[5]" class="form-control form-control-sm spending-input comma-rupiah-input" value="0">
                                             </div>
                                             <div class="col-md-6 mb-2">
                                                 <label class="text-xs">Cashback</label>
-                                                <input type="number" name="spendings[6]" class="form-control form-control-sm spending-input" value="0">
+                                                <input type="text" inputmode="numeric" name="spendings[6]" class="form-control form-control-sm spending-input comma-rupiah-input" value="0">
                                             </div>
                                             <div class="col-md-6 mb-2">
                                                 <label class="text-xs">Internet</label>
-                                                <input type="number" name="spendings[7]" class="form-control form-control-sm spending-input" value="0">
+                                                <input type="text" inputmode="numeric" name="spendings[7]" class="form-control form-control-sm spending-input comma-rupiah-input" value="0">
                                             </div>
                                             <div class="col-md-12 mb-2">
                                                 <label class="text-xs">Lain-lain</label>
@@ -291,7 +358,7 @@
                                                         <input type="text" name="spending_lain_ket" class="form-control form-control-sm" placeholder="Keterangan">
                                                     </div>
                                                     <div class="col-md-5">
-                                                        <input type="number" name="spending_lain_nom" class="form-control form-control-sm spending-input" value="0">
+                                                        <input type="text" inputmode="numeric" name="spending_lain_nom" class="form-control form-control-sm spending-input comma-rupiah-input" value="0">
                                                     </div>
                                                 </div>
                                             </div>
@@ -318,7 +385,7 @@
                             <label for="stik_akhir" class="col-sm-4 col-form-label">Stik Akhir</label>
                             <div class="col-sm-8">
                                 <div class="input-group">
-                                    <input type="number" step="0.01" inputmode="decimal" class="form-control @error('stik_akhir') is-invalid @enderror"
+                                    <input type="text" inputmode="decimal" class="form-control comma-decimal-input @error('stik_akhir') is-invalid @enderror"
                                         id="stik_akhir" name="stik_akhir" value="{{ old('stik_akhir') }}">
                                     <div class="input-group-append">
                                         <span class="input-group-text">cm</span>
@@ -377,50 +444,57 @@
 
                         </div>
 
+                        <div class="ux-section-title"><span class="ux-step-num">4</span> Pengeluaran Operasional &amp; Kasbon BBM</div>
+
                         <div class="form-group row">
-                            <label for="pengeluaran" class="col-sm-4 col-form-label">Pengeluaran</label>
+                            <label for="pengeluaran" class="col-sm-4 col-form-label">Total Pengeluaran <span class="ux-badge-auto ml-1">Otomatis</span></label>
                             <div class="col-sm-8">
                                 <div class="input-group">
                                     <div class="input-group-prepend">
                                         <span class="input-group-text">Rp</span>
                                     </div>
                                     <input type="number" class="form-control" id="pengeluaran" name="pengeluaran"
-                                        value="{{ old('pengeluaran') }}" readonly>
+                                        value="{{ old('pengeluaran', 0) }}" readonly>
                                 </div>
+                                <small class="ux-hint">Jumlah otomatis dari seluruh rincian pengeluaran di atas.</small>
                             </div>
 
                         </div>
 
                         <div class="form-group row">
-                            <label for="pendapatan" class="col-sm-4 col-form-label">Total Pendapatan (Omzet Kotor - Beban)</label>
+                            <label for="pendapatan" class="col-sm-4 col-form-label">Total Pendapatan Bersih <span class="ux-badge-auto ml-1">Otomatis</span></label>
                             <div class="col-sm-8">
                                 <div class="input-group">
                                     <div class="input-group-prepend">
                                         <span class="input-group-text">Rp</span>
                                     </div>
                                     <input type="text" class="form-control" id="pendapatan" name="pendapatan"
-                                        value="{{ old('pendapatan') }}" readonly>
+                                        value="{{ old('pendapatan', 0) }}" readonly>
                                 </div>
+                                <small class="ux-hint">Rupiah Penjualan dikurangi Total Pengeluaran.</small>
                             </div>
                         </div>
 
                         <!-- SECTION HUTANG & PELUNASAN BAKULAN (KASBON BBM) -->
                         <div class="form-group row">
-                            <label class="col-sm-4 col-form-label">Hutang & Pelunasan Bakulan</label>
+                            <label class="col-sm-4 col-form-label">Kasbon BBM Pelanggan <span class="ux-badge-manual ml-1">Isi Manual</span></label>
                             <div class="col-sm-8">
                                 <div class="card card-warning card-outline mb-0">
                                     <div class="card-header py-2">
                                         <h3 class="card-title text-sm m-0 font-weight-bold">
-                                            <i class="fas fa-hand-holding-usd mr-1 text-warning"></i> Kasbon BBM & Pelunasan Piutang Pelanggan
+                                            <i class="fas fa-hand-holding-usd mr-1 text-warning"></i> Kasbon BBM &amp; Pelunasan Piutang Pelanggan
                                         </h3>
                                     </div>
                                     <div class="card-body p-3">
+                                        <div class="alert alert-light border py-2 px-3 mb-3" style="font-size: 11.5px; color: #475569;">
+                                            <strong>Fungsi kolom ini:</strong> Catat jika ada pelanggan/bakulan yang ambil BBM tapi bayar nanti (<strong>Kasbon Baru</strong>), atau pelanggan yang membayar hutang kasbon sebelumnya (<strong>Pelunasan</strong>). Biarkan <strong>0</strong> jika tidak ada.
+                                        </div>
                                         <div class="row">
                                             <div class="col-md-6 mb-2">
                                                 <label class="text-xs text-danger font-weight-bold">Hutang Bakulan Baru (Kasbon Hari Ini)</label>
                                                 <div class="input-group input-group-sm">
                                                     <div class="input-group-prepend"><span class="input-group-text">Rp</span></div>
-                                                    <input type="number" name="hutang_bakulan" id="hutang_bakulan" class="form-control bakulan-input" value="{{ old('hutang_bakulan', 0) }}" min="0">
+                                                    <input type="text" inputmode="numeric" name="hutang_bakulan" id="hutang_bakulan" class="form-control bakulan-input comma-rupiah-input" value="{{ old('hutang_bakulan', 0) }}">
                                                 </div>
                                                 <small class="text-muted d-block mt-1">Mengurangi kas masuk yang wajib disetor hari ini.</small>
                                                 <input type="text" name="pelanggan_bakulan" class="form-control form-control-sm mt-1" placeholder="Nama Pelanggan (contoh: Pak Joko Botolan)" value="{{ old('pelanggan_bakulan') }}">
@@ -429,7 +503,7 @@
                                                 <label class="text-xs text-success font-weight-bold">Pelunasan Hutang Lama (Bayar Kasbon)</label>
                                                 <div class="input-group input-group-sm">
                                                     <div class="input-group-prepend"><span class="input-group-text">Rp</span></div>
-                                                    <input type="number" name="pelunasan_bakulan" id="pelunasan_bakulan" class="form-control bakulan-input" value="{{ old('pelunasan_bakulan', 0) }}" min="0">
+                                                    <input type="text" inputmode="numeric" name="pelunasan_bakulan" id="pelunasan_bakulan" class="form-control bakulan-input comma-rupiah-input" value="{{ old('pelunasan_bakulan', 0) }}">
                                                 </div>
                                                 <small class="text-muted d-block mt-1">Menambah kas masuk yang disetor hari ini.</small>
                                                 @if(isset($unpaidReceivables) && $unpaidReceivables->count() > 0)
@@ -451,8 +525,10 @@
                             </div>
                         </div>
 
+                        <div class="ux-section-title"><span class="ux-step-num">5</span> Setoran Kas &amp; Ringkasan Akhir</div>
+
                         <div class="form-group row">
-                            <label for="pendapatan_akhir" class="col-sm-4 col-form-label font-weight-bold text-primary">Kas Wajib Setor (Pendapatan Akhir)</label>
+                            <label for="pendapatan_akhir" class="col-sm-4 col-form-label font-weight-bold text-primary">Kas Wajib Setor <span class="ux-badge-auto ml-1">Otomatis</span></label>
                             <div class="col-sm-8">
                                 <div class="input-group">
                                     <div class="input-group-prepend">
@@ -466,22 +542,22 @@
                         </div>
 
                         <div class="form-group row">
-                            <label class="col-sm-4 col-form-label">Rincian Setoran Hari Ini</label>
+                            <label class="col-sm-4 col-form-label">Rincian Setoran Hari Ini <span class="ux-badge-manual ml-1">Isi Manual</span></label>
                             <div class="col-sm-8">
                                 <div class="card card-success card-outline">
                                     <div class="card-body p-3">
                                         <div class="row">
                                             <div class="col-md-4 mb-2">
                                                 <label class="text-xs">Setoran Mandiri (Cash)</label>
-                                                <input type="number" name="setor_tunai" id="setor_tunai" class="form-control form-control-sm setoran-input" value="0">
+                                                <input type="text" inputmode="numeric" name="setor_tunai" id="setor_tunai" class="form-control form-control-sm setoran-input comma-rupiah-input" value="0">
                                             </div>
                                             <div class="col-md-4 mb-2">
                                                 <label class="text-xs">Transfer QR Mandiri</label>
-                                                <input type="number" name="setor_qris" id="setor_qris" class="form-control form-control-sm setoran-input" value="0">
+                                                <input type="text" inputmode="numeric" name="setor_qris" id="setor_qris" class="form-control form-control-sm setoran-input comma-rupiah-input" value="0">
                                             </div>
                                             <div class="col-md-4 mb-2">
                                                 <label class="text-xs">Transfer Operator</label>
-                                                <input type="number" name="setor_transfer" id="setor_transfer" class="form-control form-control-sm setoran-input" value="0">
+                                                <input type="text" inputmode="numeric" name="setor_transfer" id="setor_transfer" class="form-control form-control-sm setoran-input comma-rupiah-input" value="0">
                                             </div>
                                         </div>
                                         <hr class="mt-2 mb-3">
@@ -497,7 +573,7 @@
                                             </div>
                                             <div class="col-md-4 mb-2">
                                                 <label class="text-xs">Nominal Setor Kolektan</label>
-                                                <input type="number" name="setor_kolektan" id="setor_kolektan" class="form-control form-control-sm setoran-input" value="{{ old('setor_kolektan', 0) }}">
+                                                <input type="text" inputmode="numeric" name="setor_kolektan" id="setor_kolektan" class="form-control form-control-sm setoran-input comma-rupiah-input" value="{{ old('setor_kolektan', 0) }}">
                                             </div>
                                             <div class="col-md-4 mb-2">
                                                 <label class="text-xs">PIN Kolektan</label>
@@ -637,11 +713,56 @@
                 updateTotals();
             @endif
 
+            // Format standar angka: koma (,) = pemisah ribuan, titik (.) = desimal (mendukung Excel Accounting & Comma Style)
+            function parseCommaNumber(val) {
+                if (val === null || val === undefined) return 0;
+                const cleaned = window.smartCleanNumberString ? window.smartCleanNumberString(val, true) : String(val).replace(/rp|idr|\$|[\s\u00A0]|,/gi, '').trim();
+                const num = parseFloat(cleaned);
+                return isNaN(num) ? 0 : num;
+            }
+
+            function formatCommaNumber(val, maxDecimals) {
+                const raw = window.smartCleanNumberString ? window.smartCleanNumberString(val) : String(val ?? '').replace(/rp|idr|\$|[\s\u00A0]|,/gi, '').trim();
+                if (raw === '' || raw === '-') return raw;
+                const num = parseFloat(raw);
+                if (isNaN(num)) return '';
+                const parts = raw.split('.');
+                const intPart = parseInt(parts[0], 10);
+                const intFormatted = isNaN(intPart) ? '0' : intPart.toLocaleString('en-US');
+                if (parts.length > 1 && maxDecimals !== 0) {
+                    const dec = maxDecimals ? parts[1].slice(0, maxDecimals) : parts[1];
+                    return intFormatted + '.' + dec;
+                }
+                return intFormatted;
+            }
+
+            $(document).on('blur', '.comma-rupiah-input', function() {
+                const v = $(this).val();
+                if (v !== '') $(this).val(formatCommaNumber(v, 0));
+            });
+
+            $(document).on('blur', '.comma-decimal-input', function() {
+                const v = $(this).val();
+                if (v !== '') $(this).val(formatCommaNumber(v, 3));
+            });
+
+            $(document).on('paste', '.comma-rupiah-input, .comma-decimal-input', function() {
+                const el = this;
+                const isRupiah = $(el).hasClass('comma-rupiah-input');
+                setTimeout(function() {
+                    const formatted = formatCommaNumber($(el).val(), isRupiah ? 0 : 3);
+                    if (formatted !== '') $(el).val(formatted);
+                    updateTotals();
+                }, 0);
+            });
+
             function updateTotals() {
                 const totalisator_awal = baseTotalisatorAwal;
-                const totalisator_akhir = parseFloat($('#totalisator_akhir').val()) || 0;
-                const test_pump = parseFloat($('#test_pump').val()) || 0;
-                const default_harga = parseFloat($('#harga').val()) || 0;
+                const rawTotalisatorAkhir = ($('#totalisator_akhir').val() || '').toString().trim();
+                const hasTotalisatorAkhir = rawTotalisatorAkhir !== '';
+                const totalisator_akhir = parseCommaNumber(rawTotalisatorAkhir);
+                const test_pump = parseCommaNumber($('#test_pump').val());
+                const default_harga = parseCommaNumber($('#harga').val());
 
                 const rows = $('.price-change-row');
                 let validChanges = [];
@@ -663,55 +784,59 @@
                 let volume_penjualan = 0;
                 let rupiah_penjualan = 0;
 
-                if (validChanges.length > 0) {
-                    let currentAwal = totalisator_awal;
-                    let lastHargaJual = default_harga;
+                if (hasTotalisatorAkhir) {
+                    if (validChanges.length > 0) {
+                        let currentAwal = totalisator_awal;
+                        let lastHargaJual = default_harga;
 
-                    validChanges.forEach(function(change) {
-                        if (change.totalisator > currentAwal && change.totalisator < totalisator_akhir) {
-                            const vol = change.totalisator - currentAwal;
+                        validChanges.forEach(function(change) {
+                            if (change.totalisator > currentAwal && change.totalisator < totalisator_akhir) {
+                                const vol = change.totalisator - currentAwal;
+                                volume_penjualan += vol;
+                                rupiah_penjualan += vol * lastHargaJual;
+                                
+                                currentAwal = change.totalisator;
+                                lastHargaJual = change.hargaJual;
+                            }
+                        });
+
+                        if (totalisator_akhir > currentAwal) {
+                            const vol = totalisator_akhir - currentAwal;
                             volume_penjualan += vol;
                             rupiah_penjualan += vol * lastHargaJual;
-                            
-                            currentAwal = change.totalisator;
-                            lastHargaJual = change.hargaJual;
                         }
-                    });
 
-                    if (totalisator_akhir > currentAwal) {
-                        const vol = totalisator_akhir - currentAwal;
-                        volume_penjualan += vol;
-                        rupiah_penjualan += vol * lastHargaJual;
+                        // Subtract test pump using last applicable price
+                        volume_penjualan = volume_penjualan - test_pump;
+                        rupiah_penjualan = rupiah_penjualan - (test_pump * lastHargaJual);
+                    } else {
+                        volume_penjualan = totalisator_akhir - totalisator_awal - test_pump;
+                        rupiah_penjualan = volume_penjualan * default_harga;
                     }
-
-                    // Subtract test pump using last applicable price
-                    volume_penjualan = volume_penjualan - test_pump;
-                    rupiah_penjualan = rupiah_penjualan - (test_pump * lastHargaJual);
-                } else {
-                    volume_penjualan = totalisator_akhir - totalisator_awal - test_pump;
-                    rupiah_penjualan = volume_penjualan * default_harga;
                 }
 
                 $('#volume_penjualan').val(volume_penjualan.toFixed(3));
-                $('#rupiah_penjualan').val(rupiah_penjualan.toFixed(2));
+                $('#rupiah_penjualan').val(Math.round(rupiah_penjualan).toLocaleString('id-ID'));
 
-                const stok_awal = $('#stok_awal').val() * 1;
-                const penerimaan = $('#penerimaan').val() * 1;
+                const stok_awal = parseCommaNumber($('#stok_awal').val());
+                const penerimaan = parseCommaNumber($('#penerimaan').val());
                 const stok_akhir_teoritis = stok_awal + penerimaan - volume_penjualan;
                 $('#stok_akhir_teoritis').val(stok_akhir_teoritis.toFixed(3));
 
-                const stik_akhir = $('#stik_akhir').val() * 1;
+                const rawStikAkhir = ($('#stik_akhir').val() || '').toString().trim();
+                const hasStikAkhir = rawStikAkhir !== '';
+                const stik_akhir = parseCommaNumber(rawStikAkhir);
                 const skala = {{ $shop->skala }};
-                const stok_akhir_aktual = stik_akhir * skala;
+                const stok_akhir_aktual = hasStikAkhir ? (stik_akhir * skala) : 0;
                 $('#stok_akhir_aktual').val(stok_akhir_aktual.toFixed(3));
 
-                const losses_gain = stok_akhir_aktual - stok_akhir_teoritis;
+                const losses_gain = hasStikAkhir ? (stok_akhir_aktual - stok_akhir_teoritis) : 0;
                 $('#losses_gain').val(losses_gain.toFixed(3));
 
                 // Recalculate spendings dynamically
                 let total_spendings = 0;
                 $('.spending-input').each(function() {
-                    total_spendings += parseFloat($(this).val()) || 0;
+                    total_spendings += parseCommaNumber($(this).val());
                 });
                 $('#pengeluaran').val(total_spendings);
 
@@ -719,15 +844,15 @@
                 $('#pendapatan').val(pendapatan);
 
                 // Hutang Bakulan & Pendapatan Akhir Kas
-                const hutang_bakulan = parseFloat($('#hutang_bakulan').val()) || 0;
-                const pelunasan_bakulan = parseFloat($('#pelunasan_bakulan').val()) || 0;
+                const hutang_bakulan = parseCommaNumber($('#hutang_bakulan').val());
+                const pelunasan_bakulan = parseCommaNumber($('#pelunasan_bakulan').val());
                 const pendapatan_akhir = Math.round(pendapatan - hutang_bakulan + pelunasan_bakulan);
                 $('#pendapatan_akhir').val(pendapatan_akhir);
 
                 // Recalculate setoran breakdown dynamically
                 let total_setoran = 0;
                 $('.setoran-input').each(function() {
-                    total_setoran += parseFloat($(this).val()) || 0;
+                    total_setoran += parseCommaNumber($(this).val());
                 });
                 $('#disetorkan').val(total_setoran);
 
@@ -838,7 +963,7 @@
             // ============================================================
             // AUTO-SAVE DRAFT ke localStorage
             // ============================================================
-            const DRAFT_KEY = 'daily_report_draft_{{ Auth::user()->operator->shop_id ?? 0 }}_{{ Auth::user()->id }}';
+            const DRAFT_KEY = 'daily_report_draft_{{ Auth::user()->operator?->shop_id ?? ($shop->id ?? 0) }}_{{ Auth::user()->id }}';
 
             function saveDraft() {
                 const data = {};
@@ -879,7 +1004,17 @@
                 }
             })();
 
-            // Clear draft saat berhasil submit
+            // Bersihkan koma pemisah ribuan sebelum submit + clear draft
+            function stripCommasBeforeSubmit() {
+                $('.comma-rupiah-input, .comma-decimal-input').each(function() {
+                    const v = $(this).val();
+                    if (v !== null && v !== undefined && String(v).trim() !== '') {
+                        const cleaned = window.smartCleanNumberString ? window.smartCleanNumberString(v) : String(v).replace(/rp|idr|\$|[\s\u00A0]|,/gi, '').trim();
+                        $(this).val(cleaned);
+                    }
+                });
+            }
+
             document.getElementById('insertForm').addEventListener('submit', function(e) {
                 // ============================================================
                 // SWEETALERT KONFIRMASI LOSSES/GAIN TIDAK WAJAR
@@ -903,17 +1038,20 @@
                             confirmButtonColor: '#e74c3c',
                         }).then((result) => {
                             if (result.isConfirmed) {
+                                stripCommasBeforeSubmit();
                                 clearDraft();
                                 document.getElementById('insertForm').submit();
                             }
                         });
                     } else {
                         if (confirm(warnMsg)) {
+                            stripCommasBeforeSubmit();
                             clearDraft();
                             document.getElementById('insertForm').submit();
                         }
                     }
                 } else {
+                    stripCommasBeforeSubmit();
                     clearDraft();
                 }
             });

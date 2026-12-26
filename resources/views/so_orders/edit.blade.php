@@ -55,6 +55,11 @@
                         </div>
                     </div>
                     <div class="card-body">
+                        <div class="ux-guide-banner">
+                            <span class="font-weight-bold text-dark"><i class="fas fa-info-circle text-primary mr-1"></i>Panduan Edit Order SO:</span>
+                            <span><span class="ux-badge-manual"><i class="fas fa-pen"></i> Isi Manual</span> = Trip PENDING dapat disesuaikan</span>
+                            <span><span class="ux-badge-auto"><i class="fas fa-lock"></i> Terkunci / Otomatis</span> = Trip RECEIVED &amp; hitungan total</span>
+                        </div>
                         <div class="row">
                             {{-- Kolom Kiri --}}
                             <div class="col-md-6 border-right pr-4">

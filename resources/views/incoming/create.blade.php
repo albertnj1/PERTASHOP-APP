@@ -110,6 +110,12 @@
   <form id="insertForm" action="{{ route('incomings.store') }}" method="POST" class="needs-validation" novalidate>
     @csrf
 
+    <div class="ux-guide-banner">
+      <span class="font-weight-bold text-dark"><i class="fas fa-info-circle text-primary mr-1"></i>Panduan Penerimaan BBM:</span>
+      <span><span class="ux-badge-manual"><i class="fas fa-pen"></i> Isi Manual</span> = Data surat jalan, stik sebelum/sesudah curah, &amp; ukur suhu/density</span>
+      <span><span class="ux-badge-auto"><i class="fas fa-calculator"></i> Otomatis</span> = Liter penerimaan real (B−A) &amp; losses/gain dihitung sistem</span>
+    </div>
+
     <div class="row">
       {{-- Kolom Kiri: Data Pengiriman & Order SO --}}
       <div class="col-lg-6 mb-4">

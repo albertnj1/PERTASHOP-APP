@@ -34,6 +34,13 @@
                     @csrf
                     @method('PUT')
                     <div class="card-body">
+                        <div class="ux-guide-banner">
+                            <span class="font-weight-bold text-dark"><i class="fas fa-info-circle text-primary mr-1"></i>Panduan Pengisian:</span>
+                            <span><span class="ux-badge-manual"><i class="fas fa-pen"></i> Isi Manual</span> = Kotak putih yang <strong>bisa Anda ubah</strong></span>
+                            <span><span class="ux-badge-auto"><i class="fas fa-calculator"></i> Otomatis</span> = Kotak abu-abu yang <strong>dihitung otomatis oleh sistem</strong></span>
+                        </div>
+
+                        <div class="ux-section-title"><span class="ux-step-num">1</span> Identitas Shift &amp; Tanggal Laporan</div>
 
                         <div class="form-group row">
                             <label for="tanggal" class="col-sm-4 col-form-label">Tanggal</label>
@@ -74,8 +81,10 @@
                             </div>
                         </div>
 
+                        <div class="ux-section-title"><span class="ux-step-num">2</span> Meteran Dispenser &amp; Penjualan BBM</div>
+
                         <div class="form-group row">
-                            <label for="totalisator_awal" class="col-sm-4 col-form-label">Totalisator Awal</label>
+                            <label for="totalisator_awal" class="col-sm-4 col-form-label">Totalisator Awal <span class="ux-badge-auto ml-1">Otomatis</span></label>
                             <div class="col-sm-8">
                                 <div class="input-group">
                                     <input type="number" class="form-control" id="totalisator_awal" name="totalisator_awal"
@@ -91,8 +100,8 @@
                             <label for="totalisator_akhir" class="col-sm-4 col-form-label">Totalisator Akhir</label>
                             <div class="col-sm-8">
                                 <div class="input-group">
-                                    <input type="number" step="0.001"
-                                        class="form-control @error('totalisator_akhir') is-invalid @enderror"
+                                    <input type="text" inputmode="decimal"
+                                        class="form-control comma-decimal-input @error('totalisator_akhir') is-invalid @enderror"
                                         id="totalisator_akhir" name="totalisator_akhir"
                                         value="{{ old('totalisator_akhir', $dailyReport->totalisator_akhir) }}" required>
                                     <div class="input-group-append">
@@ -109,7 +118,7 @@
                             <label for="test_pump" class="col-sm-4 col-form-label">Test Pump</label>
                             <div class="col-sm-8">
                                 <div class="input-group">
-                                    <input type="number" step="0.001" class="form-control" id="test_pump" name="test_pump_volume"
+                                    <input type="text" inputmode="decimal" class="form-control comma-decimal-input" id="test_pump" name="test_pump_volume"
                                         value="{{ old('test_pump_volume', $dailyReport->test_pump_volume) }}">
                                     <div class="input-group-append">
                                         <span class="input-group-text">&ell;</span>
@@ -187,7 +196,7 @@
                             <label for="penerimaan" class="col-sm-4 col-form-label">Penerimaan</label>
                             <div class="col-sm-8">
                                 <div class="input-group">
-                                    <input type="number" step="0.01" class="form-control" id="penerimaan" name="penerimaan_volume"
+                                    <input type="text" inputmode="decimal" class="form-control comma-decimal-input" id="penerimaan" name="penerimaan_volume"
                                         value="{{ old('penerimaan_volume', $dailyReport->penerimaan_volume) }}">
                                     <div class="input-group-append">
                                         <span class="input-group-text">&ell;</span>
@@ -244,31 +253,31 @@
                                         <div class="row">
                                             <div class="col-md-6 mb-2">
                                                 <label class="text-xs">Ongkos Bongkar</label>
-                                                <input type="number" name="spendings[1]" class="form-control form-control-sm spending-input" value="{{ isset($spendings[1]) ? intval($spendings[1]->jumlah) : 0 }}">
+                                                <input type="text" inputmode="numeric" name="spendings[1]" class="form-control form-control-sm spending-input comma-rupiah-input" value="{{ isset($spendings[1]) ? number_format(intval($spendings[1]->jumlah), 0, '.', ',') : 0 }}">
                                             </div>
                                             <div class="col-md-6 mb-2">
                                                 <label class="text-xs">Biaya Transfer</label>
-                                                <input type="number" name="spendings[2]" class="form-control form-control-sm spending-input" value="{{ isset($spendings[2]) ? intval($spendings[2]->jumlah) : 0 }}">
+                                                <input type="text" inputmode="numeric" name="spendings[2]" class="form-control form-control-sm spending-input comma-rupiah-input" value="{{ isset($spendings[2]) ? number_format(intval($spendings[2]->jumlah), 0, '.', ',') : 0 }}">
                                             </div>
                                             <div class="col-md-6 mb-2">
                                                 <label class="text-xs">Fotocopy & ATK</label>
-                                                <input type="number" name="spendings[3]" class="form-control form-control-sm spending-input" value="{{ isset($spendings[3]) ? intval($spendings[3]->jumlah) : 0 }}">
+                                                <input type="text" inputmode="numeric" name="spendings[3]" class="form-control form-control-sm spending-input comma-rupiah-input" value="{{ isset($spendings[3]) ? number_format(intval($spendings[3]->jumlah), 0, '.', ',') : 0 }}">
                                             </div>
                                             <div class="col-md-6 mb-2">
                                                 <label class="text-xs">Listrik</label>
-                                                <input type="number" name="spendings[4]" class="form-control form-control-sm spending-input" value="{{ isset($spendings[4]) ? intval($spendings[4]->jumlah) : 0 }}">
+                                                <input type="text" inputmode="numeric" name="spendings[4]" class="form-control form-control-sm spending-input comma-rupiah-input" value="{{ isset($spendings[4]) ? number_format(intval($spendings[4]->jumlah), 0, '.', ',') : 0 }}">
                                             </div>
                                             <div class="col-md-6 mb-2">
                                                 <label class="text-xs">Air Bersih</label>
-                                                <input type="number" name="spendings[5]" class="form-control form-control-sm spending-input" value="{{ isset($spendings[5]) ? intval($spendings[5]->jumlah) : 0 }}">
+                                                <input type="text" inputmode="numeric" name="spendings[5]" class="form-control form-control-sm spending-input comma-rupiah-input" value="{{ isset($spendings[5]) ? number_format(intval($spendings[5]->jumlah), 0, '.', ',') : 0 }}">
                                             </div>
                                             <div class="col-md-6 mb-2">
                                                 <label class="text-xs">Cashback</label>
-                                                <input type="number" name="spendings[6]" class="form-control form-control-sm spending-input" value="{{ isset($spendings[6]) ? intval($spendings[6]->jumlah) : 0 }}">
+                                                <input type="text" inputmode="numeric" name="spendings[6]" class="form-control form-control-sm spending-input comma-rupiah-input" value="{{ isset($spendings[6]) ? number_format(intval($spendings[6]->jumlah), 0, '.', ',') : 0 }}">
                                             </div>
                                             <div class="col-md-6 mb-2">
                                                 <label class="text-xs">Internet</label>
-                                                <input type="number" name="spendings[7]" class="form-control form-control-sm spending-input" value="{{ isset($spendings[7]) ? intval($spendings[7]->jumlah) : 0 }}">
+                                                <input type="text" inputmode="numeric" name="spendings[7]" class="form-control form-control-sm spending-input comma-rupiah-input" value="{{ isset($spendings[7]) ? number_format(intval($spendings[7]->jumlah), 0, '.', ',') : 0 }}">
                                             </div>
                                             <div class="col-md-12 mb-2">
                                                 <label class="text-xs">Lain-lain</label>
@@ -277,7 +286,7 @@
                                                         <input type="text" name="spending_lain_ket" class="form-control form-control-sm" placeholder="Keterangan" value="{{ isset($spendings[99]) ? $spendings[99]->keterangan : '' }}">
                                                     </div>
                                                     <div class="col-md-5">
-                                                        <input type="number" name="spending_lain_nom" class="form-control form-control-sm spending-input" value="{{ isset($spendings[99]) ? intval($spendings[99]->jumlah) : 0 }}">
+                                                        <input type="text" inputmode="numeric" name="spending_lain_nom" class="form-control form-control-sm spending-input comma-rupiah-input" value="{{ isset($spendings[99]) ? number_format(intval($spendings[99]->jumlah), 0, '.', ',') : 0 }}">
                                                     </div>
                                                 </div>
                                             </div>
@@ -306,7 +315,7 @@
                             <label for="stik_akhir" class="col-sm-4 col-form-label">Stik Akhir</label>
                             <div class="col-sm-8">
                                 <div class="input-group">
-                                    <input type="number" class="form-control @error('stik_akhir') is-invalid @enderror"
+                                    <input type="text" inputmode="decimal" class="form-control comma-decimal-input @error('stik_akhir') is-invalid @enderror"
                                         id="stik_akhir" name="stik_akhir"
                                         value="{{ old('stik_akhir', $dailyReport->stik_akhir) }}">
                                     <div class="input-group-append">
@@ -397,7 +406,7 @@
                                                 <label class="text-xs text-danger font-weight-bold">Hutang Bakulan Baru (Kasbon Hari Ini)</label>
                                                 <div class="input-group input-group-sm">
                                                     <div class="input-group-prepend"><span class="input-group-text">Rp</span></div>
-                                                    <input type="number" name="hutang_bakulan" id="hutang_bakulan" class="form-control bakulan-input" value="{{ old('hutang_bakulan', intval($dailyReport->hutang_bakulan)) }}" min="0">
+                                                    <input type="text" inputmode="numeric" name="hutang_bakulan" id="hutang_bakulan" class="form-control bakulan-input comma-rupiah-input" value="{{ old('hutang_bakulan', number_format(intval($dailyReport->hutang_bakulan), 0, '.', ',')) }}">
                                                 </div>
                                                 <small class="text-muted d-block mt-1">Mengurangi kas masuk yang wajib disetor.</small>
                                                 <input type="text" name="pelanggan_bakulan" class="form-control form-control-sm mt-1" placeholder="Nama Pelanggan (contoh: Pak Joko Botolan)" value="{{ old('pelanggan_bakulan', $existingReceivable?->pelanggan) }}">
@@ -406,7 +415,7 @@
                                                 <label class="text-xs text-success font-weight-bold">Pelunasan Hutang Lama (Bayar Kasbon)</label>
                                                 <div class="input-group input-group-sm">
                                                     <div class="input-group-prepend"><span class="input-group-text">Rp</span></div>
-                                                    <input type="number" name="pelunasan_bakulan" id="pelunasan_bakulan" class="form-control bakulan-input" value="{{ old('pelunasan_bakulan', intval($dailyReport->pelunasan_bakulan)) }}" min="0">
+                                                    <input type="text" inputmode="numeric" name="pelunasan_bakulan" id="pelunasan_bakulan" class="form-control bakulan-input comma-rupiah-input" value="{{ old('pelunasan_bakulan', number_format(intval($dailyReport->pelunasan_bakulan), 0, '.', ',')) }}">
                                                 </div>
                                                 <small class="text-muted d-block mt-1">Menambah kas masuk yang disetor.</small>
                                                 @if(isset($unpaidReceivables) && $unpaidReceivables->count() > 0)
@@ -450,15 +459,15 @@
                                         <div class="row">
                                             <div class="col-md-4 mb-2">
                                                 <label class="text-xs">Setoran Mandiri (Cash)</label>
-                                                <input type="number" name="setor_tunai" id="setor_tunai" class="form-control form-control-sm setoran-input" value="{{ old('setor_tunai', intval($dailyReport->setor_tunai)) }}">
+                                                <input type="text" inputmode="numeric" name="setor_tunai" id="setor_tunai" class="form-control form-control-sm setoran-input comma-rupiah-input" value="{{ old('setor_tunai', number_format(intval($dailyReport->setor_tunai), 0, '.', ',')) }}">
                                             </div>
                                             <div class="col-md-4 mb-2">
                                                 <label class="text-xs">Transfer QR Mandiri</label>
-                                                <input type="number" name="setor_qris" id="setor_qris" class="form-control form-control-sm setoran-input" value="{{ old('setor_qris', intval($dailyReport->setor_qris)) }}">
+                                                <input type="text" inputmode="numeric" name="setor_qris" id="setor_qris" class="form-control form-control-sm setoran-input comma-rupiah-input" value="{{ old('setor_qris', number_format(intval($dailyReport->setor_qris), 0, '.', ',')) }}">
                                             </div>
                                             <div class="col-md-4 mb-2">
                                                 <label class="text-xs">Transfer Operator</label>
-                                                <input type="number" name="setor_transfer" id="setor_transfer" class="form-control form-control-sm setoran-input" value="{{ old('setor_transfer', intval($dailyReport->setor_transfer)) }}">
+                                                <input type="text" inputmode="numeric" name="setor_transfer" id="setor_transfer" class="form-control form-control-sm setoran-input comma-rupiah-input" value="{{ old('setor_transfer', number_format(intval($dailyReport->setor_transfer), 0, '.', ',')) }}">
                                             </div>
                                         </div>
                                         <hr class="mt-2 mb-3">
@@ -474,7 +483,7 @@
                                             </div>
                                             <div class="col-md-4 mb-2">
                                                 <label class="text-xs">Nominal Setor Kolektan</label>
-                                                <input type="number" name="setor_kolektan" id="setor_kolektan" class="form-control form-control-sm setoran-input" value="{{ old('setor_kolektan', intval($dailyReport->setor_kolektan)) }}">
+                                                <input type="text" inputmode="numeric" name="setor_kolektan" id="setor_kolektan" class="form-control form-control-sm setoran-input comma-rupiah-input" value="{{ old('setor_kolektan', number_format(intval($dailyReport->setor_kolektan), 0, '.', ',')) }}">
                                             </div>
                                             <div class="col-md-4 mb-2">
                                                 <label class="text-xs">PIN Kolektan (Isi jika ada perubahan setoran)</label>
@@ -602,11 +611,54 @@
                 updateTotals();
             }
 
+            // Format standar angka: koma (,) = pemisah ribuan, titik (.) = desimal (mendukung Excel Accounting & Comma Style)
+            function parseCommaNumber(val) {
+                if (val === null || val === undefined) return 0;
+                const cleaned = window.smartCleanNumberString ? window.smartCleanNumberString(val) : String(val).replace(/rp|idr|\$|[\s\u00A0]|,/gi, '').trim();
+                const num = parseFloat(cleaned);
+                return isNaN(num) ? 0 : num;
+            }
+
+            function formatCommaNumber(val, maxDecimals) {
+                const raw = window.smartCleanNumberString ? window.smartCleanNumberString(val) : String(val ?? '').replace(/rp|idr|\$|[\s\u00A0]|,/gi, '').trim();
+                if (raw === '' || raw === '-') return raw;
+                const num = parseFloat(raw);
+                if (isNaN(num)) return '';
+                const parts = raw.split('.');
+                const intPart = parseInt(parts[0], 10);
+                const intFormatted = isNaN(intPart) ? '0' : intPart.toLocaleString('en-US');
+                if (parts.length > 1 && maxDecimals !== 0) {
+                    const dec = maxDecimals ? parts[1].slice(0, maxDecimals) : parts[1];
+                    return intFormatted + '.' + dec;
+                }
+                return intFormatted;
+            }
+
+            $(document).on('blur', '.comma-rupiah-input', function() {
+                const v = $(this).val();
+                if (v !== '') $(this).val(formatCommaNumber(v, 0));
+            });
+
+            $(document).on('blur', '.comma-decimal-input', function() {
+                const v = $(this).val();
+                if (v !== '') $(this).val(formatCommaNumber(v, 3));
+            });
+
+            $(document).on('paste', '.comma-rupiah-input, .comma-decimal-input', function() {
+                const el = this;
+                const isRupiah = $(el).hasClass('comma-rupiah-input');
+                setTimeout(function() {
+                    const formatted = formatCommaNumber($(el).val(), isRupiah ? 0 : 3);
+                    if (formatted !== '') $(el).val(formatted);
+                    updateTotals();
+                }, 0);
+            });
+
             function updateTotals() {
                 const totalisator_awal = baseTotalisatorAwal;
-                const totalisator_akhir = parseFloat($('#totalisator_akhir').val()) || 0;
-                const test_pump = parseFloat($('#test_pump').val()) || 0;
-                const default_harga = parseFloat($('#harga').val()) || 0;
+                const totalisator_akhir = parseCommaNumber($('#totalisator_akhir').val());
+                const test_pump = parseCommaNumber($('#test_pump').val());
+                const default_harga = parseCommaNumber($('#harga').val());
 
                 const rows = $('.price-change-row');
                 let validChanges = [];
@@ -661,12 +713,12 @@
                 $('#volume_penjualan').val(volume_penjualan.toFixed(3));
                 $('#rupiah_penjualan').val(rupiah_penjualan.toFixed(2));
 
-                const stok_awal = $('#stok_awal').val() * 1;
-                const penerimaan = $('#penerimaan').val() * 1;
+                const stok_awal = parseCommaNumber($('#stok_awal').val());
+                const penerimaan = parseCommaNumber($('#penerimaan').val());
                 const stok_akhir_teoritis = stok_awal + penerimaan - volume_penjualan;
                 $('#stok_akhir_teoritis').val(stok_akhir_teoritis.toFixed(2));
 
-                const stik_akhir = $('#stik_akhir').val() * 1;
+                const stik_akhir = parseCommaNumber($('#stik_akhir').val());
                 const skala = {{ $dailyReport->shop->skala }};
                 const stok_akhir_aktual = stik_akhir * skala;
                 $('#stok_akhir_aktual').val(stok_akhir_aktual);
@@ -677,7 +729,7 @@
                 // Recalculate spendings dynamically
                 let total_spendings = 0;
                 $('.spending-input').each(function() {
-                    total_spendings += parseFloat($(this).val()) || 0;
+                    total_spendings += parseCommaNumber($(this).val());
                 });
                 $('#pengeluaran').val(total_spendings);
 
@@ -685,15 +737,15 @@
                 $('#pendapatan').val(pendapatan);
 
                 // Hutang Bakulan & Pendapatan Akhir Kas
-                const hutang_bakulan = parseFloat($('#hutang_bakulan').val()) || 0;
-                const pelunasan_bakulan = parseFloat($('#pelunasan_bakulan').val()) || 0;
+                const hutang_bakulan = parseCommaNumber($('#hutang_bakulan').val());
+                const pelunasan_bakulan = parseCommaNumber($('#pelunasan_bakulan').val());
                 const pendapatan_akhir = Math.round(pendapatan - hutang_bakulan + pelunasan_bakulan);
                 $('#pendapatan_akhir').val(pendapatan_akhir);
 
                 // Recalculate setoran breakdown dynamically
                 let total_setoran = 0;
                 $('.setoran-input').each(function() {
-                    total_setoran += parseFloat($(this).val()) || 0;
+                    total_setoran += parseCommaNumber($(this).val());
                 });
                 $('#disetorkan').val(total_setoran);
 
@@ -772,6 +824,17 @@
 
             // Trigger initial calculation
             updateTotals();
+
+            // Bersihkan koma pemisah ribuan sebelum submit
+            document.getElementById('insertForm').addEventListener('submit', function() {
+                $('.comma-rupiah-input, .comma-decimal-input').each(function() {
+                    const v = $(this).val();
+                    if (v !== null && v !== undefined && String(v).trim() !== '') {
+                        const cleaned = window.smartCleanNumberString ? window.smartCleanNumberString(v) : String(v).replace(/rp|idr|\$|[\s\u00A0]|,/gi, '').trim();
+                        $(this).val(cleaned);
+                    }
+                });
+            });
         });
     </script>
 @endpush

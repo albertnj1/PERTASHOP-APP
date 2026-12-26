@@ -42,6 +42,11 @@
                         <h3 class="card-title"><i class="fas fa-file-invoice"></i> Informasi Order SO</h3>
                     </div>
                     <div class="card-body">
+                        <div class="ux-guide-banner">
+                            <span class="font-weight-bold text-dark"><i class="fas fa-info-circle text-primary mr-1"></i>Panduan Pengisian Order SO:</span>
+                            <span><span class="ux-badge-manual"><i class="fas fa-pen"></i> Isi Manual</span> = Data order &amp; jadwal trip yang Anda isi</span>
+                            <span><span class="ux-badge-auto"><i class="fas fa-calculator"></i> Otomatis</span> = Estimasi harga/liter &amp; total volume dihitung sistem</span>
+                        </div>
                         <div class="row">
                             {{-- Kolom Kiri --}}
                             <div class="col-md-6 border-right pr-4">

@@ -745,6 +745,99 @@
                 padding-bottom: 16px !important;
             }
         }
+        /* ===== Global UX Pembeda Input Manual vs Hitungan Otomatis ===== */
+        .ux-guide-banner {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px 18px;
+            padding: 12px 16px;
+            margin-bottom: 18px;
+            border-radius: 12px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            font-size: 12.5px;
+            color: #334155;
+        }
+        .ux-badge-manual {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 10.5px;
+            font-weight: 700;
+            background: #dbeafe;
+            color: #1d4ed8;
+            border: 1px solid #bfdbfe;
+            vertical-align: middle;
+        }
+        .ux-badge-auto {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 10.5px;
+            font-weight: 700;
+            background: #e2e8f0;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+            vertical-align: middle;
+        }
+        .ux-section-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 22px 0 14px;
+            padding: 9px 14px;
+            border-radius: 10px;
+            background: #f1f5f9;
+            border-left: 4px solid #15803d;
+            font-size: 13.5px;
+            font-weight: 800;
+            color: #0f172a;
+        }
+        .ux-step-num {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: #15803d;
+            color: #ffffff;
+            font-size: 11.5px;
+            font-weight: 800;
+            flex-shrink: 0;
+        }
+        .ux-hint {
+            display: block;
+            margin-top: 4px;
+            font-size: 11.5px;
+            color: #64748b;
+            line-height: 1.4;
+        }
+        input.form-control:not([readonly]):not([disabled]):not([type="hidden"]):not([type="file"]),
+        select.form-control:not([disabled]),
+        textarea.form-control:not([readonly]):not([disabled]) {
+            border-color: #93c5fd;
+            background-color: #ffffff;
+        }
+        input.form-control:not([readonly]):not([disabled]):focus,
+        select.form-control:not([disabled]):focus,
+        textarea.form-control:not([readonly]):not([disabled]):focus {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 0.18rem rgba(37, 99, 235, 0.14);
+        }
+        input.form-control[readonly],
+        textarea.form-control[readonly] {
+            background-color: #f1f5f9 !important;
+            border: 1px dashed #cbd5e1 !important;
+            color: #1e293b !important;
+            font-weight: 700;
+            cursor: default;
+        }
     </style>
 </head>
 
@@ -1186,6 +1279,26 @@
 
         document.addEventListener('DOMContentLoaded', function () {
             document.querySelectorAll('input[type="number"]').forEach(window.initIndoNumberInput);
+
+            // Auto-tambahkan badge Isi Manual / Otomatis pada form yang memiliki .ux-guide-banner (jika label belum punya badge)
+            document.querySelectorAll('.ux-guide-banner').forEach(function (banner) {
+                var container = banner.closest('form') || banner.parentElement;
+                if (!container) return;
+                container.querySelectorAll('.form-group').forEach(function (fg) {
+                    var label = fg.querySelector('label');
+                    var input = fg.querySelector('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), select, textarea');
+                    if (!label || !input || label.querySelector('.ux-badge-manual, .ux-badge-auto')) return;
+                    var badge = document.createElement('span');
+                    if (input.readOnly || input.disabled) {
+                        badge.className = 'ux-badge-auto ml-1';
+                        badge.textContent = 'Otomatis';
+                    } else {
+                        badge.className = 'ux-badge-manual ml-1';
+                        badge.textContent = 'Isi Manual';
+                    }
+                    label.appendChild(badge);
+                });
+            });
             if (window.MutationObserver) {
                 var obs = new MutationObserver(function (mutations) {
                     mutations.forEach(function (m) {

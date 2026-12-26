@@ -32,6 +32,11 @@
                     novalidate>
                     @csrf
                     <div class="card-body">
+                        <div class="ux-guide-banner">
+                            <span class="font-weight-bold text-dark"><i class="fas fa-info-circle text-primary mr-1"></i>Panduan Test Pump:</span>
+                            <span><span class="ux-badge-manual"><i class="fas fa-pen"></i> Isi Manual</span> = Angka meteran awal &amp; akhir saat tera dispenser</span>
+                            <span><span class="ux-badge-auto"><i class="fas fa-calculator"></i> Otomatis</span> = Volume selisih tera dihitung sistem</span>
+                        </div>
 
                         <div class="form-group row">
                             <label for="created_at" class="col-sm-4 col-form-label">Tanggal</label>

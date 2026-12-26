@@ -33,6 +33,11 @@
                     @csrf
                     @method('PUT')
                     <div class="card-body">
+                        <div class="ux-guide-banner">
+                            <span class="font-weight-bold text-dark"><i class="fas fa-info-circle text-primary mr-1"></i>Panduan Edit Penerimaan BBM:</span>
+                            <span><span class="ux-badge-manual"><i class="fas fa-pen"></i> Isi Manual</span> = Data yang bisa Anda sesuaikan</span>
+                            <span><span class="ux-badge-auto"><i class="fas fa-calculator"></i> Otomatis</span> = Liter penerimaan real &amp; losses/gain dihitung sistem</span>
+                        </div>
 
                         <div class="form-group row">
                             <label for="incoming_date" class="col-sm-4 col-form-label">Hari/Tanggal</label>
