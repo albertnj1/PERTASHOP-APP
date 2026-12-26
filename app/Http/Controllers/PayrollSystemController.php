@@ -108,6 +108,10 @@ class PayrollSystemController extends Controller
 
         $semuaLaporanTerverifikasi = ($jumlahLaporanMasuk > 0) && ($laporanBelumVerifikasi === 0);
 
+        $shopOperators = $selectedShopId
+            ? \App\Models\Operator::with('user')->where('shop_id', $selectedShopId)->get()
+            : collect();
+
         // ─── TAB 4: Perbandingan Toko (super-admin only) ────────────
         $benchmarkMonth   = $request->input('benchmark_month', now()->format('Y-m'));
         $benchmarks       = collect();
@@ -131,6 +135,7 @@ class PayrollSystemController extends Controller
             // Tab 1
             'payrollSystems',
             'activePayrollSystem',
+            'shopOperators',
             // Tab 2
             'periods',
             'availableYears',
