@@ -328,8 +328,17 @@
             });
 
             //submit form spending
+            var isSubmittingSpending = false;
             $('#form_spending').on('submit', function(e) {
                 e.preventDefault();
+                if (isSubmittingSpending) {
+                    return;
+                }
+                isSubmittingSpending = true;
+                var $submitBtn = $(this).find('button[type="submit"]');
+                var originalBtnHtml = $submitBtn.html();
+                $submitBtn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Menyimpan...');
+
                 var formData = $(this).serialize();
                 $.ajax({
                     type: $(this).attr('method'),
@@ -358,6 +367,10 @@
                             title: 'Gagal Menyimpan',
                             html: msg,
                         });
+                    },
+                    complete: function() {
+                        isSubmittingSpending = false;
+                        $submitBtn.prop('disabled', false).html(originalBtnHtml);
                     }
                 });
             });

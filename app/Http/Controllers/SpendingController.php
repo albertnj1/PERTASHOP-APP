@@ -186,6 +186,20 @@ class SpendingController extends Controller
             $parsedDate = date('Y-m-d');
         }
 
+        // Cegah double-submit / duplikat pengeluaran identik dalam 60 detik terakhir
+        $recentDuplicate = Spending::where('shop_id', $shop_id)
+            ->where('spending_category_id', $validated['spending_category_id'])
+            ->where('jumlah', $validated['jumlah'])
+            ->whereDate('created_at', $parsedDate)
+            ->where('updated_at', '>=', Carbon::now()->subSeconds(60))
+            ->exists();
+
+        if ($recentDuplicate) {
+            return response()->json([
+                'message' => 'Pengeluaran yang sama baru saja tersimpan. Cegah input ganda.'
+            ], 422);
+        }
+
         Spending::create([
             'shop_id'              => $shop_id,
             'operator_id'          => (Auth::user()->role == 'operator' && Auth::user()->operator) ? Auth::user()->operator->id : null,
