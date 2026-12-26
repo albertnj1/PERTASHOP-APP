@@ -310,7 +310,7 @@ class DashboardController extends Controller
             $total_gaji_berjalan_thp = 0;
 
             foreach ($summaries as $summary) {
-                $total_penjualan_bersih_rp += $summary['jumlah_penjualan_bersih_rp'] ?? 0;
+                $total_penjualan_bersih_rp += $summary['omzet'] ?? ($summary['jumlah_penjualan_bersih_rp'] ?? 0);
                 $total_pembelian_rp += $summary['jumlah_pembelian_rp'] ?? 0;
                 $total_laba_kotor += $summary['laba_kotor'] ?? 0;
                 $total_volume += $summary['jumlah_penjualan'] ?? 0;

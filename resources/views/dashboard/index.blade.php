@@ -779,27 +779,71 @@
       if (legend) legend.innerHTML = '<div class="text-muted small py-3">Data belum tersedia</div>';
       return;
     }
-    new Chart(canvas, {
-      type: 'doughnut',
-      data: {
-        labels: labels,
-        datasets: [{ data: values, backgroundColor: bgColors, borderWidth: 2, borderColor: '#fff' }]
-      },
-      options: {
-        cutout: '70%',
-        plugins: { legend: { display: false }, tooltip: { enabled: true } },
-        responsive: true,
-        maintainAspectRatio: false
-      }
-    });
-    
+
+    const positiveValues = values.map(v => Math.max(0, Number(v) || 0));
+    const hasPositive = positiveValues.some(v => v > 0);
+    const hasNegative = values.some(v => Number(v) < 0);
+
+    if (!hasPositive) {
+      new Chart(canvas, {
+        type: 'doughnut',
+        data: {
+          labels: [hasNegative ? 'Rugi / Laba Minus' : 'Belum Ada Data'],
+          datasets: [{ data: [1], backgroundColor: [hasNegative ? '#fecaca' : '#e2e8f0'], borderWidth: 0 }]
+        },
+        options: {
+          cutout: '70%',
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: () => hasNegative ? 'Total laba kotor masih minus' : 'Belum ada transaksi bulan ini'
+              }
+            }
+          },
+          responsive: true,
+          maintainAspectRatio: false
+        }
+      });
+    } else {
+      new Chart(canvas, {
+        type: 'doughnut',
+        data: {
+          labels: labels,
+          datasets: [{ data: positiveValues, backgroundColor: bgColors, borderWidth: 2, borderColor: '#fff' }]
+        },
+        options: {
+          cutout: '70%',
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              enabled: true,
+              callbacks: {
+                label: function(ctx) {
+                  const raw = Number(values[ctx.dataIndex] || 0);
+                  const formatted = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(raw);
+                  return ' ' + ctx.label + ': ' + formatted;
+                }
+              }
+            }
+          },
+          responsive: true,
+          maintainAspectRatio: false
+        }
+      });
+    }
+
     if (legend) {
-      legend.innerHTML = labels.map((name, i) => `
-        <span class="d-inline-flex align-items-center mr-2 mb-1" style="font-size: 11px;">
-          <span style="width: 7px; height: 7px; border-radius: 50%; background: ${bgColors[i]}; margin-right: 4px;"></span>
-          ${name} (${formatFn(values[i])})
-        </span>
-      `).join('');
+      legend.innerHTML = labels.map((name, i) => {
+        const val = Number(values[i] || 0);
+        const textClass = val < 0 ? 'text-danger font-weight-bold' : '';
+        return `
+          <span class="d-inline-flex align-items-center mr-2 mb-1 ${textClass}" style="font-size: 11px;">
+            <span style="width: 7px; height: 7px; border-radius: 50%; background: ${val < 0 ? '#dc2626' : bgColors[i]}; margin-right: 4px;"></span>
+            ${name} (${formatFn(val)})
+          </span>
+        `;
+      }).join('');
     }
   }
 
@@ -811,14 +855,18 @@
   Object.values(summaries).forEach(s => {
       const name = s.shop ? s.shop.nama : '-';
       omzetLabels.push(name);
-      omzetValues.push(s.jumlah_penjualan_bersih_rp || 0);
+      omzetValues.push(s.omzet || 0);
       labaValues.push(s.laba_kotor || 0);
       chartColors.push(shopColorsByName[name] || '#059669');
   });
 
   const rpFormatter = (v) => {
-      if (v < 0) return '-Rp ' + (Math.abs(v)/1000000).toFixed(1) + ' Jt';
-      return 'Rp ' + (v/1000000).toFixed(1) + ' Jt';
+      const abs = Math.abs(Number(v) || 0);
+      const sign = v < 0 ? '-' : '';
+      if (abs >= 1000000) {
+          return sign + 'Rp ' + (abs / 1000000).toFixed(1).replace('.', ',') + ' Jt';
+      }
+      return sign + 'Rp ' + Math.round(abs).toLocaleString('id-ID');
   };
 
   makeDonut('omzetChart', 'omzetLegend', omzetLabels, omzetValues, chartColors, rpFormatter);
