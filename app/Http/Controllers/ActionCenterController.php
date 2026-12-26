@@ -195,8 +195,7 @@ class ActionCenterController extends Controller
     {
         if ($user->role === 'admin') {
             $adminShopIds = $this->getAdminShopIds();
-            if ($request->filled('shop_id')) {
-                $this->ensureAdminOwnsShop((int) $request->shop_id);
+            if ($request->filled('shop_id') && in_array((int) $request->shop_id, $adminShopIds, true)) {
                 return (int) $request->shop_id;
             }
             return !empty($adminShopIds) ? (int) $adminShopIds[0] : null;

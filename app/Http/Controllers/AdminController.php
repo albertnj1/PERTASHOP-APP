@@ -78,6 +78,10 @@ class AdminController extends Controller
         $this->authorizeSuperAdmin();
         $this->ensureAdminShopsTable();
 
+        if (!$request->filled('shop_ids') && $request->filled('shop_id')) {
+            $request->merge(['shop_ids' => [(int) $request->input('shop_id')]]);
+        }
+
         $validated = $request->validate([
             'name'       => 'required|string|max:255',
             'email'      => CredentialPolicy::emailRules(null, $request->input('email')),
@@ -137,6 +141,10 @@ class AdminController extends Controller
         $this->ensureAdminShopsTable();
         $admin->load('user');
         $user = $admin->user;
+
+        if (!$request->filled('shop_ids') && $request->filled('shop_id')) {
+            $request->merge(['shop_ids' => [(int) $request->input('shop_id')]]);
+        }
 
         $validated = $request->validate([
             'name'       => 'required|string|max:255',

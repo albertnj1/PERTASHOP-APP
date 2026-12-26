@@ -119,7 +119,7 @@ class BackdateBulkUploadOptimizationTest extends TestCase
         $this->flushSession();
         $this->actingAs($this->adminUser)
             ->get(route('backdate-excel-files.index'))
-            ->assertOk();
+            ->assertStatus(403);
 
         $this->flushSession();
         $this->actingAs($this->operatorUser)

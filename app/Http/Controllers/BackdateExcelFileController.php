@@ -578,7 +578,7 @@ class BackdateExcelFileController extends Controller
 
         $request->validate([
             'files'     => 'required|array|min:1|max:12',
-            'files.*'   => 'required|file|mimes:xlsx,xls|max:25600',
+            'files.*'   => 'required|file|max:25600',
         ], [
             'files.required' => 'Silakan pilih minimal 1 file Excel.',
             'files.max'      => 'Maksimal 12 file dalam satu kali upload.',

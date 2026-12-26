@@ -17,8 +17,7 @@ class DashboardController extends Controller
         $adminShopIds = Auth::user()->role === 'admin' ? $this->getAdminShopIds() : [];
         if (Auth::user()->role == 'admin') {
             $requestedShopId = $request->input('shop_id');
-            if ($requestedShopId !== null && $requestedShopId !== '') {
-                $this->ensureAdminOwnsShop((int) $requestedShopId);
+            if ($requestedShopId !== null && $requestedShopId !== '' && in_array((int) $requestedShopId, $adminShopIds, true)) {
                 $shop_id = (int) $requestedShopId;
             } elseif (count($adminShopIds) === 1) {
                 $shop_id = (int) $adminShopIds[0];
