@@ -217,22 +217,60 @@ $(document).ready(function() {
         return new Intl.NumberFormat('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(number);
     }
 
+    function computeEvenTripVolumes(totalVolume, count) {
+        if (count <= 0 || totalVolume <= 0) {
+            return Array(Math.max(0, count)).fill('');
+        }
+        let baseVol = Math.floor((totalVolume / count) * 100) / 100;
+        let volumes = [];
+        let runningSum = 0;
+        for (let i = 0; i < count; i++) {
+            if (i < count - 1) {
+                volumes.push(baseVol.toFixed(2));
+                runningSum += baseVol;
+            } else {
+                let remainder = Math.round((totalVolume - runningSum) * 100) / 100;
+                volumes.push(Math.max(0, remainder).toFixed(2));
+            }
+        }
+        return volumes;
+    }
+
     function renderTripRows(count) {
         tripsBody.empty();
-        for (let i = 0; i < count; i++) {
+        let totalOrder = parseFloat($('#total_quantity_liter').val()) || 0;
+        let defaultOrderDate = $('#order_date').val() || '';
+        let receivedSum = 0;
+        let receivedCount = 0;
+        for (let i = 0; i < trips.length; i++) {
+            if (trips[i] && trips[i].status === 'RECEIVED') {
+                receivedSum += parseFloat(trips[i].quantity_liter) || 0;
+                receivedCount++;
+            }
+        }
+        let effectiveCount = Math.max(count, receivedCount);
+        let pendingCount = Math.max(0, effectiveCount - receivedCount);
+        let remainingVol = Math.max(0, totalOrder - receivedSum);
+        let evenPendingVolumes = computeEvenTripVolumes(remainingVol, pendingCount);
+
+        for (let i = 0; i < effectiveCount; i++) {
             let tripNum = i + 1;
-            let date = (trips[i] && trips[i].estimated_delivery_date) ? trips[i].estimated_delivery_date : '';
-            let vol = (trips[i] && trips[i].quantity_liter) ? trips[i].quantity_liter : '';
             let status = (trips[i] && trips[i].status) ? trips[i].status : 'PENDING';
-            let badgeClass = status === 'RECEIVED' ? 'badge-success' : 'badge-secondary';
+            let isReceived = status === 'RECEIVED';
+            let date = (trips[i] && trips[i].estimated_delivery_date) ? trips[i].estimated_delivery_date : defaultOrderDate;
+            let vol = (trips[i] && trips[i].quantity_liter)
+                ? trips[i].quantity_liter
+                : (evenPendingVolumes[i - receivedCount] ?? '');
+            let badgeClass = isReceived ? 'badge-success' : 'badge-secondary';
+            let readonlyAttr = isReceived ? 'readonly' : '';
 
             let row = `
                 <tr>
                     <td class="text-center align-middle font-weight-bold text-primary">${tripNum}</td>
-                    <td><input type="date" class="form-control form-control-sm" name="trips[${i}][estimated_delivery_date]" value="${date}" required></td>
+                    <td><input type="date" class="form-control form-control-sm" name="trips[${i}][estimated_delivery_date]" value="${date}" ${readonlyAttr} required></td>
                     <td>
                         <div class="input-group input-group-sm">
-                            <input type="number" step="0.01" class="form-control trip-volume" name="trips[${i}][quantity_liter]" value="${vol}" required>
+                            <input type="number" step="0.01" class="form-control trip-volume" name="trips[${i}][quantity_liter]" value="${vol}" ${readonlyAttr} required>
                             <div class="input-group-append"><span class="input-group-text">L</span></div>
                         </div>
                     </td>

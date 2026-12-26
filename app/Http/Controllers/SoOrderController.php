@@ -22,7 +22,11 @@ class SoOrderController extends Controller
     {
         if ($request->ajax()) {
             if (Auth::user()->role == 'admin') {
-                $shop_id = Auth::user()->admin?->shop_id ?? -1;
+                $admin_shops = $this->getAdminShopIds();
+                $shop_id = $request->input('shop_id');
+                if (!$shop_id || !in_array((int) $shop_id, $admin_shops, true)) {
+                    $shop_id = $admin_shops[0] ?? -1;
+                }
             } else {
                 $shop_id = $request->input('shop_id');
                 if (!$shop_id) {
@@ -67,7 +71,7 @@ class SoOrderController extends Controller
                 ->make(true);
         }
 
-        $shops = Shop::all();
+        $shops = $this->getRoleScopedShops();
         $suppliers = Supplier::all();
         return view('so_orders.index', compact('shops', 'suppliers'));
     }
@@ -78,7 +82,7 @@ class SoOrderController extends Controller
     public function create()
     {
         $suppliers = Supplier::all();
-        $shops = Shop::all();
+        $shops = $this->getRoleScopedShops();
         return view('so_orders.create', compact('suppliers', 'shops'));
     }
 
@@ -106,17 +110,33 @@ class SoOrderController extends Controller
             'trips.*.quantity_liter.required' => 'Volume liter untuk setiap trip wajib diisi.',
         ]);
 
-        // Validasi total volume trips = total_quantity_liter
-        $totalTripVolume = collect($request->trips)->sum('quantity_liter');
+        // Validasi total volume trips = total_quantity_liter (dengan toleransi pembulatan <= 0.1 L)
+        $tripsInput = array_values($request->trips);
+        $totalTripVolume = collect($tripsInput)->sum(fn ($t) => floatval($t['quantity_liter']));
         $totalOrderVolume = floatval($request->total_quantity_liter);
+        $diff = round($totalTripVolume - $totalOrderVolume, 4);
 
-        if (abs($totalTripVolume - $totalOrderVolume) > 0.01) {
+        if ($diff > 0.1) {
             return back()->withErrors([
-                'trips' => "Total volume seluruh trip ({$totalTripVolume} L) tidak sama dengan Total Kuantitas ({$totalOrderVolume} L)."
+                'trips' => "Total volume seluruh trip ({$totalTripVolume} L) melebihi Total Kuantitas Order ({$totalOrderVolume} L)."
+            ])->withInput();
+        }
+        if ($diff < -0.1) {
+            return back()->withErrors([
+                'trips' => "Total volume seluruh trip ({$totalTripVolume} L) kurang dari Total Kuantitas Order ({$totalOrderVolume} L)."
             ])->withInput();
         }
 
-        DB::transaction(function () use ($request, $totalOrderVolume) {
+        // Auto-koreksi selisih pembulatan kecil pada trip terakhir agar total tepat sama
+        if (abs($diff) > 0 && count($tripsInput) > 0) {
+            $lastIdx = count($tripsInput) - 1;
+            $adjusted = round(floatval($tripsInput[$lastIdx]['quantity_liter']) - $diff, 2);
+            if ($adjusted > 0) {
+                $tripsInput[$lastIdx]['quantity_liter'] = $adjusted;
+            }
+        }
+
+        DB::transaction(function () use ($request, $totalOrderVolume, $tripsInput) {
             $soOrder = SoOrder::create([
                 'shop_id'              => $request->shop_id,
                 'order_date'           => $request->order_date,
@@ -125,11 +145,11 @@ class SoOrderController extends Controller
                 'lo_number'            => $request->lo_number,
                 'total_quantity_liter' => $request->total_quantity_liter,
                 'total_amount'         => $request->total_amount,
-                'total_trips'          => $request->total_trips,
+                'total_trips'          => count($tripsInput),
                 'status'               => 'PENDING',
             ]);
 
-            foreach ($request->trips as $index => $tripData) {
+            foreach ($tripsInput as $index => $tripData) {
                 SoOrderTrip::create([
                     'so_order_id'             => $soOrder->id,
                     'trip_number'             => $index + 1,
@@ -201,16 +221,10 @@ class SoOrderController extends Controller
 
     /**
      * Update the specified SO Order.
-     * Hanya bisa update jika BELUM ada trip yang RECEIVED.
+     * Fleksibel: jika sebagian trip sudah RECEIVED, trip tersebut dipertahankan dan sisa trip PENDING dapat disesuaikan.
      */
     public function update(Request $request, SoOrder $soOrder)
     {
-        // Guard: jangan izinkan edit jika sudah ada trip RECEIVED
-        $hasReceived = $soOrder->trips()->where('status', 'RECEIVED')->exists();
-        if ($hasReceived) {
-            return back()->with('error', 'Tidak dapat mengubah Order SO yang sudah memiliki trip diterima. Buat Order SO baru jika diperlukan.');
-        }
-
         $request->validate([
             'shop_id'               => 'required|exists:shops,id',
             'order_date'            => 'required|date',
@@ -225,38 +239,119 @@ class SoOrderController extends Controller
             'trips.*.quantity_liter'          => 'required|numeric|min:1',
         ]);
 
-        // Validasi total volume
-        $totalTripVolume = collect($request->trips)->sum('quantity_liter');
+        $receivedTrips = $soOrder->trips()->where('status', 'RECEIVED')->orderBy('trip_number')->get();
+        $receivedCount = $receivedTrips->count();
+        $receivedVolume = $receivedTrips->sum(fn ($t) => floatval($t->quantity_liter));
+
+        $tripsInput = array_values($request->trips);
         $totalOrderVolume = floatval($request->total_quantity_liter);
 
-        if (abs($totalTripVolume - $totalOrderVolume) > 0.01) {
+        if ($receivedCount > 0) {
+            $pendingInputs = array_slice($tripsInput, $receivedCount);
+            if (count($pendingInputs) === 0 && abs($receivedVolume - $totalOrderVolume) > 0.1) {
+                return back()->withErrors([
+                    'trips' => "Sudah ada {$receivedCount} trip diterima ({$receivedVolume} L), tambahkan trip sisa untuk memenuhi {$totalOrderVolume} L."
+                ])->withInput();
+            }
+
+            $pendingVolume = collect($pendingInputs)->sum(fn ($t) => floatval($t['quantity_liter']));
+            $combinedVolume = $receivedVolume + $pendingVolume;
+            $diff = round($combinedVolume - $totalOrderVolume, 4);
+
+            if ($diff > 0.1) {
+                return back()->withErrors([
+                    'trips' => "Total volume trip diterima + trip sisa ({$combinedVolume} L) melebihi Total Kuantitas Order ({$totalOrderVolume} L)."
+                ])->withInput();
+            }
+            if ($diff < -0.1) {
+                return back()->withErrors([
+                    'trips' => "Total volume trip diterima + trip sisa ({$combinedVolume} L) kurang dari Total Kuantitas Order ({$totalOrderVolume} L)."
+                ])->withInput();
+            }
+
+            if (abs($diff) > 0 && count($pendingInputs) > 0) {
+                $lastIdx = count($pendingInputs) - 1;
+                $adjusted = round(floatval($pendingInputs[$lastIdx]['quantity_liter']) - $diff, 2);
+                if ($adjusted > 0) {
+                    $pendingInputs[$lastIdx]['quantity_liter'] = $adjusted;
+                }
+            }
+
+            DB::transaction(function () use ($request, $soOrder, $receivedCount, $pendingInputs) {
+                $soOrder->update([
+                    'shop_id'              => $request->shop_id,
+                    'order_date'           => $request->order_date,
+                    'supplier_id'          => $request->supplier_id,
+                    'so_number'            => $request->so_number,
+                    'lo_number'            => $request->lo_number,
+                    'total_quantity_liter' => $request->total_quantity_liter,
+                    'total_amount'         => $request->total_amount,
+                    'total_trips'          => $receivedCount + count($pendingInputs),
+                ]);
+
+                $soOrder->trips()->where('status', '!=', 'RECEIVED')->delete();
+
+                foreach ($pendingInputs as $idx => $tripData) {
+                    SoOrderTrip::create([
+                        'so_order_id'             => $soOrder->id,
+                        'trip_number'             => $receivedCount + $idx + 1,
+                        'estimated_delivery_date' => $tripData['estimated_delivery_date'],
+                        'quantity_liter'          => $tripData['quantity_liter'],
+                        'status'                  => 'PENDING',
+                    ]);
+                }
+
+                $soOrder->syncStatus();
+            });
+
+            return to_route('so-orders.index')->with('success', 'Order SO berhasil diperbarui (trip sisa disesuaikan).');
+        }
+
+        // Validasi total volume (dengan toleransi pembulatan <= 0.1 L)
+        $totalTripVolume = collect($tripsInput)->sum(fn ($t) => floatval($t['quantity_liter']));
+        $diff = round($totalTripVolume - $totalOrderVolume, 4);
+
+        if ($diff > 0.1) {
             return back()->withErrors([
-                'trips' => "Total volume seluruh trip ({$totalTripVolume} L) tidak sama dengan Total Kuantitas ({$totalOrderVolume} L)."
+                'trips' => "Total volume seluruh trip ({$totalTripVolume} L) melebihi Total Kuantitas Order ({$totalOrderVolume} L)."
+            ])->withInput();
+        }
+        if ($diff < -0.1) {
+            return back()->withErrors([
+                'trips' => "Total volume seluruh trip ({$totalTripVolume} L) kurang dari Total Kuantitas Order ({$totalOrderVolume} L)."
             ])->withInput();
         }
 
-        DB::transaction(function () use ($request, $soOrder) {
+        if (abs($diff) > 0 && count($tripsInput) > 0) {
+            $lastIdx = count($tripsInput) - 1;
+            $adjusted = round(floatval($tripsInput[$lastIdx]['quantity_liter']) - $diff, 2);
+            if ($adjusted > 0) {
+                $tripsInput[$lastIdx]['quantity_liter'] = $adjusted;
+            }
+        }
+
+        DB::transaction(function () use ($request, $soOrder, $tripsInput) {
             $soOrder->update([
                 'shop_id'              => $request->shop_id,
                 'order_date'           => $request->order_date,
                 'supplier_id'          => $request->supplier_id,
                 'so_number'            => $request->so_number,
                 'lo_number'            => $request->lo_number,
-                'total_quantity_liter'  => $request->total_quantity_liter,
+                'total_quantity_liter' => $request->total_quantity_liter,
                 'total_amount'         => $request->total_amount,
-                'total_trips'          => $request->total_trips,
+                'total_trips'          => count($tripsInput),
             ]);
 
             // Hapus trips lama & buat ulang
             $soOrder->trips()->delete();
 
-            foreach ($request->trips as $index => $tripData) {
+            foreach ($tripsInput as $index => $tripData) {
                 SoOrderTrip::create([
-                    'so_order_id'            => $soOrder->id,
-                    'trip_number'            => $index + 1,
+                    'so_order_id'             => $soOrder->id,
+                    'trip_number'             => $index + 1,
                     'estimated_delivery_date' => $tripData['estimated_delivery_date'],
-                    'quantity_liter'         => $tripData['quantity_liter'],
-                    'status'                 => 'PENDING',
+                    'quantity_liter'          => $tripData['quantity_liter'],
+                    'status'                  => 'PENDING',
                 ]);
             }
         });

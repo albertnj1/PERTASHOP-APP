@@ -204,15 +204,35 @@ $(document).ready(function() {
     /**
      * Render N baris trip di tabel
      */
+    function computeEvenTripVolumes(totalVolume, count) {
+        if (count <= 0 || totalVolume <= 0) {
+            return Array(Math.max(0, count)).fill('');
+        }
+        let baseVol = Math.floor((totalVolume / count) * 100) / 100;
+        let volumes = [];
+        let runningSum = 0;
+        for (let i = 0; i < count; i++) {
+            if (i < count - 1) {
+                volumes.push(baseVol.toFixed(2));
+                runningSum += baseVol;
+            } else {
+                let remainder = Math.round((totalVolume - runningSum) * 100) / 100;
+                volumes.push(Math.max(0, remainder).toFixed(2));
+            }
+        }
+        return volumes;
+    }
+
     function renderTripRows(count) {
         tripsBody.empty();
         let totalVolume = parseFloat($('#total_quantity_liter').val()) || 0;
-        let defaultVolPerTrip = count > 0 ? (totalVolume / count) : 0;
+        let evenVolumes = computeEvenTripVolumes(totalVolume, count);
+        let defaultOrderDate = $('#order_date').val() || '';
 
         for (let i = 0; i < count; i++) {
             let tripNum = i + 1;
-            let oldDate = (oldTrips[i] && oldTrips[i].estimated_delivery_date) ? oldTrips[i].estimated_delivery_date : '';
-            let oldVol = (oldTrips[i] && oldTrips[i].quantity_liter) ? oldTrips[i].quantity_liter : (defaultVolPerTrip > 0 ? defaultVolPerTrip.toFixed(2) : '');
+            let oldDate = (oldTrips[i] && oldTrips[i].estimated_delivery_date) ? oldTrips[i].estimated_delivery_date : defaultOrderDate;
+            let oldVol = (oldTrips[i] && oldTrips[i].quantity_liter) ? oldTrips[i].quantity_liter : evenVolumes[i];
 
             let row = `
                 <tr>
@@ -309,7 +329,7 @@ $(document).ready(function() {
     $('#total_quantity_liter').on('change', function() {
         let totalVol = parseFloat(this.value) || 0;
         let tripCount = parseInt($('#total_trips').val()) || 1;
-        let volPerTrip = totalVol / tripCount;
+        let evenVolumes = computeEvenTripVolumes(totalVol, tripCount);
 
         // Hanya auto-distribute jika user belum mengubah volume trip secara manual
         let allEmpty = true;
@@ -320,7 +340,9 @@ $(document).ready(function() {
         });
 
         if (allEmpty || confirm('Distribusikan volume merata ke seluruh trip?')) {
-            $('.trip-volume').val(volPerTrip.toFixed(2));
+            $('.trip-volume').each(function(idx) {
+                $(this).val(evenVolumes[idx] ?? '0.00');
+            });
             updateVolumeValidation();
         }
     });
