@@ -47,7 +47,12 @@ class PayrollSystemController extends Controller
         // Ambil semua sistem penggajian (filter per toko jika admin)
         $payrollSystemsQuery = PayrollSystem::with('shop')->latest();
         if ($user->role === 'admin') {
-            $payrollSystemsQuery->where('shop_id', $user->admin?->shop_id ?? -1);
+            $adminShopIds = $this->getAdminShopIds();
+            $payrollSystemsQuery->whereIn('shop_id', !empty($adminShopIds) ? $adminShopIds : [-1]);
+            if ($request->filled('shop_id')) {
+                $this->ensureAdminOwnsShop((int) $request->shop_id);
+                $payrollSystemsQuery->where('shop_id', (int) $request->shop_id);
+            }
         } elseif ($request->filled('shop_id')) {
             $payrollSystemsQuery->where('shop_id', $request->shop_id);
         }
@@ -60,21 +65,26 @@ class PayrollSystemController extends Controller
             ->first();
 
         // ─── TAB 2: Proses Gaji Bulanan ────────────────────────────────────────
-        $periods = PayrollPeriod::with(['shop', 'payrollSystem', 'details.operator.user', 'generatedBy'])
-            ->where('shop_id', $selectedShopId)
-            ->where('tahun', $selectedTahun)
-            ->orderByDesc('bulan')
-            ->get();
+        $periods = Schema::hasTable('payroll_periods')
+            ? PayrollPeriod::with(['shop', 'payrollSystem', 'details.operator.user', 'generatedBy'])
+                ->where('shop_id', $selectedShopId)
+                ->where('tahun', $selectedTahun)
+                ->orderByDesc('bulan')
+                ->get()
+            : collect();
 
         $availableYears  = range(now()->year, now()->year - 3);
         $periodStatusMap = $periods->pluck('status', 'bulan');
 
         // ─── TAB 3: Kunci & Setujui ────────────────────────────────────────────
-        $isLocked      = $selectedShopId ? PeriodLock::isLocked((int) $selectedShopId, $selectedMonth) : false;
-        $periodLockObj = PeriodLock::where('shop_id', $selectedShopId)
-            ->where('year_month', $selectedMonth)
-            ->with('locker')
-            ->first();
+        $hasPeriodLocks = Schema::hasTable('period_locks');
+        $isLocked       = ($hasPeriodLocks && $selectedShopId) ? PeriodLock::isLocked((int) $selectedShopId, $selectedMonth) : false;
+        $periodLockObj  = ($hasPeriodLocks && $selectedShopId)
+            ? PeriodLock::where('shop_id', $selectedShopId)
+                ->where('year_month', $selectedMonth)
+                ->with('locker')
+                ->first()
+            : null;
 
         // Hitung jumlah hari di bulan tersebut
         $jumlahHariBulan = Carbon::createFromDate($ymYear, $ymMonth, 1)->daysInMonth;
@@ -104,8 +114,13 @@ class PayrollSystemController extends Controller
         $canViewBenchmark = in_array($user->role, ['super-admin', 'super_admin']);
 
         if ($canViewBenchmark) {
-            [$bYear, $bMonth] = array_map('intval', explode('-', $benchmarkMonth));
-            $benchmarks = $this->buildShopBenchmarks(Shop::all(), $bYear, $bMonth);
+            try {
+                [$bYear, $bMonth] = array_map('intval', explode('-', $benchmarkMonth));
+                $benchmarks = $this->buildShopBenchmarks(Shop::all(), $bYear, $bMonth);
+            } catch (\Throwable $e) {
+                Log::error('Gagal memuat benchmark toko di payroll-systems: ' . $e->getMessage());
+                $benchmarks = collect();
+            }
         }
 
         return view('payroll_systems.index', compact(
@@ -502,6 +517,19 @@ class PayrollSystemController extends Controller
                     $table->string('nama_item');
                     $table->decimal('jumlah', 12, 2)->default(0);
                     $table->text('keterangan')->nullable();
+                    $table->timestamps();
+                });
+            }
+
+            if (!Schema::hasTable('period_locks')) {
+                Schema::create('period_locks', function ($table) {
+                    $table->id();
+                    $table->foreignId('shop_id')->constrained('shops')->onDelete('cascade');
+                    $table->string('year_month', 7);
+                    $table->boolean('is_locked')->default(true);
+                    $table->unsignedBigInteger('locked_by')->nullable();
+                    $table->timestamp('locked_at')->nullable();
+                    $table->text('notes')->nullable();
                     $table->timestamps();
                 });
             }
