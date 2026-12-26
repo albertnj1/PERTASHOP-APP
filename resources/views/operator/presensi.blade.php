@@ -361,6 +361,9 @@
   const shopLng = @json($shopLng);
   const shopRad = @json($shopRad);
   let lastDist = null;
+  let gpsWatchId = null;
+  let bestAccuracy = Infinity;
+  let bestFix = null;
 
   function haversineMeters(lat1, lon1, lat2, lon2) {
     const R = 6371000;
@@ -387,6 +390,29 @@
     }
   }
 
+  function applyGpsPosition(lat, lng, accuracy) {
+    const statusEl = document.getElementById('op-gps-status');
+    const detailEl = document.getElementById('op-gps-detail');
+    document.getElementById('op-gps-lat').value = lat.toFixed(7);
+    document.getElementById('op-gps-lng').value = lng.toFixed(7);
+
+    const accRounded = Number.isFinite(accuracy) ? Math.round(accuracy) : null;
+    const accText = accRounded !== null ? (' | Akurasi GPS: ±' + accRounded + ' m') : '';
+
+    if (shopHasCoords) {
+      lastDist = haversineMeters(lat, lng, Number(shopLat), Number(shopLng));
+      const ok = lastDist <= shopRad;
+      statusEl.innerHTML = ok
+        ? '<span class="text-success"><i class="fas fa-check-circle mr-1"></i> Dalam Radius (' + lastDist + ' m)</span>'
+        : '<span class="text-danger"><i class="fas fa-times-circle mr-1"></i> Di Luar Radius (' + lastDist + ' m &gt; ' + shopRad + ' m)' + (accRounded && accRounded > 50 ? ' — Mengunci GPS...' : '') + '</span>';
+      detailEl.textContent = 'Koordinat Anda: ' + lat.toFixed(6) + ', ' + lng.toFixed(6) + accText;
+    } else {
+      statusEl.innerHTML = '<span class="text-warning"><i class="fas fa-exclamation-triangle mr-1"></i> GPS Terbaca (Titik Pertashop belum diset)</span>';
+      detailEl.textContent = 'Koordinat Anda: ' + lat.toFixed(6) + ', ' + lng.toFixed(6) + accText;
+    }
+    updateRadiusGuard();
+  }
+
   window.refreshOperatorGps = function() {
     const statusEl = document.getElementById('op-gps-status');
     const detailEl = document.getElementById('op-gps-detail');
@@ -394,29 +420,34 @@
       statusEl.innerHTML = '<span class="text-danger">Browser tidak mendukung GPS</span>';
       return;
     }
-    statusEl.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Mengambil lokasi GPS...';
-    navigator.geolocation.getCurrentPosition(function(pos) {
+
+    if (gpsWatchId !== null) {
+      navigator.geolocation.clearWatch(gpsWatchId);
+      gpsWatchId = null;
+    }
+    bestAccuracy = Infinity;
+    bestFix = null;
+
+    statusEl.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Mengunci lokasi GPS real-time...';
+    detailEl.textContent = 'Pastikan GPS/Lokasi perangkat aktif. Sistem otomatis memilih sinyal paling akurat.';
+
+    gpsWatchId = navigator.geolocation.watchPosition(function(pos) {
       const lat = pos.coords.latitude;
       const lng = pos.coords.longitude;
-      document.getElementById('op-gps-lat').value = lat.toFixed(7);
-      document.getElementById('op-gps-lng').value = lng.toFixed(7);
+      const acc = typeof pos.coords.accuracy === 'number' ? pos.coords.accuracy : 9999;
 
-      if (shopHasCoords) {
-        lastDist = haversineMeters(lat, lng, Number(shopLat), Number(shopLng));
-        const ok = lastDist <= shopRad;
-        statusEl.innerHTML = ok
-          ? '<span class="text-success"><i class="fas fa-check-circle mr-1"></i> Dalam Radius (' + lastDist + ' m)</span>'
-          : '<span class="text-danger"><i class="fas fa-times-circle mr-1"></i> Di Luar Radius (' + lastDist + ' m &gt; ' + shopRad + ' m)</span>';
-        detailEl.textContent = 'Koordinat Anda: ' + lat.toFixed(6) + ', ' + lng.toFixed(6);
-      } else {
-        statusEl.innerHTML = '<span class="text-warning"><i class="fas fa-exclamation-triangle mr-1"></i> GPS Terbaca (Titik Pertashop belum diset)</span>';
-        detailEl.textContent = 'Koordinat Anda: ' + lat.toFixed(6) + ', ' + lng.toFixed(6);
+      // Update jika akurasi lebih baik, atau sudah akurat (<= 30m) dan bergerak/terbaru
+      if (!bestFix || acc <= bestAccuracy || acc <= 30) {
+        bestAccuracy = Math.min(bestAccuracy, acc);
+        bestFix = { lat, lng, acc };
+        applyGpsPosition(lat, lng, acc);
       }
-      updateRadiusGuard();
     }, function(err) {
-      statusEl.innerHTML = '<span class="text-danger"><i class="fas fa-exclamation-circle mr-1"></i> GPS Gagal: ' + err.message + '</span>';
-      detailEl.textContent = 'Aktifkan izin lokasi di browser lalu klik Refresh GPS.';
-    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+      if (!bestFix) {
+        statusEl.innerHTML = '<span class="text-danger"><i class="fas fa-exclamation-circle mr-1"></i> GPS Gagal: ' + err.message + '</span>';
+        detailEl.textContent = 'Aktifkan izin lokasi & GPS Akurasi Tinggi di perangkat lalu klik Refresh GPS.';
+      }
+    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
   };
 
   document.getElementById('op-presensi-status')?.addEventListener('change', updateRadiusGuard);
