@@ -227,6 +227,10 @@ class DailyReport extends Model
 
     public function getStokAkhirAktualAttribute()
     {
+        if (!empty($this->attributes['is_rain_pending_stik'])) {
+            return round(floatval($this->stok_akhir_teoritis), 3);
+        }
+
         $stik = floatval($this->attributes['stik_akhir'] ?? 0);
         if ($stik > 200) {
             return round($stik, 3);

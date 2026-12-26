@@ -311,8 +311,25 @@
                             </div>
                         </div>
 
+                        @if(!empty($isRainOptionShop))
                         <div class="form-group row">
-                            <label for="stik_akhir" class="col-sm-4 col-form-label">Stik Akhir</label>
+                            <label class="col-sm-4 col-form-label">Kondisi Cuaca / Hujan <span class="ux-badge-manual ml-1">Opsi Khusus</span></label>
+                            <div class="col-sm-8">
+                                <div class="alert alert-info py-2 px-3 mb-0" style="border-radius: 10px;">
+                                    <div class="custom-control custom-checkbox">
+                                        <input type="checkbox" class="custom-control-input" id="is_rain_pending_stik" name="is_rain_pending_stik" value="1" {{ old('is_rain_pending_stik', $dailyReport->is_rain_pending_stik) ? 'checked' : '' }}>
+                                        <label class="custom-control-label font-weight-bold" for="is_rain_pending_stik" style="cursor: pointer;">
+                                            <i class="fas fa-cloud-rain mr-1"></i> Hari ini sedang hujan (gunakan Stok Teoritis sementara)
+                                        </label>
+                                    </div>
+                                    <small class="d-block mt-1 text-dark">Lepas centang ini lalu isi <strong>Stik Akhir (cm)</strong> aktual untuk menyelesaikan laporan susulan hujan.</small>
+                                </div>
+                            </div>
+                        </div>
+                        @endif
+
+                        <div class="form-group row" id="row_stik_akhir">
+                            <label for="stik_akhir" class="col-sm-4 col-form-label">Stik Akhir <span class="ux-badge-manual ml-1">Isi Manual</span></label>
                             <div class="col-sm-8">
                                 <div class="input-group">
                                     <input type="text" inputmode="decimal" class="form-control comma-decimal-input @error('stik_akhir') is-invalid @enderror"
@@ -718,13 +735,14 @@
                 const stok_akhir_teoritis = stok_awal + penerimaan - volume_penjualan;
                 $('#stok_akhir_teoritis').val(stok_akhir_teoritis.toFixed(2));
 
+                const isRainMode = $('#is_rain_pending_stik').is(':checked');
                 const stik_akhir = parseCommaNumber($('#stik_akhir').val());
                 const skala = {{ $dailyReport->shop->skala }};
-                const stok_akhir_aktual = stik_akhir * skala;
-                $('#stok_akhir_aktual').val(stok_akhir_aktual);
+                const stok_akhir_aktual = isRainMode ? stok_akhir_teoritis : (stik_akhir * skala);
+                $('#stok_akhir_aktual').val(stok_akhir_aktual.toFixed(3));
 
-                const losses_gain = stok_akhir_aktual - stok_akhir_teoritis;
-                $('#losses_gain').val(losses_gain.toFixed(2));
+                const losses_gain = isRainMode ? 0 : (stok_akhir_aktual - stok_akhir_teoritis);
+                $('#losses_gain').val(losses_gain.toFixed(3));
 
                 // Recalculate spendings dynamically
                 let total_spendings = 0;
@@ -821,6 +839,15 @@
                 }
                 updateTotals();
             }
+
+            function toggleRainModeEdit() {
+                const isRain = $('#is_rain_pending_stik').is(':checked');
+                $('#stik_akhir').prop('disabled', isRain).prop('required', !isRain);
+                $('#row_stik_akhir').css('opacity', isRain ? '0.55' : '1');
+                updateTotals();
+            }
+            $('#is_rain_pending_stik').on('change', toggleRainModeEdit);
+            toggleRainModeEdit();
 
             // Trigger initial calculation
             updateTotals();

@@ -117,14 +117,14 @@
                                 </div>
                                 <input type="hidden" id="filter_shop_id" value="{{ Auth::user()->operator?->shop_id ?? '' }}">
                             </div>
-                        @elseif(Auth::user()->role == 'admin')
+                        @elseif(Auth::user()->role == 'admin' && $shops->count() <= 1)
                             <div class="col-12 col-sm-6 col-lg-3 mb-2">
                                 <label class="small font-weight-bold text-muted mb-1">Cabang / Pertashop</label>
                                 <div class="form-control bg-light text-truncate font-weight-bold" style="border: 1px solid #ced4da;">
                                     <i class="fa fa-store-alt text-primary mr-1"></i>
-                                    {{ (Auth::user()->admin?->shop?->kode ?? '') . ' ' . (Auth::user()->admin?->shop?->nama ?? '') }}
+                                    {{ ($shops->first()?->kode ?? '') . ' ' . ($shops->first()?->nama ?? '') }}
                                 </div>
-                                <input type="hidden" id="filter_shop_id" value="{{ Auth::user()->admin?->shop_id ?? '' }}">
+                                <input type="hidden" id="filter_shop_id" value="{{ $shops->first()?->id ?? '' }}">
                             </div>
                         @else
                             <div class="col-12 col-sm-6 col-lg-3 mb-2">
@@ -202,8 +202,10 @@
                         <h3 class="card-title font-weight-bold mb-0 text-dark">
                             <i class="fa fa-table text-secondary mr-1"></i> Rekapitulasi Data Operasional Harian
                         </h3>
-                        @if (Auth::user()->role == 'operator')
-                            <a href="{{ route('daily-reports.create') }}" class="btn btn-sm btn-primary font-weight-bold shadow-sm">
+                        @if (in_array(Auth::user()->role, ['operator', 'admin', 'super-admin', 'super_admin', 'superadmin'], true))
+                            <a id="btn-create-daily-report"
+                               href="{{ route('daily-reports.create', isset($selectedShopId) && $selectedShopId ? ['shop_id' => $selectedShopId] : []) }}"
+                               class="btn btn-sm btn-primary font-weight-bold shadow-sm">
                                 <i class="fa fa-plus mr-1"></i> Tambah Laporan Harian
                             </a>
                         @endif
@@ -443,6 +445,7 @@
                         render: function(data, type, row) {
                             if (type === 'display') {
                                 const map = {
+                                    'terkirim':  ['success',   'Terkirim'],
                                     'draft':     ['secondary', 'Draft'],
                                     'imported':  ['info',      'Diimpor'],
                                     'validated': ['primary',   'Tervalidasi'],
@@ -580,6 +583,12 @@
             // Ganti Cabang / Pertashop
             $('#filter_shop_id').on('change', function() {
                 updateExportLinks();
+                const createBtn = document.getElementById('btn-create-daily-report');
+                if (createBtn) {
+                    const baseCreateUrl = "{{ route('daily-reports.create') }}";
+                    const sid = $(this).val();
+                    createBtn.href = sid ? (baseCreateUrl + '?shop_id=' + encodeURIComponent(sid)) : baseCreateUrl;
+                }
                 dataTable.ajax.reload();
             });
 
@@ -597,6 +606,39 @@
 
                 updateExportLinks();
                 dataTable.ajax.reload();
+            });
+
+            // Handler Request Edit Stik (Susulan Hujan)
+            $('#table').on('click', '.btn-request-rain-edit', function() {
+                var id = $(this).data('id');
+                Swal.fire({
+                    title: 'Ajukan Edit Stik Akhir (Hujan)?',
+                    input: 'text',
+                    inputLabel: 'Catatan untuk Admin / Super Admin (opsional)',
+                    inputPlaceholder: 'Contoh: Cuaca sudah cerah, siap input stik akhir.',
+                    showCancelButton: true,
+                    confirmButtonColor: '#d97706',
+                    confirmButtonText: 'Kirim Request Edit',
+                    cancelButtonText: 'Batal'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        $.ajax({
+                            type: 'POST',
+                            url: "{{ url('') }}" + "/daily-reports/" + id + "/request-rain-edit",
+                            data: {
+                                _token: "{{ csrf_token() }}",
+                                catatan: result.value || ''
+                            },
+                            success: function(response) {
+                                dataTable.ajax.reload();
+                                Swal.fire('Terkirim!', response.message, 'success');
+                            },
+                            error: function(xhr) {
+                                Swal.fire('Gagal!', xhr.responseJSON?.message || 'Tidak dapat mengirim request.', 'error');
+                            }
+                        });
+                    }
+                });
             });
 
             // Handler Hapus Laporan

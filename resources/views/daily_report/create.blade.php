@@ -381,8 +381,25 @@
                             </div>
                         </div>
 
+                        @if(!empty($isRainOptionShop))
                         <div class="form-group row">
-                            <label for="stik_akhir" class="col-sm-4 col-form-label">Stik Akhir</label>
+                            <label class="col-sm-4 col-form-label">Kondisi Cuaca / Hujan <span class="ux-badge-manual ml-1">Opsi Khusus</span></label>
+                            <div class="col-sm-8">
+                                <div class="alert alert-info py-2 px-3 mb-0" style="border-radius: 10px;">
+                                    <div class="custom-control custom-checkbox">
+                                        <input type="checkbox" class="custom-control-input" id="is_rain_pending_stik" name="is_rain_pending_stik" value="1" {{ old('is_rain_pending_stik') ? 'checked' : '' }}>
+                                        <label class="custom-control-label font-weight-bold" for="is_rain_pending_stik" style="cursor: pointer;">
+                                            <i class="fas fa-cloud-rain mr-1"></i> Hari ini sedang hujan (gunakan Stok Teoritis sementara)
+                                        </label>
+                                    </div>
+                                    <small class="d-block mt-1 text-dark">Jika dicentang, pengukuran Stik Akhir dilewati sementara dan Stok Akhir Aktual disamakan dengan Stok Teoritis. Besok saat tidak hujan, ajukan Request Edit ke Admin/Super Admin.</small>
+                                </div>
+                            </div>
+                        </div>
+                        @endif
+
+                        <div class="form-group row" id="row_stik_akhir">
+                            <label for="stik_akhir" class="col-sm-4 col-form-label">Stik Akhir <span class="ux-badge-manual ml-1">Isi Manual</span></label>
                             <div class="col-sm-8">
                                 <div class="input-group">
                                     <input type="text" inputmode="decimal" class="form-control comma-decimal-input @error('stik_akhir') is-invalid @enderror"
@@ -823,14 +840,15 @@
                 const stok_akhir_teoritis = stok_awal + penerimaan - volume_penjualan;
                 $('#stok_akhir_teoritis').val(stok_akhir_teoritis.toFixed(3));
 
+                const isRainMode = $('#is_rain_pending_stik').is(':checked');
                 const rawStikAkhir = ($('#stik_akhir').val() || '').toString().trim();
                 const hasStikAkhir = rawStikAkhir !== '';
                 const stik_akhir = parseCommaNumber(rawStikAkhir);
                 const skala = {{ $shop->skala }};
-                const stok_akhir_aktual = hasStikAkhir ? (stik_akhir * skala) : 0;
+                const stok_akhir_aktual = isRainMode ? stok_akhir_teoritis : (hasStikAkhir ? (stik_akhir * skala) : 0);
                 $('#stok_akhir_aktual').val(stok_akhir_aktual.toFixed(3));
 
-                const losses_gain = hasStikAkhir ? (stok_akhir_aktual - stok_akhir_teoritis) : 0;
+                const losses_gain = isRainMode ? 0 : (hasStikAkhir ? (stok_akhir_aktual - stok_akhir_teoritis) : 0);
                 $('#losses_gain').val(losses_gain.toFixed(3));
 
                 // Recalculate spendings dynamically
@@ -912,6 +930,20 @@
             $(document).on('input', '.spending-input, .setoran-input', function() {
                 updateTotals();
             });
+
+            function toggleRainMode() {
+                const isRain = $('#is_rain_pending_stik').is(':checked');
+                $('#stik_akhir').prop('disabled', isRain).prop('required', !isRain);
+                $('#foto_stik').prop('disabled', isRain);
+                if (isRain) {
+                    $('#row_stik_akhir').css('opacity', '0.55');
+                } else {
+                    $('#row_stik_akhir').css('opacity', '1');
+                }
+                updateTotals();
+            }
+            $('#is_rain_pending_stik').on('change', toggleRainMode);
+            toggleRainMode();
 
             // Trigger initial calculation
             updateTotals();

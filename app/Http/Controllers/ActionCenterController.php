@@ -7,6 +7,7 @@ use App\Models\DailyReport;
 use App\Models\EmployeeLoan;
 use App\Models\ShiftSwap;
 use App\Models\Shop;
+use App\Models\ShortfallSettlement;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -58,6 +59,42 @@ class ActionCenterController extends Controller
             $shortfallReports = $shortfallQuery->values();
         }
 
+        // 3b. Ringkasan Akumulasi Kurang Setoran per Operator Bulan Ini + Keputusan Admin/Super Admin
+        ShortfallSettlement::ensureSchema();
+        $curMonth = (int) now()->month;
+        $curYear = (int) now()->year;
+        $settlements = ShortfallSettlement::where('bulan', $curMonth)
+            ->where('tahun', $curYear)
+            ->when($shopId, fn($q) => $q->where('shop_id', $shopId))
+            ->get()
+            ->keyBy(fn($s) => $s->shop_id . '_' . $s->operator_id);
+
+        $operatorShortfalls = $shortfallReports
+            ->filter(fn($dr) => !empty($dr->operator_id))
+            ->groupBy(fn($dr) => $dr->shop_id . '_' . $dr->operator_id)
+            ->map(function ($rows) use ($settlements) {
+                $first = $rows->first();
+                $key = $first->shop_id . '_' . $first->operator_id;
+                $totalKurang = (float) $rows->sum(fn($r) => abs((float) $r->selisih_setoran));
+                $settlement = $settlements->get($key);
+                $resolved = ShortfallSettlement::resolveCalculation($totalKurang, $settlement);
+
+                return [
+                    'shop_id'              => (int) $first->shop_id,
+                    'shop_nama'            => $first->shop?->nama ?? '-',
+                    'operator_id'          => (int) $first->operator_id,
+                    'operator_nama'        => $first->operator?->user?->name ?? 'Operator #' . $first->operator_id,
+                    'total_kurang_setoran' => $totalKurang,
+                    'metode'               => $resolved['metode'],
+                    'metode_label'         => $resolved['metode_label'],
+                    'potongan_gaji'        => $resolved['potongan_gaji'],
+                    'nominal_cicilan'      => $resolved['nominal_cicilan'],
+                    'estimasi_bulan'       => $resolved['estimasi_bulan'],
+                    'catatan'              => $resolved['catatan'],
+                ];
+            })
+            ->values();
+
         // 4. Employee Loans Pending Approval
         $loanQuery = EmployeeLoan::with(['operator.user', 'operator.shop'])
             ->where('status', 'pending');
@@ -67,7 +104,16 @@ class ActionCenterController extends Controller
         }
         $pendingLoans = $loanQuery->latest()->get();
 
-        $totalActionItems = $pendingSwaps->count() + $unverifiedReports->count() + $shortfallReports->count() + $pendingLoans->count();
+        // 4b. Permintaan Edit Stik Akhir (Susulan Hujan)
+        $rainQuery = DailyReport::with(['shop', 'operator.user'])
+            ->where('is_rain_pending_stik', true)
+            ->whereNotNull('rain_edit_requested_at');
+        if ($shopId) {
+            $rainQuery->where('shop_id', $shopId);
+        }
+        $rainEditRequests = $rainQuery->orderBy('rain_edit_requested_at', 'desc')->get();
+
+        $totalActionItems = $pendingSwaps->count() + $unverifiedReports->count() + $shortfallReports->count() + $pendingLoans->count() + $rainEditRequests->count();
         $initialActivityLogs = $this->buildActivityLogPayload($request, $user, $shopId);
 
         return view('action_center.index', compact(
@@ -76,10 +122,61 @@ class ActionCenterController extends Controller
             'pendingSwaps',
             'unverifiedReports',
             'shortfallReports',
+            'operatorShortfalls',
+            'curMonth',
+            'curYear',
             'pendingLoans',
+            'rainEditRequests',
             'totalActionItems',
             'initialActivityLogs'
         ));
+    }
+
+    /**
+     * Simpan keputusan Admin/Super Admin terkait penyelesaian Kurang Setoran operator.
+     */
+    public function saveShortfallSettlement(Request $request)
+    {
+        $user = Auth::user();
+        if (!in_array($user?->role, ['super-admin', 'super_admin', 'superadmin', 'admin'], true)) {
+            abort(403, 'Hanya Admin atau Super Admin yang dapat mengatur penyelesaian kurang setoran.');
+        }
+
+        $validated = $request->validate([
+            'shop_id'         => 'required|exists:shops,id',
+            'operator_id'     => 'required|exists:operators,id',
+            'bulan'           => 'required|integer|min:1|max:12',
+            'tahun'           => 'required|integer|min:2020|max:2100',
+            'metode'          => 'required|in:menunggu_keputusan,cicil_gaji,potong_langsung,lainnya',
+            'nominal_cicilan' => 'nullable|numeric|min:0',
+            'catatan'         => 'nullable|string|max:500',
+        ]);
+
+        if ($user->role === 'admin') {
+            $this->ensureAdminOwnsShop((int) $validated['shop_id']);
+        }
+
+        if ($validated['metode'] === ShortfallSettlement::METODE_CICIL && floatval($validated['nominal_cicilan'] ?? 0) <= 0) {
+            return back()->with('error', 'Nominal cicilan per bulan wajib lebih dari Rp 0 jika memilih metode Dicicil dari Gaji.');
+        }
+
+        ShortfallSettlement::ensureSchema();
+        ShortfallSettlement::updateOrCreate(
+            [
+                'shop_id'     => (int) $validated['shop_id'],
+                'operator_id' => (int) $validated['operator_id'],
+                'bulan'       => (int) $validated['bulan'],
+                'tahun'       => (int) $validated['tahun'],
+            ],
+            [
+                'metode'          => $validated['metode'],
+                'nominal_cicilan' => $validated['metode'] === ShortfallSettlement::METODE_CICIL ? floatval($validated['nominal_cicilan'] ?? 0) : 0,
+                'catatan'         => $validated['catatan'] ?? null,
+                'updated_by'      => $user->id,
+            ]
+        );
+
+        return back()->with('success', 'Keputusan penyelesaian kurang setoran operator berhasil disimpan.');
     }
 
     /**
@@ -97,7 +194,12 @@ class ActionCenterController extends Controller
     private function resolveScopedShopId(Request $request, $user): ?int
     {
         if ($user->role === 'admin') {
-            return $user->admin?->shop_id ? (int) $user->admin->shop_id : null;
+            $adminShopIds = $this->getAdminShopIds();
+            if ($request->filled('shop_id')) {
+                $this->ensureAdminOwnsShop((int) $request->shop_id);
+                return (int) $request->shop_id;
+            }
+            return !empty($adminShopIds) ? (int) $adminShopIds[0] : null;
         }
 
         if ($request->filled('shop_id') && in_array($user->role, ['super-admin', 'super_admin'], true)) {

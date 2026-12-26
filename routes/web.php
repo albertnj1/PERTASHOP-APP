@@ -62,6 +62,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
     Route::get('daily-reports/export-excel', [DailyReportController::class, 'exportExcel'])->name('daily-reports.export-excel');
     Route::get('daily-reports/export-pdf', [DailyReportController::class, 'exportPdf'])->name('daily-reports.export-pdf');
+    Route::post('daily-reports/{dailyReport}/request-rain-edit', [DailyReportController::class, 'requestRainEdit'])->name('daily-reports.request-rain-edit');
 
     // ── Pemantauan Laporan Harian Super Admin (Template Rekap Harian Excel) ─────
     Route::middleware('role:super-admin')->group(function () {
@@ -217,6 +218,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         // Pusat Tindakan (Action Center)
         Route::get('action-center', [\App\Http\Controllers\ActionCenterController::class, 'index'])->name('action-center.index');
         Route::get('action-center/activity-logs', [\App\Http\Controllers\ActionCenterController::class, 'activityLogs'])->name('action-center.activity-logs');
+        Route::post('action-center/shortfall-settlement', [\App\Http\Controllers\ActionCenterController::class, 'saveShortfallSettlement'])->name('action-center.shortfall-settlement');
     });
 
     // ── Master Pusat, Investor, Backdate Edit, & Penggajian (Khusus Super Admin) ──
@@ -236,6 +238,8 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::post('backdate-excel-files/upload-multi', [\App\Http\Controllers\BackdateExcelFileController::class, 'storeMulti'])->name('backdate-excel-files.upload-multi');
         Route::post('backdate-excel-files/recalculate-balances', [\App\Http\Controllers\BackdateExcelFileController::class, 'recalculateBalances'])->name('backdate-excel-files.recalculate-balances');
         Route::get('backdate-excel-files/diag-log', [\App\Http\Controllers\BackdateExcelFileController::class, 'diagLog'])->name('backdate-excel-files.diag-log');
+        Route::get('system-logs', [\App\Http\Controllers\SystemLogController::class, 'index'])->name('system-logs.index');
+        Route::post('system-logs/clear', [\App\Http\Controllers\SystemLogController::class, 'clear'])->name('system-logs.clear');
         Route::delete('backdate-excel-files/delete-all', [\App\Http\Controllers\BackdateExcelFileController::class, 'deleteAll'])->name('backdate-excel-files.delete-all');
         Route::post('backdate-excel-files/restore-all', [\App\Http\Controllers\BackdateExcelFileController::class, 'restoreAll'])->name('backdate-excel-files.restore-all');
         Route::delete('backdate-excel-files/empty-trash', [\App\Http\Controllers\BackdateExcelFileController::class, 'emptyTrash'])->name('backdate-excel-files.empty-trash');
@@ -273,105 +277,123 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         // ────────────────────────────────────────────────────────────────────
     });
 
-    Route::post('/investors/{investor}/add-investment', [InvestorController::class, 'addInvestment'])->name('investors.add-investment');
+    Route::middleware('role:super-admin,super_admin,superadmin')->group(function () {
+        Route::match(['post', 'patch'], '/corporations/{corporation}/toggle-status', [CorporationController::class, 'toggleStatus'])->name('corporations.toggle-status');
+    });
 
-    Route::get('/capital-recaps', [CapitalRecapController::class, 'index'])->name('capital-recaps.index');
-    Route::post('/capital-recaps/recalculate/{shop}', [CapitalRecapController::class, 'recalculate'])->name('capital-recaps.recalculate');
-    Route::get('/capital-recaps/import', [CapitalRecapController::class, 'importForm'])->name('capital-recaps.import');
-    Route::post('/capital-recaps/import', [CapitalRecapController::class, 'importStore'])->name('capital-recaps.import.store');
+    Route::middleware('role:super-admin,super_admin,superadmin,admin')->group(function () {
+        Route::post('/investors/{investor}/add-investment', [InvestorController::class, 'addInvestment'])->name('investors.add-investment');
 
-    Route::match(['post', 'patch'], '/operators/{operator}/toggle-status', [OperatorController::class, 'toggleStatus'])->name('operators.toggle-status');
-    Route::match(['post', 'patch'], '/investors/{investor}/toggle-status', [InvestorController::class, 'toggleStatus'])->name('investors.toggle-status');
-    Route::match(['post', 'patch'], '/shops/{shop}/toggle-status', [ShopController::class, 'toggleStatus'])->name('shops.toggle-status');
-    Route::match(['post', 'patch'], '/corporations/{corporation}/toggle-status', [CorporationController::class, 'toggleStatus'])->name('corporations.toggle-status');
+        Route::get('/capital-recaps', [CapitalRecapController::class, 'index'])->name('capital-recaps.index');
+        Route::post('/capital-recaps/recalculate/{shop}', [CapitalRecapController::class, 'recalculate'])->name('capital-recaps.recalculate');
+        Route::get('/capital-recaps/import', [CapitalRecapController::class, 'importForm'])->name('capital-recaps.import');
+        Route::post('/capital-recaps/import', [CapitalRecapController::class, 'importStore'])->name('capital-recaps.import.store');
 
-    // Generic API Status Toggle
-    Route::match(['post', 'patch'], '/api/toggle-status/{type}/{id}', function (Request $request, $type, $id) {
-        if (\Illuminate\Support\Facades\Auth::user()?->role === 'investor') {
-            abort(403, 'Investor hanya memiliki akses lihat (read-only).');
-        }
+        Route::match(['post', 'patch'], '/operators/{operator}/toggle-status', [OperatorController::class, 'toggleStatus'])->name('operators.toggle-status');
+        Route::match(['post', 'patch'], '/investors/{investor}/toggle-status', [InvestorController::class, 'toggleStatus'])->name('investors.toggle-status');
+        Route::match(['post', 'patch'], '/shops/{shop}/toggle-status', [ShopController::class, 'toggleStatus'])->name('shops.toggle-status');
 
-        $isActive = $request->input('is_active');
-        $model = null;
+        // Generic API Status Toggle
+        Route::match(['post', 'patch'], '/api/toggle-status/{type}/{id}', function (\Illuminate\Http\Request $request, $type, $id) {
+            $authUser = \Illuminate\Support\Facades\Auth::user();
+            if (!in_array($authUser?->role, ['super-admin', 'super_admin', 'superadmin', 'admin'], true)) {
+                abort(403, 'Anda tidak memiliki hak akses untuk mengubah status.');
+            }
+            $isBranchAdmin = $authUser?->role === 'admin';
+            $adminShopIds = $isBranchAdmin && $authUser->admin ? $authUser->admin->getShopIds() : [];
 
-        switch ($type) {
-            case 'investors':
-            case 'investor':
-                $model = \App\Models\Investor::findOrFail($id);
-                $model->is_active = $isActive !== null ? (bool) $isActive : !$model->is_active;
-                $model->save();
-                if ($model->user) {
-                    $model->user->is_active = $model->is_active;
-                    $model->user->save();
-                }
-                break;
+            $isActive = $request->input('is_active');
+            $model = null;
 
-            case 'shops':
-            case 'pertashops':
-            case 'shop':
-                $model = \App\Models\Shop::findOrFail($id);
-                $model->is_active = $isActive !== null ? (bool) $isActive : !$model->is_active;
-                $model->save();
-                break;
+            switch ($type) {
+                case 'investors':
+                case 'investor':
+                    $model = \App\Models\Investor::findOrFail($id);
+                    if ($isBranchAdmin && (empty($adminShopIds) || !$model->shops()->whereIn('shops.id', $adminShopIds)->exists())) {
+                        abort(403, 'Anda tidak memiliki akses ke investor cabang lain.');
+                    }
+                    $model->is_active = $isActive !== null ? (bool) $isActive : !$model->is_active;
+                    $model->save();
+                    if ($model->user) {
+                        $model->user->is_active = $model->is_active;
+                        $model->user->save();
+                    }
+                    break;
 
-            case 'corporations':
-            case 'badan_usaha':
-            case 'corporation':
-                $model = \App\Models\Corporation::findOrFail($id);
-                $model->is_active = $isActive !== null ? (bool) $isActive : !$model->is_active;
-                $model->save();
-                break;
+                case 'shops':
+                case 'pertashops':
+                case 'shop':
+                    $model = \App\Models\Shop::findOrFail($id);
+                    if ($isBranchAdmin && !in_array((int) $model->id, $adminShopIds, true)) {
+                        abort(403, 'Anda tidak memiliki akses ke Pertashop ini.');
+                    }
+                    $model->is_active = $isActive !== null ? (bool) $isActive : !$model->is_active;
+                    $model->save();
+                    break;
 
-            case 'operators':
-            case 'operator':
-                $model = \App\Models\Operator::findOrFail($id);
-                $model->is_active = $isActive !== null ? (bool) $isActive : !$model->is_active;
-                $model->save();
-                if ($model->user) {
-                    $model->user->is_active = $model->is_active;
-                    $model->user->save();
-                }
-                break;
+                case 'corporations':
+                case 'badan_usaha':
+                case 'corporation':
+                    if ($isBranchAdmin) {
+                        abort(403, 'Hanya Super Admin yang dapat mengubah status Badan Usaha.');
+                    }
+                    $model = \App\Models\Corporation::findOrFail($id);
+                    $model->is_active = $isActive !== null ? (bool) $isActive : !$model->is_active;
+                    $model->save();
+                    break;
 
-            default:
-                return response()->json(['error' => 'Invalid model type'], 400);
-        }
+                case 'operators':
+                case 'operator':
+                    $model = \App\Models\Operator::findOrFail($id);
+                    if ($isBranchAdmin && !in_array((int) $model->shop_id, $adminShopIds, true)) {
+                        abort(403, 'Anda tidak memiliki akses ke operator cabang lain.');
+                    }
+                    $model->is_active = $isActive !== null ? (bool) $isActive : !$model->is_active;
+                    $model->save();
+                    if ($model->user) {
+                        $model->user->is_active = $model->is_active;
+                        $model->user->save();
+                    }
+                    break;
 
-        return response()->json([
-            'status' => 'success',
-            'is_active' => (bool) $model->is_active,
-            'message' => 'Status berhasil diperbarui'
-        ]);
-    })->name('api.toggle-status');
+                default:
+                    return response()->json(['error' => 'Invalid model type'], 400);
+            }
 
-    Route::match(['put', 'patch'], '/operators/{operator}/update-credentials', [OperatorController::class, 'updateCredentials'])->name('operators.update-credentials');
-    Route::match(['put', 'patch'], '/investors/{investor}/update-credentials', [InvestorController::class, 'updateCredentials'])->name('investors.update-credentials');
-
-    Route::get('/shops/{shop}/investors', [ShopController::class, 'investor'])->name('shops.investors');
-    Route::post('/shops/{shop}/investors', [ShopController::class, 'investorStore'])->name('shops.investors.store');
-    Route::put('/shops/{shop}/investors', [ShopController::class, 'investorUpdate'])->name('shops.investors.update');
-    Route::delete('/shops/{shop}/investors', [ShopController::class, 'investorDestroy'])->name('shops.investors.destroy');
-    Route::get('/shops/{shop}/modal-details', [ShopController::class, 'getModalDetails'])->name('shops.modal-details');
-
-
-
-    Route::get('/price-audit-logs', function () {
-        $logs = \App\Models\PriceAuditLog::with(['user', 'shop'])
-            ->orderBy('created_at', 'desc')
-            ->get()
-            ->map(fn($l) => [
-                'id' => $l->id,
-                'user' => $l->user?->name ?? '—',
-                'shop' => $l->shop?->nama ?? 'Global',
-                'action' => $l->action,
-                'harga_beli_lama' => $l->harga_beli_lama,
-                'harga_jual_lama' => $l->harga_jual_lama,
-                'harga_beli_baru' => $l->harga_beli_baru,
-                'harga_jual_baru' => $l->harga_jual_baru,
-                'created_at' => $l->created_at,
+            return response()->json([
+                'status' => 'success',
+                'is_active' => (bool) $model->is_active,
+                'message' => 'Status berhasil diperbarui'
             ]);
-        return response()->json($logs);
-    })->name('price-audit-logs.index');
+        })->name('api.toggle-status');
+
+        Route::match(['put', 'patch'], '/operators/{operator}/update-credentials', [OperatorController::class, 'updateCredentials'])->name('operators.update-credentials');
+        Route::match(['put', 'patch'], '/investors/{investor}/update-credentials', [InvestorController::class, 'updateCredentials'])->name('investors.update-credentials');
+
+        Route::get('/shops/{shop}/investors', [ShopController::class, 'investor'])->name('shops.investors');
+        Route::post('/shops/{shop}/investors', [ShopController::class, 'investorStore'])->name('shops.investors.store');
+        Route::put('/shops/{shop}/investors', [ShopController::class, 'investorUpdate'])->name('shops.investors.update');
+        Route::delete('/shops/{shop}/investors', [ShopController::class, 'investorDestroy'])->name('shops.investors.destroy');
+        Route::get('/shops/{shop}/modal-details', [ShopController::class, 'getModalDetails'])->name('shops.modal-details');
+
+        Route::get('/price-audit-logs', function () {
+            $logs = \App\Models\PriceAuditLog::with(['user', 'shop'])
+                ->orderBy('created_at', 'desc')
+                ->get()
+                ->map(fn($l) => [
+                    'id' => $l->id,
+                    'user' => $l->user?->name ?? '—',
+                    'shop' => $l->shop?->nama ?? 'Global',
+                    'action' => $l->action,
+                    'harga_beli_lama' => $l->harga_beli_lama,
+                    'harga_jual_lama' => $l->harga_jual_lama,
+                    'harga_beli_baru' => $l->harga_beli_baru,
+                    'harga_jual_baru' => $l->harga_jual_baru,
+                    'created_at' => $l->created_at,
+                ]);
+            return response()->json($logs);
+        })->name('price-audit-logs.index');
+    });
 
     // Dashboard: get active prices per outlet for admin form
     Route::get('/dashboard/prices', function () {
@@ -594,6 +616,18 @@ Route::get('/migrasi-server', function () {
         \App\Http\Controllers\DailyReportController::ensureDailyReportSchema();
         \App\Http\Controllers\ShiftScheduleController::ensureShiftScheduleSchema();
         \App\Http\Controllers\PayrollSystemController::ensurePayrollSchema();
+        if (\Illuminate\Support\Facades\Schema::hasColumn('daily_reports', 'status_lifecycle')) {
+            $fixedDraftCount = \Illuminate\Support\Facades\DB::table('daily_reports')
+                ->where(function ($q) {
+                    $q->whereNull('status_lifecycle')
+                      ->orWhere('status_lifecycle', '')
+                      ->orWhere('status_lifecycle', 'draft');
+                })
+                ->update(['status_lifecycle' => 'terkirim']);
+            if ($fixedDraftCount > 0) {
+                $log[] = "{$fixedDraftCount} laporan harian lama berstatus 'draft' berhasil diselaraskan menjadi 'terkirim'.";
+            }
+        }
         $log[] = "Skema tabel pertashop, laporan harian (setor_tunai/qris/transfer), shift, dan penggajian berhasil dipastikan.";
     } catch (\Throwable $e) {
         $log[] = "Catatan skema penggajian: " . $e->getMessage();
@@ -660,6 +694,16 @@ Route::get('/migrasi-server', function () {
             $log[] = "PHP OPcache berhasil di-reset.";
         }
         $log[] = "Cache framework (config, route, view, optimize) berhasil dibersihkan total.";
+
+        $pdfViewPath = resource_path('views/pdf/daily_reports_export.blade.php');
+        if (is_file($pdfViewPath)) {
+            $pdfViewContent = file_get_contents($pdfViewPath);
+            if (strpos($pdfViewContent, '&ell;') !== false) {
+                $log[] = "PERINGATAN: File views/pdf/daily_reports_export.blade.php di server masih versi LAMA (masih mengandung '&ell;' -> '?'). Pastikan upload & ekstrak sal_pertashop_update.zip terbaru di folder utama Laravel.";
+            } else {
+                $log[] = "Template PDF Laporan Harian: TERBARU (satuan L aktif, bebas '?').";
+            }
+        }
     } catch (\Throwable $e) {
         $log[] = "Catatan clear cache: " . $e->getMessage();
     }

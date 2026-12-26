@@ -220,6 +220,43 @@
       </table>
     </div>
   </div>
+
+  @if(isset($rainEditRequests) && $rainEditRequests->count() > 0)
+  {{-- 4b. Permintaan Edit Stik Akhir (Susulan Hujan) --}}
+  <div class="panel mt-3 mb-0">
+    <div class="panel-head">
+      <div class="panel-title"><i class="fas fa-cloud-sun text-warning mr-1"></i> Permintaan Edit Stik Akhir - Hujan ({{ $rainEditRequests->count() }})</div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead>
+          <tr style="background: var(--page-bg);">
+            <th style="font-size: 11px; text-transform: uppercase; color: var(--muted);">Tanggal Laporan</th>
+            <th style="font-size: 11px; text-transform: uppercase; color: var(--muted);">Outlet</th>
+            <th style="font-size: 11px; text-transform: uppercase; color: var(--muted);">Operator</th>
+            <th style="font-size: 11px; text-transform: uppercase; color: var(--muted);">Catatan</th>
+            <th class="text-center" style="font-size: 11px; text-transform: uppercase; color: var(--muted);">Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach($rainEditRequests as $req)
+          <tr>
+            <td style="font-size: 13px;">{{ $req->report_date ? $req->report_date->format('d/m/Y') : $req->created_at->format('d/m/Y') }}</td>
+            <td style="font-size: 13px;"><span class="status-pill" style="background:#e2e8f0; color:#475569;">{{ $req->shop?->nama }}</span></td>
+            <td style="font-size: 13px;">{{ $req->operator?->user?->name ?? '-' }}</td>
+            <td style="font-size: 12.5px; color: #475569;">{{ $req->rain_edit_request_note ?: '-' }}</td>
+            <td class="text-center">
+              <a href="{{ route('daily-reports.edit', $req->id) }}" class="btn btn-sm btn-warning font-weight-bold" style="border-radius: 6px; font-size: 11px; padding: 4px 10px;">
+                <i class="fas fa-edit mr-1"></i> Input Stik Akhir
+              </a>
+            </td>
+          </tr>
+          @endforeach
+        </tbody>
+      </table>
+    </div>
+  </div>
+  @endif
 </div>
 
 {{-- Panel Log Aktivitas Sistem (Read-Only, Real-Time Polling Ringan) --}}

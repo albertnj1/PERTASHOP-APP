@@ -120,6 +120,15 @@ class DailyReportController extends Controller
                         $button .= '<span class="badge badge-info mr-1" title="Data dari Arsip Historis" style="font-size: 11px; padding: 4px 8px;"><i class="fa fa-history mr-1"></i>Arsip</span>';
                     }
 
+                    if ($row->is_rain_pending_stik) {
+                        $button .= '<span class="badge badge-info mr-1" title="Stik akhir sementara pakai stok teoritis karena hujan"><i class="fas fa-cloud-rain mr-1"></i>Pending Stik (Hujan)</span>';
+                        if ($row->rain_edit_requested_at) {
+                            $button .= '<span class="badge badge-warning mr-1" title="Menunggu Admin / Super Admin mengedit stik akhir"><i class="fas fa-clock mr-1"></i>Request Edit Terkirim</span>';
+                        } elseif (Auth::user()->role == 'operator' && $row->operator_id === Auth::user()->operator?->id) {
+                            $button .= '<button type="button" class="btn btn-sm btn-warning mr-1 btn-request-rain-edit" data-id="' . $row->id . '" title="Ajukan Edit Stik Akhir (Susulan Hujan)"><i class="fas fa-paper-plane mr-1"></i>Request Edit</button>';
+                        }
+                    }
+
                     if (Auth::user()->role == 'operator') {
                         $lastRow = $data->first();
                         if ($row->sumber_data !== 'import_excel_arsip' && $row->id === $lastRow?->id && $row->operator_id === Auth::user()->operator?->id) {
@@ -495,10 +504,13 @@ class DailyReportController extends Controller
             ->orderBy('tanggal', 'asc')
             ->get();
 
+        $isRainOptionShop = $this->isRainOptionShop($shop);
+
         return view('daily_report.create', compact(
             'harga', 'shop', 'shops', 'operators', 'operator_id', 'selectedDate',
             'totalisator_awal', 'stik_awal', 'belum_disetorkan', 'prices',
-            'todayPriceChanges', 'pendingPurchases', 'pendingSoTrips', 'kolektans', 'unpaidReceivables'
+            'todayPriceChanges', 'pendingPurchases', 'pendingSoTrips', 'kolektans', 'unpaidReceivables',
+            'isRainOptionShop'
         ));
     }
 
@@ -584,7 +596,7 @@ class DailyReportController extends Controller
             'totalisator_awal' => 'required|numeric',
             'totalisator_akhir' => 'required|numeric',
             'stik_awal' => 'required|numeric',
-            'stik_akhir' => 'required|numeric',
+            'stik_akhir' => $request->boolean('is_rain_pending_stik') ? 'nullable|numeric' : 'required|numeric',
             'foto_stik' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
             'test_pump_volume' => 'nullable|numeric',
             'penerimaan_volume' => 'nullable|numeric',
@@ -634,6 +646,16 @@ class DailyReportController extends Controller
         }
         $validated['shop_id'] = $shop_id;
         $validated['operator_id'] = $operator_id;
+
+        $targetShopForRain = Shop::find($shop_id);
+        $isRainPendingStik = $this->isRainOptionShop($targetShopForRain) && $request->boolean('is_rain_pending_stik');
+        if (!$isRainPendingStik && ($validated['stik_akhir'] === null || $validated['stik_akhir'] === '')) {
+            return back()->withErrors(['stik_akhir' => 'Stik akhir wajib diisi jika tidak sedang hujan.'])->withInput();
+        }
+        $validated['is_rain_pending_stik'] = $isRainPendingStik;
+        if ($isRainPendingStik) {
+            $validated['stik_akhir'] = floatval($validated['stik_akhir'] ?? 0);
+        }
 
         $validated['test_pump_volume'] = floatval($request->input('test_pump_volume', 0));
         $validated['penerimaan_volume'] = floatval($request->input('penerimaan_volume', 0));
@@ -957,7 +979,9 @@ class DailyReportController extends Controller
             ->orderBy('estimated_delivery_date')
             ->get();
 
-        return view('daily_report.edit', compact('dailyReport', 'prices', 'spendings', 'kolektans', 'unpaidReceivables', 'existingReceivable', 'existingPayment', 'linkedSoTrips', 'pendingSoTrips'));
+        $isRainOptionShop = $this->isRainOptionShop($dailyReport->shop);
+
+        return view('daily_report.edit', compact('dailyReport', 'prices', 'spendings', 'kolektans', 'unpaidReceivables', 'existingReceivable', 'existingPayment', 'linkedSoTrips', 'pendingSoTrips', 'isRainOptionShop'));
     }
 
     /**
@@ -975,11 +999,13 @@ class DailyReportController extends Controller
             'required' => ':attribute wajib diisi.',
         ];
 
+        $isRainAllowed = $this->isRainOptionShop($dailyReport->shop) && $request->boolean('is_rain_pending_stik');
+
         $validated = $request->validate([
             'totalisator_awal' => 'required|numeric',
             'totalisator_akhir' => 'required|numeric',
             'stik_awal' => 'required|numeric',
-            'stik_akhir' => 'required|numeric',
+            'stik_akhir' => $isRainAllowed ? 'nullable|numeric' : 'required|numeric',
             'test_pump_volume' => 'nullable|numeric',
             'penerimaan_volume' => 'nullable|numeric',
             'setor_tunai' => 'nullable|numeric',
@@ -1040,6 +1066,15 @@ class DailyReportController extends Controller
         $validated['disetorkan'] = $validated['setor_tunai'] + $validated['setor_qris'] + $validated['setor_transfer'] + $validated['setor_kolektan'];
         $validated['hutang_bakulan'] = floatval($request->input('hutang_bakulan', 0));
         $validated['pelunasan_bakulan'] = floatval($request->input('pelunasan_bakulan', 0));
+        if ($isRainAllowed) {
+            $validated['is_rain_pending_stik'] = true;
+            $validated['stik_akhir'] = floatval($validated['stik_akhir'] ?? 0);
+        } else {
+            // Begitu diedit dengan stik akhir aktual, hapus status pending hujan & request edit
+            $validated['is_rain_pending_stik'] = false;
+            $validated['rain_edit_requested_at'] = null;
+            $validated['rain_edit_request_note'] = null;
+        }
 
         $reportDateOnly = $dailyReport->report_date ? $dailyReport->report_date->format('Y-m-d') : Carbon::parse($reportDate)->toDateString();
 
@@ -1445,9 +1480,73 @@ class DailyReportController extends Controller
                     }
                 });
             }
+            if (!isset($existing['is_rain_pending_stik']) || !isset($existing['rain_edit_requested_at']) || !isset($existing['rain_edit_request_note'])) {
+                \Illuminate\Support\Facades\Schema::table('daily_reports', function ($table) use ($existing) {
+                    if (!isset($existing['is_rain_pending_stik'])) {
+                        $table->boolean('is_rain_pending_stik')->default(false);
+                    }
+                    if (!isset($existing['rain_edit_requested_at'])) {
+                        $table->timestamp('rain_edit_requested_at')->nullable();
+                    }
+                    if (!isset($existing['rain_edit_request_note'])) {
+                        $table->string('rain_edit_request_note', 500)->nullable();
+                    }
+                });
+            }
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::error('Gagal ensureDailyReportSchema: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Opsi "Hari ini sedang hujan" hanya untuk outlet Pageralang dan Kalibenda.
+     */
+    private function isRainOptionShop(?Shop $shop): bool
+    {
+        if (!$shop) {
+            return false;
+        }
+        $nama = strtolower(trim((string) ($shop->nama ?? '')));
+        return str_contains($nama, 'pageralang') || str_contains($nama, 'kalibenda');
+    }
+
+    /**
+     * Operator mengajukan request edit stik akhir ke Admin/Super Admin khusus untuk laporan yang sebelumnya memilih Pending Stik (Hujan).
+     */
+    public function requestRainEdit(Request $request, DailyReport $dailyReport)
+    {
+        self::ensureDailyReportSchema();
+
+        if (!$dailyReport->is_rain_pending_stik) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'message' => 'Request edit hanya tersedia untuk laporan yang sebelumnya memilih opsi hujan (Pending Stik).'
+                ], 422);
+            }
+            return back()->with('error', 'Request edit hanya tersedia untuk laporan yang sebelumnya memilih opsi hujan (Pending Stik).');
+        }
+
+        $user = Auth::user();
+        if ($user?->role === 'operator' && (int) $dailyReport->operator_id !== (int) $user->operator?->id) {
+            abort(403, 'Anda hanya dapat mengajukan edit untuk laporan Anda sendiri.');
+        }
+
+        $validated = $request->validate([
+            'catatan' => 'nullable|string|max:500',
+        ]);
+
+        $dailyReport->update([
+            'rain_edit_requested_at' => now(),
+            'rain_edit_request_note' => $validated['catatan'] ?? 'Sudah tidak hujan, mohon izin edit stik akhir.',
+        ]);
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'message' => 'Request edit stik akhir (susulan hujan) berhasil dikirim ke Admin / Super Admin.'
+            ]);
+        }
+
+        return back()->with('success', 'Request edit stik akhir (susulan hujan) berhasil dikirim ke Admin / Super Admin.');
     }
 
     /**
