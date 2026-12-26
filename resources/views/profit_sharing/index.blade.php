@@ -135,8 +135,6 @@
                 });
             });
 
-            console.log(columns);
-
             var dataTable = $('#table').DataTable({
                 processing: true,
                 serverSide: true,
