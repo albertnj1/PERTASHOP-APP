@@ -40,7 +40,7 @@
 
                         </div>
                         
-                        @if (Auth::user()->role == 'operator' || Auth::user()->role == 'admin')
+                        @if (in_array(Auth::user()->role, ['operator', 'admin', 'super-admin', 'super_admin', 'superadmin']))
                             <button class="btn btn-primary btn-add"><i class="fa fa-plus mr-2"></i>Tambah
                                 Pengeluaran</button>
                         @endif
@@ -70,6 +70,22 @@
                 </div>
                 <form id="form_spending" action="{{ route('spendings.store') }}" method="POST">
                     <div class="modal-body">
+                        <div class="ux-guide-banner mb-3">
+                            <span class="font-weight-bold text-dark"><i class="fas fa-info-circle text-primary mr-1"></i>Panduan:</span>
+                            <span><span class="ux-badge-manual"><i class="fas fa-pen"></i> Isi Manual</span> = Pilih cabang/tanggal/kategori &amp; ketik nominal (contoh: <code>53.000</code>)</span>
+                        </div>
+                        @if (in_array(Auth::user()->role, ['super-admin', 'super_admin', 'superadmin']) || (Auth::user()->role == 'admin' && $shops->count() > 1))
+                        <div class="form-group row">
+                            <label for="modal_shop_id" class="col-sm-4 col-form-label">Cabang Pertashop <span class="text-danger">*</span></label>
+                            <div class="col-sm-8">
+                                <select name="shop_id" id="modal_shop_id" class="form-control" required>
+                                    @foreach ($shops as $shop)
+                                        <option value="{{ $shop->id }}">{{ $shop->kode . ' - ' . $shop->nama }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                        @endif
                         <div class="form-group row">
                             <label for="created_at" class="col-sm-4 col-form-label">Tanggal</label>
                             <div class="col-sm-8">
@@ -300,6 +316,9 @@
                 $('#form_spending').attr('action', "{{ route('spendings.store') }}");
                 $('#form_spending').attr('method', "POST");
                 $('#form_spending').trigger('reset');
+                if ($('#modal_shop_id').length && $('select[name=shop_id]').length) {
+                    $('#modal_shop_id').val($('select[name=shop_id]').first().val());
+                }
                 $('#wrapperKeteranganLain').hide();
                 $('#keterangan').removeAttr('required').val('');
             });
@@ -316,6 +335,9 @@
                         $('#form_spending').attr('action', "{{ url('') }}" +
                             "/spendings/" + id);
                         $('#form_spending').attr('method', "PUT");
+                        if ($('#modal_shop_id').length && response.spending.shop_id) {
+                            $('#modal_shop_id').val(response.spending.shop_id);
+                        }
                         $('#spending_category_id').val(response.spending.spending_category_id);
                         $('#keterangan').val(response.spending.keterangan);
                         var rawJumlah = Math.round(parseFloat(response.spending.jumlah) || 0);
