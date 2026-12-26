@@ -263,7 +263,11 @@ class DashboardController extends Controller
             }
 
             // --- Kolektan & Belum Disetor ---
-            $latest_report = \App\Models\DailyReport::where('shop_id', $shop->id)->latest()->first();
+            $latest_report = \App\Models\DailyReport::where('shop_id', $shop->id)
+                ->orderByRaw('COALESCE(report_date, DATE(created_at)) DESC')
+                ->orderBy('created_at', 'desc')
+                ->orderBy('id', 'desc')
+                ->first();
             $summary['belum_disetorkan'] = $latest_report ? ($latest_report->running_balance_setoran ?? $latest_report->belum_disetorkan) : 0;
 
             $summary['total_setor_kolektan'] = \App\Models\DailyReport::where('shop_id', $shop->id)

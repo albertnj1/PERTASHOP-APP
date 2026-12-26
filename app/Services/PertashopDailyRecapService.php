@@ -43,19 +43,18 @@ class PertashopDailyRecapService
                   });
             })
             ->with(['spendings.spendingCategory', 'deposits.category', 'operator.user', 'testPumps', 'incomings'])
-            ->orderBy('report_date', 'asc')
+            ->orderByRaw('COALESCE(report_date, DATE(created_at)) ASC')
             ->orderBy('created_at', 'asc')
+            ->orderBy('id', 'asc')
             ->get();
 
-        // Indeks laporan berdasarkan nomor hari (1..daysInMonth)
+        // Kelompokkan semua laporan berdasarkan nomor hari (1..daysInMonth) agar multi-shift pada hari yang sama teragregasi utuh
         $reportsByDay = [];
         $reportIds = [];
         foreach ($dailyReports as $report) {
             $rDate = $report->report_date ? Carbon::parse($report->report_date) : Carbon::parse($report->created_at);
             $dayNum = $rDate->day;
-            if (!isset($reportsByDay[$dayNum])) {
-                $reportsByDay[$dayNum] = $report;
-            }
+            $reportsByDay[$dayNum][] = $report;
             $reportIds[] = $report->id;
         }
 
@@ -73,10 +72,12 @@ class PertashopDailyRecapService
         // Tentukan apakah ada hari yang inputnya diedit, dan temukan hari pertama yang diedit untuk efek kaskade
         $firstEditedDay = null;
         if (!empty($editedReportIds)) {
-            foreach ($reportsByDay as $dayNum => $rep) {
-                if (in_array($rep->id, $editedReportIds)) {
-                    if ($firstEditedDay === null || $dayNum < $firstEditedDay) {
-                        $firstEditedDay = $dayNum;
+            foreach ($reportsByDay as $dayNum => $dayList) {
+                foreach ($dayList as $rep) {
+                    if (in_array($rep->id, $editedReportIds)) {
+                        if ($firstEditedDay === null || $dayNum < $firstEditedDay) {
+                            $firstEditedDay = $dayNum;
+                        }
                     }
                 }
             }
@@ -102,24 +103,28 @@ class PertashopDailyRecapService
             $monthIndo = $bulanIndo[$month] ?? $currentDate->format('F');
             $formattedDate = sprintf('%s, %02d %s %d', $dayIndo, $d, $monthIndo, $year);
 
-            $hasReport = isset($reportsByDay[$d]);
+            $dayReports = collect($reportsByDay[$d] ?? []);
+            $hasReport = $dayReports->isNotEmpty();
+            /** @var DailyReport|null $firstReport */
+            $firstReport = $dayReports->first();
+            /** @var DailyReport|null $lastReport */
+            $lastReport = $dayReports->last();
             /** @var DailyReport|null $report */
-            $report = $hasReport ? $reportsByDay[$d] : null;
+            $report = $lastReport;
 
             if ($hasReport) {
                 $reportedCount++;
             }
 
-            // D: Totalisator Awal
-            // Jika hari 1 dan ada report->totalisator_awal, gunakan. Kalau tidak, pakai running
-            if ($hasReport && floatval($report->totalisator_awal) > 0) {
-                $totAwal = floatval($report->totalisator_awal);
+            // D: Totalisator Awal (dari shift pertama hari itu)
+            if ($hasReport && floatval($firstReport->totalisator_awal) > 0) {
+                $totAwal = floatval($firstReport->totalisator_awal);
             } else {
                 $totAwal = $runningTotalisator;
             }
 
-            // E: Totalisator Akhir
-            $totAkhir = $hasReport ? floatval($report->totalisator_akhir) : $totAwal;
+            // E: Totalisator Akhir (dari shift terakhir hari itu)
+            $totAkhir = $hasReport ? floatval($lastReport->totalisator_akhir) : $totAwal;
 
             // F: Penjualan Teoritis Volume = E - D
             $teoritisVol = max(0.0, $totAkhir - $totAwal);
@@ -127,14 +132,14 @@ class PertashopDailyRecapService
             // G: Penjualan Teoritis Rupiah = F * harga_jual
             $teoritisRp = $teoritisVol * $params['harga_jual'];
 
-            // H: Test Pump Volume
-            $testPumpVol = $hasReport ? floatval($report->test_pump) : 0.0;
+            // H: Test Pump Volume (akumulasi seluruh shift hari itu)
+            $testPumpVol = $hasReport ? $dayReports->sum(fn ($r) => floatval($r->test_pump)) : 0.0;
 
             // I: Test Pump Rupiah = H * harga_jual
             $testPumpRp = $testPumpVol * $params['harga_jual'];
 
-            // J: Kirim Gerai / BBM Keluar Lain Volume
-            $bbmKeluarLainVol = $hasReport ? floatval($report->bbm_keluar_lain ?? 0) : 0.0;
+            // J: Kirim Gerai / BBM Keluar Lain Volume (akumulasi seluruh shift hari itu)
+            $bbmKeluarLainVol = $hasReport ? $dayReports->sum(fn ($r) => floatval($r->bbm_keluar_lain ?? 0)) : 0.0;
 
             // K: Kirim Gerai Rupiah = J * harga_kirim
             $bbmKeluarLainRp = $bbmKeluarLainVol * $params['harga_kirim'];
@@ -145,35 +150,34 @@ class PertashopDailyRecapService
             // M: Aktual Penjualan Rupiah = L * harga_jual
             $aktualRp = $aktualVol * $params['harga_jual'];
 
-            // N: Stok Awal
-            if ($hasReport && floatval($report->stok_awal) > 0) {
-                $stokAwalRow = floatval($report->stok_awal);
+            // N: Stok Awal (dari shift pertama hari itu)
+            if ($hasReport && floatval($firstReport->stok_awal) > 0) {
+                $stokAwalRow = floatval($firstReport->stok_awal);
             } else {
                 $stokAwalRow = $runningStok;
             }
 
-            // O: Pembelian BBM
+            // O: Pembelian BBM & P: Terima BBM (akumulasi seluruh shift hari itu)
             $pembelianBbm = 0.0;
-            // P: Terima BBM
-            $terimaBbm = $hasReport ? floatval($report->penerimaan) : 0.0;
+            $terimaBbm = $hasReport ? $dayReports->sum(fn ($r) => floatval($r->penerimaan)) : 0.0;
 
             if ($hasReport) {
-                // Pembelian dari incoming / purchase jika ada
-                if ($report->incomings->isNotEmpty()) {
-                    $pembelianBbm = floatval($report->incomings->sum('volume'));
-                } elseif ($terimaBbm > 0) {
-                    $pembelianBbm = $terimaBbm;
-                }
+                $pembelianBbm = $dayReports->sum(function ($r) {
+                    if ($r->incomings->isNotEmpty()) {
+                        return floatval($r->incomings->sum('volume'));
+                    }
+                    return floatval($r->penerimaan);
+                });
             }
 
             // Q: Stok Teoritis = N + P - J - L (sesuai rumus Excel: Stok Awal + Terima BBM - BBM Keluar Lain - Penjualan Aktual)
             $stokTeoritis = $stokAwalRow + $terimaBbm - $bbmKeluarLainVol - $aktualVol;
 
-            // R: Stok Aktual CM & S: Stok Aktual Volume
+            // R: Stok Aktual CM & S: Stok Aktual Volume (dari stik akhir shift terakhir hari itu)
             // Jika belum ada laporan ($hasReport = false), jangan dianggap tangki 0 cm (yang memicu kerugian semu sebesar isi tangki).
             // Tanpa laporan, losses/gain adalah 0 (Pas), dan stok akhir membawa stok teoritis ke hari berikutnya.
             if ($hasReport) {
-                $stokAktualCm = floatval($report->stik_akhir ?? 0);
+                $stokAktualCm = floatval($lastReport->stik_akhir ?? 0);
                 $stokAktualVol = $stokAktualCm * $params['koefisien_tangki'];
                 $lossesGainLiter = $stokAktualVol - $stokTeoritis;
                 $lossesGainRp = $lossesGainLiter * $params['harga_beli_pertamina'];
@@ -210,28 +214,30 @@ class PertashopDailyRecapService
             $lainLain      = 0.0;
             $keteranganLain = '';
 
-            if ($hasReport && $report->spendings->isNotEmpty()) {
-                foreach ($report->spendings as $sp) {
-                    $catName = strtolower(($sp->spendingCategory && $sp->spendingCategory->nama) ? $sp->spendingCategory->nama : '');
-                    $amt = floatval($sp->jumlah);
-                    if (str_contains($catName, 'bongkar')) {
-                        $ongkosBongkar += $amt;
-                    } elseif (str_contains($catName, 'transfer')) {
-                        $biayaTransfer += $amt;
-                    } elseif (str_contains($catName, 'atk') || str_contains($catName, 'fotocopy')) {
-                        $fotocopyAtk += $amt;
-                    } elseif (str_contains($catName, 'listrik')) {
-                        $listrik += $amt;
-                    } elseif (str_contains($catName, 'air')) {
-                        $airBersih += $amt;
-                    } elseif (str_contains($catName, 'cashback')) {
-                        $cashback += $amt;
-                    } elseif (str_contains($catName, 'internet') || str_contains($catName, 'wifi')) {
-                        $internet += $amt;
-                    } else {
-                        $lainLain += $amt;
-                        if (!empty($sp->keterangan)) {
-                            $keteranganLain .= ($keteranganLain ? '; ' : '') . $sp->keterangan;
+            if ($hasReport) {
+                foreach ($dayReports as $repItem) {
+                    foreach ($repItem->spendings as $sp) {
+                        $catName = strtolower(($sp->spendingCategory && $sp->spendingCategory->nama) ? $sp->spendingCategory->nama : '');
+                        $amt = floatval($sp->jumlah);
+                        if (str_contains($catName, 'bongkar')) {
+                            $ongkosBongkar += $amt;
+                        } elseif (str_contains($catName, 'transfer')) {
+                            $biayaTransfer += $amt;
+                        } elseif (str_contains($catName, 'atk') || str_contains($catName, 'fotocopy')) {
+                            $fotocopyAtk += $amt;
+                        } elseif (str_contains($catName, 'listrik')) {
+                            $listrik += $amt;
+                        } elseif (str_contains($catName, 'air')) {
+                            $airBersih += $amt;
+                        } elseif (str_contains($catName, 'cashback')) {
+                            $cashback += $amt;
+                        } elseif (str_contains($catName, 'internet') || str_contains($catName, 'wifi')) {
+                            $internet += $amt;
+                        } else {
+                            $lainLain += $amt;
+                            if (!empty($sp->keterangan)) {
+                                $keteranganLain .= ($keteranganLain ? '; ' : '') . $sp->keterangan;
+                            }
                         }
                     }
                 }
@@ -252,22 +258,24 @@ class PertashopDailyRecapService
             $setoranTransferOperator = 0.0;
 
             if ($hasReport) {
-                if ($report->deposits->isNotEmpty()) {
-                    foreach ($report->deposits as $dep) {
-                        $destName = strtolower(($dep->category && $dep->category->nama) ? $dep->category->nama : '');
-                        $amt = floatval($dep->jumlah);
-                        if (str_contains($destName, 'qris')) {
-                            $setoranQrisBri += $amt;
-                        } elseif (str_contains($destName, 'transfer')) {
-                            $setoranTransferOperator += $amt;
-                        } else {
-                            $setoranBri += $amt;
+                foreach ($dayReports as $repItem) {
+                    if ($repItem->deposits->isNotEmpty()) {
+                        foreach ($repItem->deposits as $dep) {
+                            $destName = strtolower(($dep->category && $dep->category->nama) ? $dep->category->nama : '');
+                            $amt = floatval($dep->jumlah);
+                            if (str_contains($destName, 'qris')) {
+                                $setoranQrisBri += $amt;
+                            } elseif (str_contains($destName, 'transfer')) {
+                                $setoranTransferOperator += $amt;
+                            } else {
+                                $setoranBri += $amt;
+                            }
                         }
+                    } else {
+                        $setoranBri += floatval($repItem->setor_tunai ?? $repItem->disetorkan ?? 0);
+                        $setoranQrisBri += floatval($repItem->setor_qris ?? 0);
+                        $setoranTransferOperator += floatval($repItem->setor_transfer ?? 0);
                     }
-                } else {
-                    $setoranBri = floatval($report->setor_tunai ?? $report->disetorkan ?? 0);
-                    $setoranQrisBri = floatval($report->setor_qris ?? 0);
-                    $setoranTransferOperator = floatval($report->setor_transfer ?? 0);
                 }
             }
 
@@ -322,7 +330,7 @@ class PertashopDailyRecapService
                 ? $shiftSchedule->operator_id 
                 : (($report && $report->operator_id) ? $report->operator_id : null);
 
-            $isInputEdited = $hasReport && in_array($report->id, $editedReportIds);
+            $isInputEdited = $hasReport && $dayReports->contains(fn ($r) => in_array($r->id, $editedReportIds));
             $isCascadeAffected = !$isInputEdited && ($firstEditedDay !== null && $d > $firstEditedDay);
 
             $rows[$d] = [
