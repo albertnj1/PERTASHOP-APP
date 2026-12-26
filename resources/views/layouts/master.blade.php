@@ -1330,6 +1330,29 @@
             });
         }, true);
 
+        // Global double-submit guard untuk form mutasi (POST/PUT/PATCH/DELETE) yang lolos validasi
+        document.addEventListener('submit', function (e) {
+            if (e.defaultPrevented) return;
+            var form = e.target;
+            if (!form || form.id === 'logout-form' || form.dataset.allowResubmit === '1') return;
+            var method = (form.getAttribute('method') || 'GET').toUpperCase();
+            if (method === 'GET') return;
+            var btn = form.querySelector('button[type="submit"], input[type="submit"]');
+            if (btn && !btn.disabled) {
+                var origHtml = btn.innerHTML;
+                btn.disabled = true;
+                if (btn.tagName === 'BUTTON') {
+                    btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Memproses...';
+                }
+                setTimeout(function () {
+                    btn.disabled = false;
+                    if (btn.tagName === 'BUTTON') {
+                        btn.innerHTML = origHtml;
+                    }
+                }, 6000);
+            }
+        }, false);
+
         // Global paste sanitizer untuk semua input angka (baik type="number" maupun [data-indo-num])
         document.addEventListener('paste', function (e) {
             var el = e.target;
