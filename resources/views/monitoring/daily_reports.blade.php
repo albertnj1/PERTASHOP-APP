@@ -6,9 +6,19 @@
             border-radius: 10px;
             box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
             border: 1px solid #e2e8f0;
+            max-width: 100%;
+            min-width: 0;
+        }
+
+        #monitoringTabsContent,
+        #monitoringTabsContent > .tab-pane {
+            max-width: 100%;
+            min-width: 0;
         }
 
         .table-rekap-container {
+            width: 100%;
+            max-width: 100%;
             max-height: 720px;
             overflow-x: auto;
             overflow-y: auto;
@@ -224,6 +234,14 @@
                         </a>
                     @endif
 
+                    @if(in_array(Auth::user()->role, ['super-admin', 'super_admin', 'superadmin', 'admin'], true))
+                        <a href="{{ route('daily-reports.create', ['shop_id' => $selectedShopId]) }}"
+                            class="btn btn-primary btn-sm shadow-sm font-weight-bold mr-1"
+                            title="Buat Laporan Harian (misal jika operator lupa input kemarin)">
+                            <i class="fas fa-plus mr-1"></i> Buat Laporan Harian
+                        </a>
+                    @endif
+
                     <button type="button" class="btn btn-outline-secondary btn-sm shadow-sm" id="btnManualRefresh"
                         onclick="triggerRefresh()" title="Segarkan Data">
                         <i class="fas fa-sync-alt"></i>
@@ -411,9 +429,6 @@
                             </div>
                         </div>
                     </div>
-                            </div>
-                        </div>
-                    </div>
                 </div>
 
                 {{-- DYNAMIC TABS NAVIGATION --}}
@@ -453,8 +468,7 @@
                             </div>
                             <div class="card-body p-0">
                                 <div class="table-rekap-container">
-                                    <div class="table-responsive">
-<table class="table-rekap w-100" id="tableRekapHarian">
+                                    <table class="table-rekap w-100" id="tableRekapHarian">
                                         <thead>
                                             {{-- Baris Judul 1 (Multi-level) --}}
                                             <tr>
@@ -824,7 +838,7 @@
                                                     {{ number_format($avg['G36_avg_rupiah'], 0, ',', '.') }}
                                                 </td>
                                                 <td colspan="7" class="text-right font-weight-bold">Total Seluruh Setoran
-                                                    (AL+AM+AN):</td>
+                                                    (Tunai + QRIS + Transfer):</td>
                                                 <td colspan="6" class="font-weight-bold text-success">Rp
                                                     {{ number_format($avg['AL36_total_disetor'], 0, ',', '.') }}
                                                 </td>
@@ -835,11 +849,11 @@
                                             </tr>
                                             <tr class="row-extra">
                                                 <td colspan="11" class="sticky-col-3 text-right font-weight-bold">Selisih
-                                                    Setoran dg Kewajiban (AJ36 = AL - AJ35):</td>
+                                                    Setoran dg Kewajiban:</td>
                                                 <td colspan="7"
                                                     class="font-weight-bold {{ $avg['AJ36_selisih_disetor'] < 0 ? 'text-danger' : 'text-success' }}">
                                                     Rp {{ number_format($avg['AJ36_selisih_disetor'], 0, ',', '.') }}
-                                                    (Harus sama dengan AP35)
+                                                    (Harus sama dengan Saldo Belum Disetor)
                                                 </td>
                                                 <td colspan="6" class="text-right font-weight-bold">Pecahan 2.000 L:</td>
                                                 <td colspan="6">Beli: {{ number_format($avg['O39_pembelian_2kl'], 0) }} ℓ |
@@ -866,7 +880,6 @@
                                             @endforeach
                                         </tbody>
                                     </table>
-</div>
                                 </div>
                             </div>
                         </div>
@@ -1073,12 +1086,64 @@
 
 @push('scripts')
     <script>
-        let lastKnownTimestamp = null;
+        let lastKnownTimestamp = @json($initialTimestamp ?? 'empty');
         let isPollingActive = true;
+        let isRefreshingView = false;
         let pollingIntervalMs = 15000; // 15 detik
 
         function triggerRefresh() {
             fetchLatestData(true);
+        }
+
+        function refreshTablesInPlace() {
+            if (isRefreshingView) return;
+            isRefreshingView = true;
+
+            const activeTabLink = document.querySelector('#monitoringTabs .nav-link.active');
+            const activeTabId = activeTabLink ? activeTabLink.id : 'tab-recap-link';
+            const tableContainer = document.querySelector('.table-rekap-container');
+            const prevScrollTop = tableContainer ? tableContainer.scrollTop : 0;
+            const prevScrollLeft = tableContainer ? tableContainer.scrollLeft : 0;
+
+            fetch(window.location.href, {
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'text/html'
+                }
+            })
+                .then(res => res.text())
+                .then(html => {
+                    const doc = new DOMParser().parseFromString(html, 'text/html');
+
+                    const newTabsContent = doc.getElementById('monitoringTabsContent');
+                    const curTabsContent = document.getElementById('monitoringTabsContent');
+                    if (newTabsContent && curTabsContent) {
+                        curTabsContent.innerHTML = newTabsContent.innerHTML;
+                    }
+
+                    const newDailyBadge = doc.querySelector('#tab-daily-link .badge');
+                    const curDailyBadge = document.querySelector('#tab-daily-link .badge');
+                    if (newDailyBadge && curDailyBadge) {
+                        curDailyBadge.textContent = newDailyBadge.textContent;
+                    }
+
+                    // Pulihkan tab aktif & posisi scroll tabel
+                    if (activeTabId === 'tab-daily-link') {
+                        $('#tab-daily-link').tab('show');
+                    } else {
+                        $('#tab-recap-link').tab('show');
+                    }
+
+                    const updatedContainer = document.querySelector('.table-rekap-container');
+                    if (updatedContainer) {
+                        updatedContainer.scrollTop = prevScrollTop;
+                        updatedContainer.scrollLeft = prevScrollLeft;
+                    }
+                })
+                .catch(err => console.warn('Refresh table error:', err))
+                .finally(() => {
+                    isRefreshingView = false;
+                });
         }
 
         function fetchLatestData(force = false) {
@@ -1107,6 +1172,7 @@
                     if (res.has_changes) {
                         lastKnownTimestamp = res.timestamp;
                         updateViewWithData(res.recap);
+                        refreshTablesInPlace();
                     }
                 })
                 .catch(err => console.warn('Polling check error:', err));
