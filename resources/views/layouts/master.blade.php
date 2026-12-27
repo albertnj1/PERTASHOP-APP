@@ -824,11 +824,32 @@
             border-color: #93c5fd;
             background-color: #ffffff;
         }
+        form:has(.ux-guide-banner) input.form-control:not([readonly]):not([disabled]):not([type="hidden"]):not([type="file"]),
+        form:has(.ux-guide-banner) select.form-control:not([disabled]),
+        form:has(.ux-guide-banner) textarea.form-control:not([readonly]):not([disabled]),
+        .ux-form-colored input.form-control:not([readonly]):not([disabled]):not([type="hidden"]):not([type="file"]),
+        .ux-form-colored select.form-control:not([disabled]),
+        .ux-form-colored textarea.form-control:not([readonly]):not([disabled]) {
+            background-color: #eff6ff !important;
+            border: 1.5px solid #60a5fa !important;
+            color: #0f172a;
+            font-weight: 600;
+        }
         input.form-control:not([readonly]):not([disabled]):focus,
         select.form-control:not([disabled]):focus,
         textarea.form-control:not([readonly]):not([disabled]):focus {
             border-color: #2563eb;
             box-shadow: 0 0 0 0.18rem rgba(37, 99, 235, 0.14);
+        }
+        form:has(.ux-guide-banner) input.form-control:not([readonly]):not([disabled]):focus,
+        form:has(.ux-guide-banner) select.form-control:not([disabled]):focus,
+        form:has(.ux-guide-banner) textarea.form-control:not([readonly]):not([disabled]):focus,
+        .ux-form-colored input.form-control:not([readonly]):not([disabled]):focus,
+        .ux-form-colored select.form-control:not([disabled]):focus,
+        .ux-form-colored textarea.form-control:not([readonly]):not([disabled]):focus {
+            background-color: #ffffff !important;
+            border-color: #2563eb !important;
+            box-shadow: 0 0 0 0.2rem rgba(37, 99, 235, 0.18) !important;
         }
         input.form-control[readonly],
         textarea.form-control[readonly] {
@@ -1284,6 +1305,7 @@
             document.querySelectorAll('.ux-guide-banner').forEach(function (banner) {
                 var container = banner.closest('form') || banner.parentElement;
                 if (!container) return;
+                container.classList.add('ux-form-colored');
                 container.querySelectorAll('.form-group').forEach(function (fg) {
                     var label = fg.querySelector('label');
                     var input = fg.querySelector('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), select, textarea');
