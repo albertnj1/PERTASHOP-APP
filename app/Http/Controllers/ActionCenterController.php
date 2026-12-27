@@ -24,6 +24,7 @@ class ActionCenterController extends Controller
     {
         $user = Auth::user();
         AuditLog::ensureSchema();
+        DailyReportController::ensureDailyReportSchema();
         $shopId = $this->resolveScopedShopId($request, $user);
 
         $shops = Shop::all();
@@ -105,13 +106,16 @@ class ActionCenterController extends Controller
         $pendingLoans = $loanQuery->latest()->get();
 
         // 4b. Permintaan Edit Stik Akhir (Susulan Hujan)
-        $rainQuery = DailyReport::with(['shop', 'operator.user'])
-            ->where('is_rain_pending_stik', true)
-            ->whereNotNull('rain_edit_requested_at');
-        if ($shopId) {
-            $rainQuery->where('shop_id', $shopId);
+        $rainEditRequests = collect();
+        if (Schema::hasColumn('daily_reports', 'is_rain_pending_stik') && Schema::hasColumn('daily_reports', 'rain_edit_requested_at')) {
+            $rainQuery = DailyReport::with(['shop', 'operator.user'])
+                ->where('is_rain_pending_stik', true)
+                ->whereNotNull('rain_edit_requested_at');
+            if ($shopId) {
+                $rainQuery->where('shop_id', $shopId);
+            }
+            $rainEditRequests = $rainQuery->orderBy('rain_edit_requested_at', 'desc')->get();
         }
-        $rainEditRequests = $rainQuery->orderBy('rain_edit_requested_at', 'desc')->get();
 
         $totalActionItems = $pendingSwaps->count() + $unverifiedReports->count() + $shortfallReports->count() + $pendingLoans->count() + $rainEditRequests->count();
         $initialActivityLogs = $this->buildActivityLogPayload($request, $user, $shopId);

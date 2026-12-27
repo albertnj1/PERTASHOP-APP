@@ -529,8 +529,8 @@
                                                 <th>Cashback</th>
                                                 <th>Internet</th>
                                                 <th>Lain-lain</th>
-                                                <th>BRI</th>
-                                                <th>QRIS BRI</th>
+                                                <th>Transfer by Admin</th>
+                                                <th>QRIS</th>
                                                 <th>TRANSFER BY OPERATOR</th>
                                                 <th>Status</th>
                                                 <th>Liter</th>

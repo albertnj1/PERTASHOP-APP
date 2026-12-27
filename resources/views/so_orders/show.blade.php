@@ -50,7 +50,13 @@
                                 </tr>
                                 <tr>
                                     <td class="text-muted">Nomor LO</td>
-                                    <td>{{ $soOrder->lo_number }}</td>
+                                    <td>
+                                        @if($soOrder->lo_number)
+                                            {{ $soOrder->lo_number }}
+                                        @else
+                                            <span class="badge badge-warning">Menunggu LO (Depot Maos)</span>
+                                        @endif
+                                    </td>
                                 </tr>
                             </table>
 </div>

@@ -86,8 +86,8 @@ class PurchaseController extends Controller
         $validatedData = $request->validate([
             'purchase_date' => 'required|date',
             'supplier_id' => 'required|numeric',
-            'no_so' => 'required|string',
-            'no_lo' => 'required|string',
+            'no_so' => 'required|string|max:100',
+            'no_lo' => 'nullable|string|max:100',
             'trip' => 'nullable|string',
             'jumlah_kl' => 'required|numeric',
             'delivery_date' => 'nullable|date',
@@ -129,16 +129,16 @@ class PurchaseController extends Controller
         // Remove jumlah_kl because it's not in db
         unset($validatedData['jumlah_kl']);
 
+        $validatedData['no_lo'] = filled($validatedData['no_lo'] ?? null) ? trim($validatedData['no_lo']) : null;
         $validatedData['created_at'] = now();
 
         DB::transaction(function () use ($validatedData) {
             Purchase::create($validatedData);
 
-            // Sinkron otomatis 1x input ke Order SO (1 trip) agar langsung bisa dipilih di Laporan Harian / Penerimaan
+            // Sinkron otomatis 1x input ke Order SO (1 trip) agar langsung bisa dijadwalkan & dipilih di Laporan Harian / Penerimaan
             if (Schema::hasTable('so_orders') && Schema::hasTable('so_order_trips')) {
                 $existsSo = SoOrder::where('shop_id', $validatedData['shop_id'])
                     ->where('so_number', $validatedData['no_so'])
-                    ->where('lo_number', $validatedData['no_lo'])
                     ->exists();
 
                 if (!$existsSo) {
@@ -210,8 +210,8 @@ class PurchaseController extends Controller
         $validatedData = $request->validate([
             'purchase_date' => 'required|date',
             'supplier_id' => 'required|numeric',
-            'no_so' => 'required|string',
-            'no_lo' => 'required|string',
+            'no_so' => 'required|string|max:100',
+            'no_lo' => 'nullable|string|max:100',
             'trip' => 'nullable|string',
             'jumlah_kl' => 'required|numeric',
             'delivery_date' => 'nullable|date',
@@ -247,9 +247,20 @@ class PurchaseController extends Controller
         $validatedData['pajak_pbbkb'] = $total_kotor * (floatval($request->persen_pbbkb) / 100);
         $validatedData['harga_satuan'] = $volume_liter > 0 ? ($total_kotor / $volume_liter) : 0;
         
+        $validatedData['no_lo'] = filled($validatedData['no_lo'] ?? null) ? trim($validatedData['no_lo']) : null;
         unset($validatedData['jumlah_kl']);
 
+        $oldSoNumber = $purchase->no_so;
         $purchase->update($validatedData);
+
+        if (Schema::hasTable('so_orders')) {
+            SoOrder::where('shop_id', $purchase->shop_id)
+                ->where('so_number', $oldSoNumber)
+                ->update([
+                    'so_number' => $purchase->no_so,
+                    'lo_number' => $purchase->no_lo,
+                ]);
+        }
 
         return to_route('purchases.index')->with('success', 'Data pembelian DO berhasil diubah.');
     }

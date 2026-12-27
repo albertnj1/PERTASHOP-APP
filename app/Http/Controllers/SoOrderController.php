@@ -96,7 +96,7 @@ class SoOrderController extends Controller
             'order_date'            => 'required|date',
             'supplier_id'           => 'required|exists:suppliers,id',
             'so_number'             => 'required|string|max:100',
-            'lo_number'             => 'required|string|max:100',
+            'lo_number'             => 'nullable|string|max:100',
             'total_quantity_liter'  => 'required|numeric|min:1',
             'total_amount'          => 'required|numeric|min:0',
             'total_trips'           => 'required|integer|min:1|max:20',
@@ -136,13 +136,15 @@ class SoOrderController extends Controller
             }
         }
 
-        DB::transaction(function () use ($request, $totalOrderVolume, $tripsInput) {
+        $loNumber = filled($request->lo_number) ? trim($request->lo_number) : null;
+
+        DB::transaction(function () use ($request, $totalOrderVolume, $tripsInput, $loNumber) {
             $soOrder = SoOrder::create([
                 'shop_id'              => $request->shop_id,
                 'order_date'           => $request->order_date,
                 'supplier_id'          => $request->supplier_id,
                 'so_number'            => $request->so_number,
-                'lo_number'            => $request->lo_number,
+                'lo_number'            => $loNumber,
                 'total_quantity_liter' => $request->total_quantity_liter,
                 'total_amount'         => $request->total_amount,
                 'total_trips'          => count($tripsInput),
@@ -163,7 +165,6 @@ class SoOrderController extends Controller
             if (Schema::hasTable('purchases')) {
                 $existsPurchase = Purchase::where('shop_id', $request->shop_id)
                     ->where('no_so', $request->so_number)
-                    ->where('no_lo', $request->lo_number)
                     ->exists();
 
                 if (!$existsPurchase) {
@@ -175,7 +176,7 @@ class SoOrderController extends Controller
                         'purchase_date'        => $request->order_date,
                         'delivery_date'        => $request->trips[0]['estimated_delivery_date'] ?? $request->order_date,
                         'no_so'                => $request->so_number,
-                        'no_lo'                => $request->lo_number,
+                        'no_lo'                => $loNumber,
                         'trip'                 => $request->total_trips > 1 ? '1-' . $request->total_trips : '1',
                         'volume'               => $vol,
                         'total_bayar'          => $totalAmount,
@@ -230,7 +231,7 @@ class SoOrderController extends Controller
             'order_date'            => 'required|date',
             'supplier_id'           => 'required|exists:suppliers,id',
             'so_number'             => 'required|string|max:100',
-            'lo_number'             => 'required|string|max:100',
+            'lo_number'             => 'nullable|string|max:100',
             'total_quantity_liter'  => 'required|numeric|min:1',
             'total_amount'          => 'required|numeric|min:0',
             'total_trips'           => 'required|integer|min:1|max:20',
@@ -245,6 +246,9 @@ class SoOrderController extends Controller
 
         $tripsInput = array_values($request->trips);
         $totalOrderVolume = floatval($request->total_quantity_liter);
+
+        $loNumber = filled($request->lo_number) ? trim($request->lo_number) : null;
+        $oldSoNumber = $soOrder->so_number;
 
         if ($receivedCount > 0) {
             $pendingInputs = array_slice($tripsInput, $receivedCount);
@@ -277,17 +281,26 @@ class SoOrderController extends Controller
                 }
             }
 
-            DB::transaction(function () use ($request, $soOrder, $receivedCount, $pendingInputs) {
+            DB::transaction(function () use ($request, $soOrder, $receivedCount, $pendingInputs, $loNumber, $oldSoNumber) {
                 $soOrder->update([
                     'shop_id'              => $request->shop_id,
                     'order_date'           => $request->order_date,
                     'supplier_id'          => $request->supplier_id,
                     'so_number'            => $request->so_number,
-                    'lo_number'            => $request->lo_number,
+                    'lo_number'            => $loNumber,
                     'total_quantity_liter' => $request->total_quantity_liter,
                     'total_amount'         => $request->total_amount,
                     'total_trips'          => $receivedCount + count($pendingInputs),
                 ]);
+
+                if (Schema::hasTable('purchases')) {
+                    Purchase::where('shop_id', $soOrder->shop_id)
+                        ->where('no_so', $oldSoNumber)
+                        ->update([
+                            'no_so' => $request->so_number,
+                            'no_lo' => $loNumber,
+                        ]);
+                }
 
                 $soOrder->trips()->where('status', '!=', 'RECEIVED')->delete();
 
@@ -330,17 +343,26 @@ class SoOrderController extends Controller
             }
         }
 
-        DB::transaction(function () use ($request, $soOrder, $tripsInput) {
+        DB::transaction(function () use ($request, $soOrder, $tripsInput, $loNumber, $oldSoNumber) {
             $soOrder->update([
                 'shop_id'              => $request->shop_id,
                 'order_date'           => $request->order_date,
                 'supplier_id'          => $request->supplier_id,
                 'so_number'            => $request->so_number,
-                'lo_number'            => $request->lo_number,
+                'lo_number'            => $loNumber,
                 'total_quantity_liter' => $request->total_quantity_liter,
                 'total_amount'         => $request->total_amount,
                 'total_trips'          => count($tripsInput),
             ]);
+
+            if (Schema::hasTable('purchases')) {
+                Purchase::where('shop_id', $soOrder->shop_id)
+                    ->where('no_so', $oldSoNumber)
+                    ->update([
+                        'no_so' => $request->so_number,
+                        'no_lo' => $loNumber,
+                    ]);
+            }
 
             // Hapus trips lama & buat ulang
             $soOrder->trips()->delete();

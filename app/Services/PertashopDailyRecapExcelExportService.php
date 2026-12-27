@@ -94,7 +94,7 @@ class PertashopDailyRecapExcelExportService
             'R5' => 'CM', 'S5' => 'Volume (ℓ)',
             'Y5' => 'Ongkos Bongkar', 'Z5' => 'Biaya Transfer', 'AA5' => 'Fotocopy & ATK',
             'AB5' => 'Listrik', 'AC5' => 'Air Bersih', 'AD5' => 'Cashback', 'AE5' => 'Internet', 'AF5' => 'Lain-lain',
-            'AL5' => 'BRI', 'AM5' => 'QRIS BRI', 'AN5' => 'TRANSFER BY OPERATOR',
+            'AL5' => 'TRANSFER BY ADMIN', 'AM5' => 'QRIS', 'AN5' => 'TRANSFER BY OPERATOR',
             'AT5' => 'Status', 'AU5' => 'Liter',
             'AW5' => 'Operator 1', 'AX5' => 'Operator 2',
         ];

@@ -121,7 +121,10 @@
                     title: 'No. LO',
                     data: 'lo_number',
                     name: 'lo_number',
-                    defaultContent: '-'
+                    defaultContent: '-',
+                    render: function(data) {
+                        return data ? data : '<span class="badge badge-warning">Menunggu LO</span>';
+                    }
                 },
                 {
                     title: 'Supplier',
