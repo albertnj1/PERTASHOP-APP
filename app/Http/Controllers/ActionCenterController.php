@@ -64,11 +64,13 @@ class ActionCenterController extends Controller
         ShortfallSettlement::ensureSchema();
         $curMonth = (int) now()->month;
         $curYear = (int) now()->year;
-        $settlements = ShortfallSettlement::where('bulan', $curMonth)
-            ->where('tahun', $curYear)
-            ->when($shopId, fn($q) => $q->where('shop_id', $shopId))
-            ->get()
-            ->keyBy(fn($s) => $s->shop_id . '_' . $s->operator_id);
+        $settlements = Schema::hasTable('shortfall_settlements')
+            ? ShortfallSettlement::where('bulan', $curMonth)
+                ->where('tahun', $curYear)
+                ->when($shopId, fn($q) => $q->where('shop_id', $shopId))
+                ->get()
+                ->keyBy(fn($s) => $s->shop_id . '_' . $s->operator_id)
+            : collect();
 
         $operatorShortfalls = $shortfallReports
             ->filter(fn($dr) => !empty($dr->operator_id))
@@ -221,6 +223,20 @@ class ActionCenterController extends Controller
         [$start, $end, $filterMeta] = $this->resolvePeriodBounds($period, $request);
         $actionFilter = strtoupper((string) $request->input('action', 'ALL'));
         $limit = min(max((int) $request->input('limit', 60), 10), 100);
+
+        if (!Schema::hasTable('audit_logs')) {
+            return [
+                'unchanged'         => false,
+                'period'            => $period,
+                'filters'           => array_merge($filterMeta, ['action' => $actionFilter]),
+                'latest_id'         => 0,
+                'total_count'       => 0,
+                'limit'             => $limit,
+                'server_time'       => now()->format('H:i:s'),
+                'items'             => [],
+                'monthly_breakdown' => [],
+            ];
+        }
 
         $baseQuery = AuditLog::query()
             ->whereBetween('created_at', [$start, $end]);
