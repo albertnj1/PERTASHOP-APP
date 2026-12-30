@@ -374,6 +374,8 @@
 
             @include('payroll._generate_params', ['selectedShop' => $shops->firstWhere('id', $selectedShopId)])
 
+            @include('payroll._operator_selector')
+
             {{-- Card Komponen Tambahan (Modern Accordion Box) --}}
             <div class="p-3 mb-3" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px;">
               <div class="d-flex align-items-center justify-content-between mb-2">
@@ -472,6 +474,14 @@
                   @endif
                 </span>
                 <span class="text-muted ml-2" style="font-size: 12.5px;">({{ $period->shop->nama }})</span>
+                @php
+                  $periodOpNames = $period->details->map(fn($d) => $d->operator?->user?->name)->filter()->values();
+                @endphp
+                <div class="text-muted mt-1" style="font-size: 11.5px;">
+                  <i class="fas fa-users mr-1 text-success"></i>
+                  <strong>{{ $periodOpNames->count() ?: $period->details->count() }} Operator:</strong>
+                  {{ $periodOpNames->isNotEmpty() ? $periodOpNames->implode(', ') : '-' }}
+                </div>
               </div>
               
               <div class="d-flex" style="gap: 6px;">
@@ -958,10 +968,18 @@ document.addEventListener('click', function(e) {
           <input type="number" name="custom_items[${idx}][jumlah]" class="form-control form-control-sm" placeholder="Nominal (Rp)" style="font-size:11.5px; border-radius:6px;" min="0" step="1000" required>
         </div>
       </div>
+      <div class="mt-1">
+        <select name="custom_items[${idx}][operator_id]" class="form-control form-control-sm custom-item-operator-select" style="font-size:11px; border-radius:6px;">
+          <option value="">Semua Operator</option>
+        </select>
+      </div>
     </div>
   `;
 
   container.insertAdjacentHTML('beforeend', rowHtml);
+  if (typeof window.syncCustomItemOperatorSelects === 'function') {
+    window.syncCustomItemOperatorSelects();
+  }
 });
 
 document.addEventListener('click', function(e) {

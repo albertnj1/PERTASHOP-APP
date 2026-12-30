@@ -139,6 +139,8 @@
 
           @include('payroll._generate_params')
 
+          @include('payroll._operator_selector')
+
           {{-- Komponen Tambahan / Potongan Dinamis --}}
           <div class="p-3 mb-3" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px;">
             <div class="d-flex align-items-center justify-content-between mb-2">
@@ -261,7 +263,15 @@
                 <td style="font-size: 13px; font-weight: 600;">
                   {{ number_format($period->total_penjualan_liter, 0, ',', '.') }} L
                 </td>
-                <td style="font-size: 13px;">{{ $period->details->count() }} orang</td>
+                @php
+                  $periodOpNames = $period->details->map(fn($d) => $d->operator?->user?->name)->filter()->values();
+                @endphp
+                <td style="font-size: 13px;">
+                  <strong>{{ $period->details->count() }} orang</strong>
+                  @if($periodOpNames->isNotEmpty())
+                    <div class="text-muted" style="font-size: 11px;">{{ $periodOpNames->implode(', ') }}</div>
+                  @endif
+                </td>
                 <td>
                   @if($period->isFinal())
                     <span class="badge badge-success px-2 py-1" style="border-radius: 6px;"><i class="fas fa-lock mr-1"></i>Final</span>
@@ -413,10 +423,18 @@ document.addEventListener('click', function(e) {
           <input type="number" name="custom_items[${idx}][jumlah]" class="form-control form-control-sm" placeholder="Nominal (Rp)" style="font-size:11.5px; border-radius:6px;" min="0" step="1000" required>
         </div>
       </div>
+      <div class="mt-1">
+        <select name="custom_items[${idx}][operator_id]" class="form-control form-control-sm custom-item-operator-select" style="font-size:11px; border-radius:6px;">
+          <option value="">Semua Operator</option>
+        </select>
+      </div>
     </div>
   `;
 
   container.insertAdjacentHTML('beforeend', rowHtml);
+  if (typeof window.syncCustomItemOperatorSelects === 'function') {
+    window.syncCustomItemOperatorSelects();
+  }
 });
 
 document.addEventListener('click', function(e) {

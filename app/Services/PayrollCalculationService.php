@@ -29,7 +29,7 @@ class PayrollCalculationService
      * @return PayrollPeriod
      * @throws \Exception
      */
-    public function generate(int $shopId, int $bulan, int $tahun, int $generatedBy): PayrollPeriod
+    public function generate(int $shopId, int $bulan, int $tahun, ?int $generatedBy = null, ?array $selectedOperatorIds = null): PayrollPeriod
     {
         // 1. Ambil sistem penggajian aktif untuk toko ini (atau buat default sesuai cabang jika belum ada)
         $payrollSystem = PayrollSystem::with('shop')
@@ -72,18 +72,27 @@ class PayrollCalculationService
             throw new \Exception("Tidak ada data laporan harian untuk toko ini di periode {$bulan}/{$tahun}.");
         }
 
-        // 4. Ambil operator bertugas di cabang ini — otomatis dari shop_id,
-        //    tidak memerlukan assignment manual per tanggal mulai/selesai.
-        $operatorIds = \App\Models\Operator::where('shop_id', $shopId)->pluck('id')->unique();
+        // 4. Ambil operator bertugas di cabang ini — otomatis dari shop_id atau sesuai operator_ids[] yang dipilih
+        $shopOperatorIds = \App\Models\Operator::where('shop_id', $shopId)->pluck('id')->unique();
 
-        // Fallback: ambil operator yang tercatat di laporan harian bulan ini
-        //           (misal operator lintas cabang yang tidak di-assign di tabel operators)
-        if ($operatorIds->isEmpty()) {
-            $operatorIds = $dailyReports->pluck('operator_id')->filter()->unique();
-        }
+        if ($selectedOperatorIds !== null) {
+            $requested = collect($selectedOperatorIds)->map(fn ($id) => (int) $id)->filter()->unique();
+            $operatorIds = $shopOperatorIds->intersect($requested)->values();
+            if ($operatorIds->isEmpty()) {
+                throw new \Exception("Pilih minimal 1 operator yang terdaftar di cabang ini untuk menghitung gaji.");
+            }
+        } else {
+            $operatorIds = $shopOperatorIds;
 
-        if ($operatorIds->isEmpty()) {
-            throw new \Exception("Belum ada operator yang terdaftar untuk cabang ini di periode {$bulan}/{$tahun}.");
+            // Fallback: ambil operator yang tercatat di laporan harian bulan ini
+            //           (misal operator lintas cabang yang tidak di-assign di tabel operators)
+            if ($operatorIds->isEmpty()) {
+                $operatorIds = $dailyReports->pluck('operator_id')->filter()->unique();
+            }
+
+            if ($operatorIds->isEmpty()) {
+                throw new \Exception("Belum ada operator yang terdaftar untuk cabang ini di periode {$bulan}/{$tahun}.");
+            }
         }
 
         // 5. Ambil shift schedules bulan ini yang berstatus kerja (hadir / dijadwalkan / training)

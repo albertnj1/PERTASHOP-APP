@@ -62,9 +62,26 @@ class PayrollController extends Controller
             'jatah_libur'        => 'nullable|integer|min:0|max:15',
             'metode_split'       => 'nullable|in:per_hari_penuh,proporsional_jam_kerja,flat_bulanan_prorata_hari',
             'pakai_shift'        => 'nullable|boolean',
+            'operator_ids'       => 'nullable|array',
+            'operator_ids.*'     => 'integer|exists:operators,id',
         ]);
 
         $shopId = (int) $validated['shop_id'];
+
+        $selectedOperatorIds = null;
+        if ($request->boolean('operator_selection_submitted')) {
+            $requestedIds = collect($validated['operator_ids'] ?? [])->map(fn ($id) => (int) $id)->unique()->all();
+            $selectedOperatorIds = \App\Models\Operator::where('shop_id', $shopId)
+                ->whereIn('id', $requestedIds ?: [-1])
+                ->pluck('id')
+                ->all();
+
+            if (empty($selectedOperatorIds)) {
+                return back()->withErrors([
+                    'operator_ids' => 'Pilih minimal 1 operator yang terhubung ke cabang Pertashop ini.',
+                ])->withInput();
+            }
+        }
 
         try {
             if ($request->has('pakai_shift')) {
@@ -113,7 +130,8 @@ class PayrollController extends Controller
                 $shopId,
                 (int) $validated['bulan'],
                 (int) $validated['tahun'],
-                Auth::id()
+                Auth::id(),
+                $selectedOperatorIds
             );
 
             if ($request->has('custom_items') && is_array($request->input('custom_items'))) {

@@ -84,14 +84,28 @@ class PayrollOperatorAssignmentController extends Controller
     }
 
     /**
-     * AJAX: Ambil operator per toko (untuk dropdown dinamis di form create).
+     * AJAX: Ambil operator per toko (untuk dropdown/tabel dinamis).
      */
     public function operatorsByShop(Shop $shop)
     {
+        if (auth()->user()?->role === 'admin') {
+            $this->ensureAdminOwnsShop((int) $shop->id);
+        }
+
+        $hasIsActive = \Illuminate\Support\Facades\Schema::hasColumn('users', 'is_active');
         $operators = Operator::with('user')
             ->where('shop_id', $shop->id)
             ->get()
-            ->map(fn($op) => ['id' => $op->id, 'name' => $op->user?->name ?? '-']);
+            ->map(function ($op) use ($hasIsActive) {
+                $isActive = $hasIsActive ? (bool) ($op->user?->is_active ?? true) : true;
+                return [
+                    'id'        => $op->id,
+                    'name'      => $op->user?->name ?? ('Operator #' . $op->id),
+                    'is_active' => $isActive,
+                    'status'    => $isActive ? 'Aktif' : 'Nonaktif',
+                ];
+            })
+            ->values();
 
         return response()->json($operators);
     }
