@@ -47,11 +47,11 @@
   <div class="row kpi-row text-center">
     <div class="col-6 col-sm-6 col-lg-3 py-2 border-right mb-2 mb-lg-0 px-1">
       <div class="text-muted" style="font-size: 10px; text-transform: uppercase;">Penjualan Rata-rata</div>
-      <div style="font-size: 15px; font-weight: 800; color: var(--ink);" class="mt-1">{{ number_format($stockPrediction['avg_daily_sales'], 1, ',', '.') }} L/hari</div>
+      <div style="font-size: 15px; font-weight: 800; color: var(--ink);" class="mt-1">{{ formatNumber($stockPrediction['avg_daily_sales']) }} L/hari</div>
     </div>
     <div class="col-6 col-sm-6 col-lg-3 py-2 border-right mb-2 mb-lg-0 px-1">
       <div class="text-muted" style="font-size: 10px; text-transform: uppercase;">Stok Tangki</div>
-      <div style="font-size: 15px; font-weight: 800; color: var(--blue);" class="mt-1">{{ number_format($stockPrediction['current_stok'], 1, ',', '.') }} L</div>
+      <div style="font-size: 15px; font-weight: 800; color: var(--blue);" class="mt-1">{{ formatNumber($stockPrediction['current_stok']) }} L</div>
     </div>
     <div class="col-6 col-sm-6 col-lg-3 py-2 border-right mb-2 mb-lg-0 px-1">
       <div class="text-muted" style="font-size: 10px; text-transform: uppercase;">Sisa Hari Stok</div>

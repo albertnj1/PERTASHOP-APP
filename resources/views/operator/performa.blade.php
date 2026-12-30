@@ -64,7 +64,7 @@
         @endif
         @if($runningSalary['gaji_variable'] > 0)
           <div class="d-flex justify-content-between mt-1" style="font-size: 11.5px; color: #cbd5e1;">
-            <span>&bull; Komisi ({{ number_format($runningSalary['liter'], 1, ',', '.') }} L)</span>
+            <span>&bull; Komisi ({{ formatNumber($runningSalary['liter']) }} L)</span>
             <span>Rp {{ number_format($runningSalary['gaji_variable'], 0, ',', '.') }}</span>
           </div>
         @endif
@@ -172,7 +172,7 @@
 <div class="summary-grid mb-4">
   <div class="metric-card pos">
     <div class="metric-label">Total Volume Dijual</div>
-    <div class="metric-value pos">{{ number_format($totalSalesVol, 1, ',', '.') }} L</div>
+    <div class="metric-value pos">{{ formatNumber($totalSalesVol) }} L</div>
     <div class="metric-sub">Bulan berjalan</div>
   </div>
   <div class="metric-card neutral">
@@ -214,10 +214,10 @@
           @forelse($reports as $r)
           <tr>
             <td style="font-size: 13px;">{{ \Carbon\Carbon::parse($r->created_at)->format('d M Y') }}</td>
-            <td style="font-size: 13px;">{{ number_format($r->volume_penjualan_teoritis, 2, ',', '.') }}</td>
+            <td style="font-size: 13px;">{{ formatNumber($r->volume_penjualan_teoritis) }}</td>
             <td style="font-size: 13px;">Rp {{ number_format($r->rupiah_penjualan, 0, ',', '.') }}</td>
             <td style="font-size: 13px; color: {{ $r->losses_gain < 0 ? 'var(--red)' : 'var(--green)' }}; font-weight: 600;">
-              {{ number_format($r->losses_gain, 3, ',', '.') }}
+              {{ formatNumber($r->losses_gain) }}
             </td>
             <td style="font-size: 13px;">Rp {{ number_format($r->disetorkan, 0, ',', '.') }}</td>
             <td style="font-size: 13px;">

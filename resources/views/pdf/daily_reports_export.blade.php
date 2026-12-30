@@ -144,7 +144,7 @@
         <tr>
             <td class="summary-box" style="width: 20%;">
                 <div class="label">Total Volume Terjual</div>
-                <div class="value">{{ number_format($totals['volume_penjualan'], 3, ',', '.') }} L</div>
+                <div class="value">{{ formatNumber($totals['volume_penjualan']) }} L</div>
             </td>
             <td class="summary-box" style="width: 20%;">
                 <div class="label">Total Omset Penjualan</div>
@@ -202,12 +202,12 @@
                         @endif
                     </td>
                     <td class="left">{{ $r->operator?->user?->name ?? ($isBackdate ? 'Arsip / Sistem' : '-') }}</td>
-                    <td class="right">{{ number_format($r->penerimaan, 2, ',', '.') }}</td>
-                    <td class="right"><strong>{{ number_format($r->volume_penjualan, 3, ',', '.') }}</strong></td>
+                    <td class="right">{{ formatNumber($r->penerimaan) }}</td>
+                    <td class="right"><strong>{{ formatNumber($r->volume_penjualan) }}</strong></td>
                     <td class="right">Rp {{ number_format($r->rupiah_penjualan, 0, ',', '.') }}</td>
-                    <td class="right">{{ number_format($r->stok_akhir_aktual, 2, ',', '.') }}</td>
+                    <td class="right">{{ formatNumber($r->stok_akhir_aktual) }}</td>
                     <td class="right {{ $lossGain < 0 ? 'text-danger' : ($lossGain > 0 ? 'text-success' : '') }}">
-                        {{ ($lossGain > 0 ? '+' : '') . number_format($lossGain, 3, ',', '.') }}
+                        {{ ($lossGain > 0 ? '+' : '') . formatNumber($lossGain) }}
                     </td>
                     <td class="right">Rp {{ number_format($r->pengeluaran, 0, ',', '.') }}</td>
                     <td class="right">Rp {{ number_format($r->pendapatan, 0, ',', '.') }}</td>
@@ -232,12 +232,12 @@
             @if (count($reports) > 0)
                 <tr class="total-row">
                     <td colspan="4" class="center">TOTAL KESELURUHAN</td>
-                    <td class="right">{{ number_format($totals['penerimaan'], 2, ',', '.') }}</td>
-                    <td class="right">{{ number_format($totals['volume_penjualan'], 3, ',', '.') }}</td>
+                    <td class="right">{{ formatNumber($totals['penerimaan']) }}</td>
+                    <td class="right">{{ formatNumber($totals['volume_penjualan']) }}</td>
                     <td class="right">Rp {{ number_format($totals['rupiah_penjualan'], 0, ',', '.') }}</td>
                     <td class="right">-</td>
                     <td class="right {{ $totals['losses_gain'] < 0 ? 'text-danger' : ($totals['losses_gain'] > 0 ? 'text-success' : '') }}">
-                        {{ ($totals['losses_gain'] > 0 ? '+' : '') . number_format($totals['losses_gain'], 3, ',', '.') }}
+                        {{ ($totals['losses_gain'] > 0 ? '+' : '') . formatNumber($totals['losses_gain']) }}
                     </td>
                     <td class="right">Rp {{ number_format($totals['pengeluaran'], 0, ',', '.') }}</td>
                     <td class="right">Rp {{ number_format($totals['pendapatan'], 0, ',', '.') }}</td>

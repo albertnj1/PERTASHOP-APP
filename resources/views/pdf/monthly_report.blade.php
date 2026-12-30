@@ -33,19 +33,19 @@
             <td class="meta-label">Outlet:</td>
             <td>{{ $report->shop->nama ?? '-' }}</td>
             <td class="meta-label">Totalisator Awal:</td>
-            <td>{{ number_format($report->totalisator_awal, 3, ',', '.') }} L</td>
+            <td>{{ formatNumber($report->totalisator_awal) }} L</td>
         </tr>
         <tr>
             <td class="meta-label">Periode:</td>
             <td>{{ $report->bulan_tahun }}</td>
             <td class="meta-label">Totalisator Akhir:</td>
-            <td>{{ number_format($report->totalisator_akhir, 3, ',', '.') }} L</td>
+            <td>{{ formatNumber($report->totalisator_akhir) }} L</td>
         </tr>
         <tr>
             <td class="meta-label">Alamat:</td>
             <td>{{ $report->shop->alamat ?? '-' }}</td>
             <td class="meta-label">Total Penjualan:</td>
-            <td><strong>{{ number_format($report->grand_totals['total_volume'] ?? 0, 3, ',', '.') }} L</strong></td>
+            <td><strong>{{ formatNumber($report->grand_totals['total_volume'] ?? 0) }} L</strong></td>
         </tr>
     </table>
 
@@ -66,13 +66,13 @@
             @php $gt = $report->grand_totals ?? []; @endphp
             <tr class="total-row">
                 <td class="left">TOTAL BULAN INI</td>
-                <td>{{ number_format($gt['total_volume'] ?? 0, 3, ',', '.') }}</td>
+                <td>{{ formatNumber($gt['total_volume'] ?? 0) }}</td>
                 <td>Rp {{ number_format($gt['total_rupiah_penjualan'] ?? 0, 0, ',', '.') }}</td>
                 <td>Rp {{ number_format($gt['total_pengeluaran'] ?? 0, 0, ',', '.') }}</td>
                 <td style="color: #28a745;">Rp {{ number_format($gt['total_pendapatan'] ?? 0, 0, ',', '.') }}</td>
                 <td>Rp {{ number_format($gt['total_disetorkan'] ?? 0, 0, ',', '.') }}</td>
                 <td style="color: {{ ($gt['total_losses_gain'] ?? 0) < 0 ? '#dc3545' : '#28a745' }};">
-                    {{ number_format($gt['total_losses_gain'] ?? 0, 3, ',', '.') }}
+                    {{ formatNumber($gt['total_losses_gain'] ?? 0) }}
                 </td>
             </tr>
         </tbody>
@@ -121,10 +121,10 @@
                 <td class="center">{{ $bbm['tanggal'] ?? '-' }}</td>
                 <td class="center">{{ $bbm['no_polisi'] ?? '-' }}</td>
                 <td class="left">{{ $bbm['sopir'] ?? '-' }}</td>
-                <td>{{ number_format($bbm['volume'] ?? 0, 2, ',', '.') }}</td>
-                <td>{{ number_format($bbm['penerimaan_real'] ?? 0, 2, ',', '.') }}</td>
+                <td>{{ formatNumber($bbm['volume'] ?? 0) }}</td>
+                <td>{{ formatNumber($bbm['penerimaan_real'] ?? 0) }}</td>
                 <td style="color: {{ ($bbm['losses_gain'] ?? 0) < 0 ? '#dc3545' : '#28a745' }};">
-                    {{ number_format($bbm['losses_gain'] ?? 0, 2, ',', '.') }}
+                    {{ formatNumber($bbm['losses_gain'] ?? 0) }}
                 </td>
             </tr>
             @endforeach

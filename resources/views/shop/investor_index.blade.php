@@ -62,7 +62,7 @@
                                                                 <span class="dot mr-1" style="display:inline-block; width:10px; height:10px; border-radius:50%; background-color:{{ $c }};"></span> 
                                                                 {{ $inv->user->name }}
                                                             </span>
-                                                            <span class="badge badge-success px-2 py-1">{{ number_format($inv->pivot->persentase, 2) }}%</span>
+                                                            <span class="badge badge-success px-2 py-1">{{ formatNumber($inv->pivot->persentase) }}%</span>
                                                         </div>
                                                         <div class="d-flex justify-content-between text-muted mt-1" style="font-size: 11px;">
                                                             <span>Nominal:</span>

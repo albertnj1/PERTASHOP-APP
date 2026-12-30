@@ -262,9 +262,9 @@
     <div class="label">
       Insentif Volume Penjualan
       @if($literBagian > 0 && $ratePerLiter > 0)
-        <small>{{ number_format($literBagian, 2, ',', '.') }} L &times; Rp {{ number_format($ratePerLiter, 0, ',', '.') }}/L</small>
+        <small>{{ formatNumber($literBagian) }} L &times; Rp {{ number_format($ratePerLiter, 0, ',', '.') }}/L</small>
       @elseif($literBagian > 0)
-        <small>{{ number_format($literBagian, 2, ',', '.') }} L terjual</small>
+        <small>{{ formatNumber($literBagian) }} L terjual</small>
       @endif
     </div>
     <div class="amount komisi">Rp {{ number_format($gajiVariable, 0, ',', '.') }}</div>

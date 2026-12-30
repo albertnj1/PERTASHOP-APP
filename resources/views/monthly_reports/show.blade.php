@@ -301,7 +301,7 @@
                         @endforeach
                     </div>
                     <div>
-                        Rata-rata omset Harian (ℓ) = <span class="text-primary">{{ number_format($reportData['rata_rata_omset_harian'], 2, ',', '.') }}</span>
+                        Rata-rata omset Harian (ℓ) = <span class="text-primary">{{ formatNumber($reportData['rata_rata_omset_harian']) }}</span>
                     </div>
                 </div>
 
@@ -317,7 +317,7 @@
                             <tr>
                                 <td style="width: 140px;">Stok Awal</td>
                                 <td style="width: 20px;">=</td>
-                                <td style="width: 90px;" class="text-right">{{ number_format($seg['stok_awal'], 2, ',', '.') }}</td>
+                                <td style="width: 90px;" class="text-right">{{ formatNumber($seg['stok_awal']) }}</td>
                                 <td style="width: 30px;">ℓ</td>
                                 <td style="width: 20px;">x</td>
                                 <td style="width: 100px;">Rp {{ number_format($seg['harga_beli'], 2, ',', '.') }}</td>
@@ -327,7 +327,7 @@
                             <tr>
                                 <td>BBM Datang</td>
                                 <td>=</td>
-                                <td class="text-right">{{ number_format($seg['bbm_datang'], 2, ',', '.') }}</td>
+                                <td class="text-right">{{ formatNumber($seg['bbm_datang']) }}</td>
                                 <td>ℓ</td>
                                 <td>x</td>
                                 <td>Rp {{ number_format($seg['harga_beli'], 2, ',', '.') }}</td>
@@ -337,7 +337,7 @@
                             <tr style="font-weight: 700; border-top: 1px solid #94a3b8;">
                                 <td>A. Jumlah Pembelian {{ $sIdx + 1 }}</td>
                                 <td>=</td>
-                                <td class="text-right">{{ number_format($seg['jumlah_pembelian'], 2, ',', '.') }}</td>
+                                <td class="text-right">{{ formatNumber($seg['jumlah_pembelian']) }}</td>
                                 <td>ℓ</td>
                                 <td colspan="2"></td>
                                 <td class="text-center">&rarr;</td>
@@ -353,14 +353,14 @@
                             <tr>
                                 <td style="width: 230px;">a. Totalisator Akhir ({{ $seg['end_datetime_label'] ?? $seg['end_date'] }})</td>
                                 <td style="width: 20px;">=</td>
-                                <td style="width: 90px;" class="text-right">{{ number_format($seg['totalisator_akhir'], 2, ',', '.') }}</td>
+                                <td style="width: 90px;" class="text-right">{{ formatNumber($seg['totalisator_akhir']) }}</td>
                                 <td style="width: 30px;">ℓ</td>
                                 <td colspan="4"></td>
                             </tr>
                             <tr>
                                 <td>b. Totalisator Awal ({{ $seg['start_datetime_label'] ?? $seg['start_date'] }})</td>
                                 <td>=</td>
-                                <td class="text-right">{{ number_format($seg['totalisator_awal'], 2, ',', '.') }}</td>
+                                <td class="text-right">{{ formatNumber($seg['totalisator_awal']) }}</td>
                                 <td>ℓ</td>
                                 <td style="width: 20px;">-</td>
                                 <td colspan="3"></td>
@@ -368,14 +368,14 @@
                             <tr style="border-top: 1px solid #cbd5e1;">
                                 <td>c. Total Penjualan {{ $sIdx + 1 }} (a-b)</td>
                                 <td>=</td>
-                                <td class="text-right">{{ number_format($seg['total_penjualan'], 2, ',', '.') }}</td>
+                                <td class="text-right">{{ formatNumber($seg['total_penjualan']) }}</td>
                                 <td>ℓ</td>
                                 <td colspan="4"></td>
                             </tr>
                             <tr>
                                 <td>d. Percobaan (Test Pump)</td>
                                 <td>=</td>
-                                <td class="text-right">{{ $seg['test_pump'] > 0 ? number_format($seg['test_pump'], 2, ',', '.') : '-' }}</td>
+                                <td class="text-right">{{ $seg['test_pump'] > 0 ? formatNumber($seg['test_pump']) : '-' }}</td>
                                 <td>ℓ</td>
                                 <td>-</td>
                                 <td colspan="3"></td>
@@ -383,7 +383,7 @@
                             <tr style="font-weight: 700; border-top: 1px solid #cbd5e1;">
                                 <td>B. Jumlah Penjualan {{ $sIdx + 1 }} (c-d)</td>
                                 <td>=</td>
-                                <td class="text-right">{{ number_format($seg['jumlah_penjualan'], 2, ',', '.') }}</td>
+                                <td class="text-right">{{ formatNumber($seg['jumlah_penjualan']) }}</td>
                                 <td>ℓ</td>
                                 <td>x</td>
                                 <td>Rp {{ number_format($seg['harga_jual'], 2, ',', '.') }}</td>
@@ -393,7 +393,7 @@
                             <tr>
                                 <td>Sisa Stock (A-B)</td>
                                 <td>=</td>
-                                <td class="text-right">{{ number_format($seg['sisa_stok_teoretis'], 2, ',', '.') }}</td>
+                                <td class="text-right">{{ formatNumber($seg['sisa_stok_teoretis']) }}</td>
                                 <td>ℓ</td>
                                 <td>x</td>
                                 <td>Rp {{ number_format($seg['harga_beli'], 2, ',', '.') }}</td>
@@ -406,9 +406,9 @@
                                 <td class="text-right">Rp {{ number_format($seg['jumlah_penjualan_rp'] + $seg['sisa_stok_teoretis_rp'], 0, ',', '.') }}</td>
                             </tr>
                             <tr>
-                                <td>Losses / Gain &nbsp;&rarr;&nbsp; <span class="{{ $seg['losses_gain'] < 0 ? 'text-danger' : 'text-success' }}">{{ $seg['losses_gain'] < 0 ? 'Losses' : 'Gain' }} ({{ number_format($seg['losses_gain_persen'], 3) }}%)</span></td>
+                                <td>Losses / Gain &nbsp;&rarr;&nbsp; <span class="{{ $seg['losses_gain'] < 0 ? 'text-danger' : 'text-success' }}">{{ $seg['losses_gain'] < 0 ? 'Losses' : 'Gain' }} ({{ formatNumber($seg['losses_gain_persen']) }}%)</span></td>
                                 <td>=</td>
-                                <td class="text-right {{ $seg['losses_gain'] < 0 ? 'text-danger' : 'text-success' }}">({{ number_format(abs($seg['losses_gain']), 3, ',', '.') }})</td>
+                                <td class="text-right {{ $seg['losses_gain'] < 0 ? 'text-danger' : 'text-success' }}">({{ formatNumber(abs($seg['losses_gain'])) }})</td>
                                 <td>ℓ</td>
                                 <td>x</td>
                                 <td>Rp {{ number_format($seg['harga_beli'], 2, ',', '.') }}</td>
@@ -425,7 +425,7 @@
 
                         {{-- III. SISA STOK AKHIR --}}
                         <div class="font-weight-bold mt-2" style="font-size: 13px;">
-                            III. Sisa Stok Akhir {{ $sIdx + 1 }} : &nbsp;&nbsp; {{ number_format($seg['stok_akhir_cm'] ?? 0, 2) }} cm &nbsp;&nbsp; = &nbsp;&nbsp; {{ number_format($seg['stok_akhir_fisik'], 2, ',', '.') }} ℓ &nbsp; x &nbsp; Rp {{ number_format($seg['harga_beli'], 2, ',', '.') }} &nbsp;&rarr;&nbsp; <strong>Rp {{ number_format($seg['stok_akhir_fisik_rp'], 0, ',', '.') }}</strong>
+                            III. Sisa Stok Akhir {{ $sIdx + 1 }} : &nbsp;&nbsp; {{ formatNumber($seg['stok_akhir_cm'] ?? 0) }} cm &nbsp;&nbsp; = &nbsp;&nbsp; {{ formatNumber($seg['stok_akhir_fisik']) }} ℓ &nbsp; x &nbsp; Rp {{ number_format($seg['harga_beli'], 2, ',', '.') }} &nbsp;&rarr;&nbsp; <strong>Rp {{ number_format($seg['stok_akhir_fisik_rp'], 0, ',', '.') }}</strong>
                         </div>
                     </div>
                 @endforeach
@@ -442,12 +442,12 @@
                                     <tr><th>PERTAMAX</th><th>KL</th></tr>
                                 </thead>
                                 <tbody>
-                                    <tr><td class="text-left">Stok Awal</td><td>{{ number_format($reportData['sisa_do_mees']['stok_awal_kl'] ?? 0, 2, ',', '.') }} KL</td></tr>
+                                    <tr><td class="text-left">Stok Awal</td><td>{{ formatNumber($reportData['sisa_do_mees']['stok_awal_kl'] ?? 0) }} KL</td></tr>
                                     <tr><td class="text-left">Setor</td><td>{{ number_format($reportData['sisa_do_mees']['setor_kl'] ?? 0, 2, ',', '.') }} KL</td></tr>
                                     <tr><td class="text-left">Setoran Tunai</td><td>{{ number_format($reportData['sisa_do_mees']['setoran_tunai'] ?? 0, 2, ',', '.') }} KL</td></tr>
                                     <tr class="font-weight-bold"><td class="text-left">Jumlah</td><td>{{ number_format($reportData['sisa_do_mees']['jumlah_kl'] ?? ($reportData['sisa_do_mees']['setor_kl'] ?? 0), 2, ',', '.') }} KL</td></tr>
-                                    <tr><td class="text-left">Datang</td><td>{{ number_format($reportData['sisa_do_mees']['datang_kl'] ?? 0, 2, ',', '.') }} KL</td></tr>
-                                    <tr class="font-weight-bold bg-light"><td class="text-left">Sisa DO</td><td>{{ number_format($reportData['sisa_do_mees']['sisa_kl'] ?? 0, 2, ',', '.') }} KL</td></tr>
+                                    <tr><td class="text-left">Datang</td><td>{{ formatNumber($reportData['sisa_do_mees']['datang_kl'] ?? 0) }} KL</td></tr>
+                                    <tr class="font-weight-bold bg-light"><td class="text-left">Sisa DO</td><td>{{ formatNumber($reportData['sisa_do_mees']['sisa_kl'] ?? 0) }} KL</td></tr>
                                 </tbody>
                             </table>
 </div>
@@ -494,7 +494,7 @@
                                         <td>Rp {{ number_format($mh['harga_jual'], 2, ',', '.') }}</td>
                                         <td class="font-weight-bold">Rp {{ number_format($mh['margin'], 2, ',', '.') }}</td>
                                         <td class="{{ $mh['arah'] == 'Naik' ? 'text-success' : ($mh['arah'] == 'Turun' ? 'text-danger' : '') }}">
-                                            {{ $mh['arah'] }} {{ $mh['diff'] > 0 ? '(Rp ' . number_format($mh['diff'], 2, ',', '.') . ')' : '' }}
+                                            {{ $mh['arah'] }} {{ $mh['diff'] > 0 ? '(Rp ' . formatNumber($mh['diff']) . ')' : '' }}
                                         </td>
                                     </tr>
                                 @endforeach
@@ -726,7 +726,7 @@
                         <tr>
                             <td>4.</td>
                             <td>Sisa Stok yang Masih ada Di Pertashop</td>
-                            <td class="text-center">{{ number_format($reportData['final_stok_liter'], 2, ',', '.') }} ℓ x Rp {{ number_format($reportData['final_harga_beli'], 2, ',', '.') }}</td>
+                            <td class="text-center">{{ formatNumber($reportData['final_stok_liter']) }} ℓ x Rp {{ number_format($reportData['final_harga_beli'], 2, ',', '.') }}</td>
                             <td>:</td>
                             <td class="text-right text-muted">Rp ({{ number_format(abs($reportData['sisa_stok_pertashop_rp']), 0, ',', '.') }})</td>
                         </tr>
@@ -885,7 +885,7 @@
                                         Rp {{ number_format($recap->posisi_akhir_modal, 0, ',', '.') }}
                                     </td>
                                     <td class="text-right">Rp {{ number_format($recap->harga_beli_pertamax, 2, ',', '.') }}</td>
-                                    <td class="text-right font-weight-bold">{{ number_format($recap->konversi_liter, 2, ',', '.') }} ℓ</td>
+                                    <td class="text-right font-weight-bold">{{ formatNumber($recap->konversi_liter) }} ℓ</td>
                                 </tr>
                             @empty
                                 <tr>
@@ -917,7 +917,7 @@
                                 <td>Total Modal</td>
                                 <td>=</td>
                                 <td class="text-right text-primary" style="font-size: 14px;">Rp {{ number_format($reportData['grand_total_modal'], 0, ',', '.') }}</td>
-                                <td class="text-right text-primary" style="font-size: 14px;">{{ number_format($reportData['persen_grand_total'], 2) }}%</td>
+                                <td class="text-right text-primary" style="font-size: 14px;">{{ formatNumber($reportData['persen_grand_total']) }}%</td>
                             </tr>
                         </table>
 </div>
@@ -975,14 +975,14 @@
                                 @forelse($report->data_parsed['daily_data'] ?? [] as $row)
                                     <tr>
                                         <td class="font-weight-bold text-left">{{ $row['hari_tgl'] ?? '-' }}</td>
-                                        <td>{{ number_format($row['tot_awal'] ?? 0, 2, ',', '.') }}</td>
-                                        <td>{{ number_format($row['tot_akhir'] ?? 0, 2, ',', '.') }}</td>
-                                        <td class="font-weight-bold text-primary">{{ number_format($row['volume_jual_teoritis'] ?? 0, 2, ',', '.') }}</td>
+                                        <td>{{ formatNumber($row['tot_awal'] ?? 0) }}</td>
+                                        <td>{{ formatNumber($row['tot_akhir'] ?? 0) }}</td>
+                                        <td class="font-weight-bold text-primary">{{ formatNumber($row['volume_jual_teoritis'] ?? 0) }}</td>
                                         <td>Rp {{ number_format($row['rupiah_jual_teoritis'] ?? 0, 0, ',', '.') }}</td>
-                                        <td>{{ number_format($row['tp_volume'] ?? 0, 2, ',', '.') }}</td>
-                                        <td class="text-success font-weight-bold">{{ number_format($row['terima_bbm'] ?? 0, 2, ',', '.') }}</td>
-                                        <td class="{{ ($row['losses_volume'] ?? 0) < 0 ? 'text-danger' : 'text-success' }}">{{ number_format($row['losses_volume'] ?? 0, 2, ',', '.') }}</td>
-                                        <td>{{ number_format($row['stok_akhir'] ?? 0, 2, ',', '.') }}</td>
+                                        <td>{{ formatNumber($row['tp_volume'] ?? 0) }}</td>
+                                        <td class="text-success font-weight-bold">{{ formatNumber($row['terima_bbm'] ?? 0) }}</td>
+                                        <td class="{{ ($row['losses_volume'] ?? 0) < 0 ? 'text-danger' : 'text-success' }}">{{ formatNumber($row['losses_volume'] ?? 0) }}</td>
+                                        <td>{{ formatNumber($row['stok_akhir'] ?? 0) }}</td>
                                         <td class="text-danger font-weight-bold">Rp {{ number_format($row['biaya']['total'] ?? 0, 0, ',', '.') }}</td>
                                         <td class="text-warning font-weight-bold">Rp {{ number_format($row['setoran']['belum_setor'] ?? 0, 0, ',', '.') }}</td>
                                         <td>{{ $row['operator_nama'] ?? '-' }}</td>

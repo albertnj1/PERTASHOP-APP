@@ -670,7 +670,7 @@
                           @endif
                         </div>
                         <span class="share-pill">
-                          {{ number_format($pct, 1) }}%
+                          {{ formatNumber($pct) }}%
                         </span>
                       </div>
                     @empty

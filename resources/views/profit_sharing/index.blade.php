@@ -103,7 +103,7 @@
                     className: 'text-right',
                     render: function(data, type) {
                         if (type === 'display') {
-                            return data.toFixed(2) + '%';
+                            return formatNumber(data) + '%';
                         }
                         return data;
                     }

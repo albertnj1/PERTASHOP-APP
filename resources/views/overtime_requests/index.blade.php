@@ -295,7 +295,7 @@
     <div class="col-6 col-lg-3">
       <div class="ot-kpi-card">
         <div class="ot-kpi-label">Total Jam Disetujui</div>
-        <div class="ot-kpi-value">{{ number_format($totalApprovedHours, 1, ',', '.') }} jam</div>
+        <div class="ot-kpi-value">{{ formatNumber($totalApprovedHours) }} jam</div>
         <div class="ot-kpi-sub">Ditolak: {{ $totalRejected }}</div>
       </div>
     </div>

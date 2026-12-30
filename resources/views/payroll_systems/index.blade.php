@@ -785,7 +785,7 @@
             <td class="text-center font-weight-bold" style="font-size: 13px; padding: 12px 16px;">#{{ $idx + 1 }}</td>
             <td style="font-size: 13px; font-weight: 700; color: #0f172a;">{{ $b['nama'] }}</td>
             <td class="text-right font-weight-bold" style="font-size: 13px;">
-              {{ number_format($b['total_volume'], 1, ',', '.') }} L
+              {{ formatNumber($b['total_volume']) }} L
             </td>
             <td class="text-right" style="font-size: 13px;">
               Rp {{ number_format($b['total_rupiah'], 0, ',', '.') }}
@@ -797,7 +797,7 @@
               Rp {{ number_format($b['total_profit'], 0, ',', '.') }}
             </td>
             <td class="text-right font-weight-bold" style="font-size: 13px; color: {{ $b['total_losses'] < 0 ? '#dc2626' : '#059669' }}; padding-right: 16px;">
-              {{ number_format($b['total_losses'], 2, ',', '.') }} L
+              {{ formatNumber($b['total_losses']) }} L
             </td>
           </tr>
           @empty

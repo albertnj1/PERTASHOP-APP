@@ -63,7 +63,7 @@
     <div class="card shadow-sm border-0 h-100">
       <div class="card-body p-2 p-sm-3">
         <small class="text-muted font-weight-bold" style="font-size: 10px;">VOLUME JUAL</small>
-        <div class="h5 font-weight-bold mt-2 text-primary">{{ number_format($totalVol, 2, ',', '.') }} L</div>
+        <div class="h5 font-weight-bold mt-2 text-primary">{{ formatNumber($totalVol) }} L</div>
       </div>
     </div>
   </div>
@@ -102,10 +102,10 @@
                 <strong>{{ \Carbon\Carbon::parse($r->report_date ?? $r->created_at)->isoFormat('dddd, D MMM Y') }}</strong>
               </td>
               <td>{{ $r->operator?->user?->name ?? 'Operator' }}</td>
-              <td class="text-right">{{ number_format($r->penjualan_aktual_volume ?? $r->volume_penjualan ?? 0, 2, ',', '.') }} L</td>
+              <td class="text-right">{{ formatNumber($r->penjualan_aktual_volume ?? $r->volume_penjualan ?? 0) }} L</td>
               <td class="text-right">Rp {{ number_format($r->penjualan_aktual_rupiah ?? $r->rupiah_penjualan ?? 0, 0, ',', '.') }}</td>
               <td class="text-right {{ ($r->losses_gain_liter ?? 0) < 0 ? 'text-danger' : 'text-success' }}">
-                {{ number_format($r->losses_gain_liter ?? 0, 2, ',', '.') }} L
+                {{ formatNumber($r->losses_gain_liter ?? 0) }} L
               </td>
               <td class="text-right {{ ($r->selisih_setoran ?? 0) < 0 ? 'text-danger' : 'text-success' }}">
                 Rp {{ number_format($r->selisih_setoran ?? 0, 0, ',', '.') }}

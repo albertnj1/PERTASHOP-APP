@@ -41,13 +41,13 @@
             <div class="col-md-4">
                 <div class="p-3 bg-white border rounded shadow-xs" style="border-left: 4px solid #10b981 !important;">
                     <small class="text-muted d-block text-uppercase font-weight-bold" style="font-size: 11px;">Akumulasi Penambahan Modal</small>
-                    <h4 class="font-weight-bold text-success mb-0">+ Rp {{ number_format($totalAkumulasi, 0, ',', '.') }} <small style="font-size: 13px;">(+{{ number_format($persenPenambahan, 2) }}%)</small></h4>
+                    <h4 class="font-weight-bold text-success mb-0">+ Rp {{ number_format($totalAkumulasi, 0, ',', '.') }} <small style="font-size: 13px;">(+{{ formatNumber($persenPenambahan) }}%)</small></h4>
                 </div>
             </div>
             <div class="col-md-4">
                 <div class="p-3 bg-white border rounded shadow-xs" style="border-left: 4px solid #f59e0b !important;">
                     <small class="text-muted d-block text-uppercase font-weight-bold" style="font-size: 11px;">Posisi Grand Total Modal</small>
-                    <h4 class="font-weight-bold text-primary mb-0">Rp {{ number_format($grandTotalModal, 0, ',', '.') }} <small style="font-size: 13px;">({{ number_format($persenTotal, 2) }}%)</small></h4>
+                    <h4 class="font-weight-bold text-primary mb-0">Rp {{ number_format($grandTotalModal, 0, ',', '.') }} <small style="font-size: 13px;">({{ formatNumber($persenTotal) }}%)</small></h4>
                 </div>
             </div>
         </div>
@@ -134,7 +134,7 @@
                                 </td>
                                 <td class="text-right font-weight-bold">Rp {{ number_format($recap->posisi_akhir_modal, 0, ',', '.') }}</td>
                                 <td class="text-right">Rp {{ number_format($recap->harga_beli_pertamax, 2, ',', '.') }}</td>
-                                <td class="text-right font-weight-bold">{{ number_format($recap->konversi_liter, 2, ',', '.') }} L</td>
+                                <td class="text-right font-weight-bold">{{ formatNumber($recap->konversi_liter) }} L</td>
                             </tr>
                             @empty
                             <tr>

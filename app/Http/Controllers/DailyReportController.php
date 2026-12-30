@@ -266,9 +266,9 @@ class DailyReportController extends Controller
             $sheet->setCellValue("N{$rowNum}", $statusLabel);
 
             // Number formats
-            $sheet->getStyle("E{$rowNum}:F{$rowNum}")->getNumberFormat()->setFormatCode('#,##0.000');
+            $sheet->getStyle("E{$rowNum}:F{$rowNum}")->getNumberFormat()->setFormatCode('#,##0.###');
             $sheet->getStyle("G{$rowNum}")->getNumberFormat()->setFormatCode('"Rp "#,##0');
-            $sheet->getStyle("H{$rowNum}:I{$rowNum}")->getNumberFormat()->setFormatCode('#,##0.000');
+            $sheet->getStyle("H{$rowNum}:I{$rowNum}")->getNumberFormat()->setFormatCode('#,##0.###');
             $sheet->getStyle("J{$rowNum}:M{$rowNum}")->getNumberFormat()->setFormatCode('"Rp "#,##0');
 
             // Alignment
@@ -301,9 +301,9 @@ class DailyReportController extends Controller
             $sheet->setCellValue("M{$rowNum}", $totals['running_balance']);
             $sheet->setCellValue("N{$rowNum}", '-');
 
-            $sheet->getStyle("E{$rowNum}:F{$rowNum}")->getNumberFormat()->setFormatCode('#,##0.000');
+            $sheet->getStyle("E{$rowNum}:F{$rowNum}")->getNumberFormat()->setFormatCode('#,##0.###');
             $sheet->getStyle("G{$rowNum}")->getNumberFormat()->setFormatCode('"Rp "#,##0');
-            $sheet->getStyle("I{$rowNum}")->getNumberFormat()->setFormatCode('#,##0.000');
+            $sheet->getStyle("I{$rowNum}")->getNumberFormat()->setFormatCode('#,##0.###');
             $sheet->getStyle("J{$rowNum}:M{$rowNum}")->getNumberFormat()->setFormatCode('"Rp "#,##0');
 
             $totalStyle = [

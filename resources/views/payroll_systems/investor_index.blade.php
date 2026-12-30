@@ -405,7 +405,7 @@
                                   <strong>Rp {{ number_format($detail->gaji_pokok, 2, ',', '.') }}</strong>
                                 </div>
                                 <div class="d-flex justify-content-between py-1 border-bottom">
-                                  <span>Komisi Penjualan Liter ({{ number_format($detail->liter_bagian, 1, ',', '.') }} L)</span>
+                                  <span>Komisi Penjualan Liter ({{ formatNumber($detail->liter_bagian) }} L)</span>
                                   <strong>Rp {{ number_format($detail->gaji_variable, 2, ',', '.') }}</strong>
                                 </div>
                                 <div class="d-flex justify-content-between py-1 border-bottom">
@@ -541,7 +541,7 @@
                   {{ $b['nama'] }}
                 </td>
                 <td class="text-right font-weight-bold" style="font-size: 13px;">
-                  {{ number_format($b['total_volume'], 1, ',', '.') }} L
+                  {{ formatNumber($b['total_volume']) }} L
                 </td>
                 <td class="text-right" style="font-size: 13px;">
                   Rp {{ number_format($b['total_rupiah'], 0, ',', '.') }}
@@ -556,7 +556,7 @@
                   Rp {{ number_format($b['total_profit'], 0, ',', '.') }}
                 </td>
                 <td class="text-right font-weight-bold" style="font-size: 13px; color: {{ $b['total_losses'] < 0 ? '#dc2626' : '#059669' }}; padding-right: 20px;">
-                  {{ number_format($b['total_losses'], 2, ',', '.') }} L
+                  {{ formatNumber($b['total_losses']) }} L
                 </td>
               </tr>
             @empty

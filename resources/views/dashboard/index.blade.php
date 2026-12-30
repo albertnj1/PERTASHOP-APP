@@ -255,9 +255,9 @@
   if (!function_exists('formatRp')) {
       function formatRp($value) {
           if ($value < 0) {
-              return '-Rp ' . number_format(abs($value)/1000000, 1, ',', '.') . ' Jt';
+              return '-Rp ' . formatNumber(abs($value)/1000000) . ' Jt';
           }
-          return 'Rp ' . number_format($value/1000000, 1, ',', '.') . ' Jt';
+          return 'Rp ' . formatNumber($value/1000000) . ' Jt';
       }
   }
   if (!function_exists('formatRpFull')) {
@@ -268,7 +268,7 @@
   }
   if (!function_exists('formatVol')) {
       function formatVol($value) {
-          return number_format($value, 1, ',', '.') . ' L';
+          return formatNumber($value) . ' L';
       }
   }
 @endphp
@@ -491,15 +491,15 @@
                 <span style="font-size: 13px; font-weight: 700; color: #0f172a;">{{ $label }}</span>
               </div>
               <span style="font-size: 13px; font-weight: 800; color: #059669;">
-                {{ number_format($stockVal, 1, ',', '.') }} L
+                {{ formatNumber($stockVal) }} L
               </span>
             </div>
             <div class="stock-progress-track">
               <div class="stock-progress-fill" style="width: {{ $pct }}%; background: {{ $color }};"></div>
             </div>
             <div class="d-flex justify-content-between mt-1 text-muted" style="font-size: 10.5px;">
-              <span>Kapasitas: {{ number_format($maxVal, 0, ',', '.') }} L</span>
-              <span>{{ round($pct, 1) }}% Terisi</span>
+              <span>Kapasitas: {{ formatNumber($maxVal) }} L</span>
+              <span>{{ formatNumber($pct) }}% Terisi</span>
             </div>
           </div>
         @endforeach

@@ -66,7 +66,7 @@
       <div class="card border-0 shadow-sm h-100" style="border-radius: 12px; border: 1px solid #e2e8f0 !important;">
         <div class="card-body py-2 px-3">
           <div class="small text-muted">Ukuran File Log</div>
-          <div class="font-weight-bold text-dark">{{ number_format($fileSize / 1024, 1, ',', '.') }} KB</div>
+          <div class="font-weight-bold text-dark">{{ formatNumber($fileSize / 1024) }} KB</div>
         </div>
       </div>
     </div>

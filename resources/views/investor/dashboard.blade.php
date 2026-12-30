@@ -48,7 +48,7 @@
     <div class="panel p-3" style="background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0;">
       <div style="font-size: 11px; text-transform: uppercase; color: #475569; font-weight: 700;">Total Penjualan Volume</div>
       <div style="font-size: 24px; font-weight: 800; color: #0f172a; margin-top: 4px; font-variant-numeric: tabular-nums;">
-        {{ number_format($totalVolume, 2, ',', '.') }} L
+        {{ formatNumber($totalVolume) }} L
       </div>
       <div style="font-size: 11.5px; color: #475569; margin-top: 2px;">
         Periode {{ \Carbon\Carbon::parse($selectedMonth . '-01')->format('M Y') }}
@@ -142,7 +142,7 @@
             <i class="fas fa-store text-muted mr-1" aria-hidden="true"></i> {{ $s->nama }} ({{ $s->kode }})
           </td>
           <td class="text-right" style="font-weight: 600; color: #0f172a;">
-            {{ number_format($vol, 2, ',', '.') }} L
+            {{ formatNumber($vol) }} L
           </td>
           <td class="text-right" style="font-weight: 700; color: #047857;">
             Rp {{ number_format($rev, 0, ',', '.') }}

@@ -295,7 +295,7 @@
                     let purchaseVol = parseFloat(selectedSO.data('purchase').volume) || 0;
                     let diff = volume_aktual - purchaseVol;
                     
-                    let lgText = diff > 0 ? `Gain: +${diff.toFixed(2)} &ell;` : (diff < 0 ? `Loses: ${diff.toFixed(2)} &ell;` : `Loses/Gain: 0`);
+                    let lgText = diff > 0 ? `Gain: +${formatNumber(diff)} &ell;` : (diff < 0 ? `Loses: ${formatNumber(diff)} &ell;` : `Loses/Gain: 0`);
                     let lgColor = diff > 0 ? 'text-success' : (diff < -6 ? 'text-danger' : 'text-primary'); // Assuming 6L tolerance
                     
                     if ($('#losses_gain_feedback').length === 0) {

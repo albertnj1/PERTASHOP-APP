@@ -173,7 +173,7 @@
                         <span class="status-pill" style="background:#dcfce7; color:#065f46; font-size: 11px;">
                             {{ !empty($estimasi_is_final) ? 'FINAL PAYROLL' : 'LIVE REAL-TIME' }}
                         </span>
-                        <div class="panel-title mt-1">Gaji Berjalan Bulan Ini ({{ $estimasi_hari_kerja ?? 0 }} Hari &bull; {{ number_format($estimasi_liter ?? 0, 1, ',', '.') }} L)</div>
+                        <div class="panel-title mt-1">Gaji Berjalan Bulan Ini ({{ $estimasi_hari_kerja ?? 0 }} Hari &bull; {{ formatNumber($estimasi_liter ?? 0) }} L)</div>
                     </div>
                     <div class="text-right">
                         <div style="font-size: 11px; color: var(--muted);">Gaji Akan Diterima (THP)</div>
