@@ -464,7 +464,7 @@ class DashboardController extends Controller
 
         $labels = [];
         $datasets = [];
-        $color = ['#3867d6', '#20bf6b', '#fa8231', '#ea2027', '#8854d0'];
+        $color = ['#059669', '#2563eb', '#d97706', '#7c3aed', '#e11d48', '#0891b2', '#4f46e5', '#db2777'];
 
         foreach ($shops as $index => $shop) {
             $buckets = [];
