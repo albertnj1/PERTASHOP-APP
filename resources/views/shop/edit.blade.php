@@ -249,17 +249,39 @@
                                     </button>
                                     <small class="text-muted">Default radius presensi operator: <strong>50 meter</strong> dari titik Pertashop.</small>
                                 </div>
+                                <div id="shop-coord-diag" class="small mt-2"></div>
                                 @error('latitude')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                                 @error('longitude')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                             </div>
                         </div>
                         <script>
+                        function validateShopCoordsDiagnostic() {
+                            const diag = document.getElementById('shop-coord-diag');
+                            if (!diag) return;
+                            const lat = parseFloat(document.getElementById('shop_latitude')?.value || '');
+                            const lng = parseFloat(document.getElementById('shop_longitude')?.value || '');
+                            if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+                                diag.innerHTML = '<span class="text-warning"><i class="fas fa-exclamation-triangle mr-1"></i> Koordinat belum lengkap.</span>';
+                                return;
+                            }
+                            const inIndoLat = lat >= -11.5 && lat <= 6.5;
+                            const inIndoLng = lng >= 94.5 && lng <= 141.5;
+                            if (!inIndoLat || !inIndoLng) {
+                                diag.innerHTML = '<span class="text-danger font-weight-bold"><i class="fas fa-times-circle mr-1"></i> Peringatan: Koordinat di luar wilayah Indonesia (cek apakah Latitude &amp; Longitude tertukar!).</span>';
+                            } else {
+                                diag.innerHTML = '<span class="text-success"><i class="fas fa-check-circle mr-1"></i> Format koordinat valid untuk Indonesia (Lat: ' + lat.toFixed(6) + ', Lng: ' + lng.toFixed(6) + ').</span>';
+                            }
+                        }
+                        document.getElementById('shop_latitude')?.addEventListener('input', validateShopCoordsDiagnostic);
+                        document.getElementById('shop_longitude')?.addEventListener('input', validateShopCoordsDiagnostic);
+                        document.addEventListener('DOMContentLoaded', validateShopCoordsDiagnostic);
                         function parseGmapsShopCoords(raw) {
                             if (!raw) return;
                             const m = String(raw).match(/(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/);
                             if (m) {
                                 document.getElementById('shop_latitude').value = parseFloat(m[1]).toFixed(7);
                                 document.getElementById('shop_longitude').value = parseFloat(m[2]).toFixed(7);
+                                validateShopCoordsDiagnostic();
                             }
                         }
                         function cekTitikGmapsShop() {
@@ -279,6 +301,7 @@
                             navigator.geolocation.getCurrentPosition(function(pos) {
                                 document.getElementById('shop_latitude').value = pos.coords.latitude.toFixed(7);
                                 document.getElementById('shop_longitude').value = pos.coords.longitude.toFixed(7);
+                                validateShopCoordsDiagnostic();
                             }, function(err) {
                                 alert('Gagal mengambil GPS: ' + err.message);
                             }, { enableHighAccuracy: true, timeout: 10000 });

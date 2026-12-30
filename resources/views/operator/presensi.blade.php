@@ -279,6 +279,24 @@
             <div id="op-gps-fallback-note" class="mt-1 text-warning d-none" style="font-size: 11px; line-height: 1.35;">
               <i class="fas fa-info-circle mr-1"></i> Jika sinyal GPS sulit stabil di dalam ruangan, bergeraklah ke area terbuka atau hubungi Admin untuk verifikasi manual jadwal.
             </div>
+            @php
+              $showGpsDebug = request()->boolean('debug_gps') || in_array(Auth::user()->role, ['super-admin', 'super_admin', 'superadmin', 'admin'], true);
+            @endphp
+            @if($showGpsDebug)
+              <div id="op-gps-diagnostic" class="mt-2 pt-2 border-top" style="font-size: 11px; color: #334155;">
+                <div class="font-weight-bold text-primary mb-1"><i class="fas fa-stethoscope mr-1"></i> Diagnostik GPS (Admin / Developer)</div>
+                <div class="row no-gutters" style="row-gap: 2px;">
+                  <div class="col-6">Lat User: <code id="diag-user-lat">-</code></div>
+                  <div class="col-6">Lng User: <code id="diag-user-lng">-</code></div>
+                  <div class="col-6">Lat Toko: <code>{{ $shopLat !== null ? number_format((float) $shopLat, 7, '.', '') : '-' }}</code></div>
+                  <div class="col-6">Lng Toko: <code>{{ $shopLng !== null ? number_format((float) $shopLng, 7, '.', '') : '-' }}</code></div>
+                  <div class="col-6">Akurasi: <code id="diag-acc">-</code></div>
+                  <div class="col-6">Jarak Lurus: <code id="diag-dist">-</code></div>
+                  <div class="col-6">Sampel Valid: <code id="diag-samples">0 / {{ (int) config('presensi.min_samples', 3) }}</code></div>
+                  <div class="col-6">Waktu Sampel: <code id="diag-time">-</code></div>
+                </div>
+              </div>
+            @endif
           </div>
         </div>
       </div>
@@ -389,8 +407,10 @@
   };
 
   let gpsWatchId = null;
+  let acquisitionTimeoutId = null;
   let acquisitionStartedAt = 0;
   let validSamples = [];
+  let consecutiveJumps = 0;
   let lockedFix = null; // { lat, lng, accuracy, samples, timestamp, distance }
   let lastRawReading = null;
 
@@ -422,10 +442,25 @@
   }
 
   function stopWatch() {
+    if (acquisitionTimeoutId !== null) {
+      clearTimeout(acquisitionTimeoutId);
+      acquisitionTimeoutId = null;
+    }
     if (gpsWatchId !== null && navigator.geolocation) {
       navigator.geolocation.clearWatch(gpsWatchId);
       gpsWatchId = null;
     }
+  }
+
+  function updateDiagnostic(lat, lng, acc, dist, samplesCount, ts) {
+    const elLat = document.getElementById('diag-user-lat');
+    if (!elLat) return;
+    elLat.textContent = Number.isFinite(lat) ? lat.toFixed(7) : '-';
+    document.getElementById('diag-user-lng').textContent = Number.isFinite(lng) ? lng.toFixed(7) : '-';
+    document.getElementById('diag-acc').textContent = Number.isFinite(acc) ? ('±' + Math.round(acc) + ' m') : '-';
+    document.getElementById('diag-dist').textContent = (dist !== null && Number.isFinite(dist)) ? (dist + ' m') : '-';
+    document.getElementById('diag-samples').textContent = samplesCount + ' / ' + GPS_CFG.minSamples;
+    document.getElementById('diag-time').textContent = ts ? new Date(ts).toLocaleTimeString('id-ID') : '-';
   }
 
   function updateRadiusGuard() {
@@ -521,6 +556,7 @@
     syncHiddenInputs(lockedFix);
     stopWatch();
     renderTelemetry(medAcc, dist, true);
+    updateDiagnostic(medLat, medLng, medAcc, dist, validSamples.length, latestTs);
 
     const statusEl = document.getElementById('op-gps-status');
     const detailEl = document.getElementById('op-gps-detail');
@@ -566,9 +602,11 @@
 
     stopWatch();
     validSamples = [];
+    consecutiveJumps = 0;
     lockedFix = null;
     lastRawReading = null;
     acquisitionStartedAt = Date.now();
+    updateDiagnostic(NaN, NaN, NaN, null, 0, null);
     document.getElementById('op-gps-lat').value = '';
     document.getElementById('op-gps-lng').value = '';
     document.getElementById('op-gps-acc').value = '';
@@ -580,6 +618,19 @@
     statusEl.innerHTML = '<i class="fas fa-spinner fa-spin mr-1 text-primary"></i> Mengambil lokasi GPS Anda...';
     detailEl.textContent = 'Mengumpulkan ' + GPS_CFG.minSamples + ' sampel GPS akurat (target ≤ ' + GPS_CFG.targetAccuracyM + ' m, maks ' + GPS_CFG.maxAccuracyM + ' m)...';
     updateRadiusGuard();
+
+    // Batas waktu keseluruhan akuisisi (30 detik) agar tidak berputar selamanya jika sinyal buruk terus masuk
+    acquisitionTimeoutId = setTimeout(function() {
+      if (!lockedFix) {
+        stopWatch();
+        statusEl.innerHTML = '<span class="text-danger"><i class="fas fa-clock mr-1"></i> Tidak dapat memperoleh lokasi yang stabil (batas waktu 30 detik). Silakan ulangi.</span>';
+        detailEl.textContent = lastRawReading
+          ? ('Akurasi terakhir ±' + Math.round(lastRawReading.accuracy) + ' m (batas maks ' + GPS_CFG.maxAccuracyM + ' m). Berpindah ke area terbuka lalu tekan Ulangi GPS.')
+          : 'Pastikan GPS & Akurasi Tinggi aktif lalu tekan Ulangi GPS.';
+        fallbackEl?.classList.remove('d-none');
+        updateRadiusGuard();
+      }
+    }, GPS_CFG.timeout);
 
     gpsWatchId = navigator.geolocation.watchPosition(function(pos) {
       const lat = pos.coords.latitude;
@@ -603,6 +654,7 @@
 
       lastRawReading = { lat, lng, accuracy: acc, timestamp: ts };
       const rawDist = shopHasCoords ? haversineMeters(lat, lng, Number(shopLat), Number(shopLng)) : null;
+      updateDiagnostic(lat, lng, acc, rawDist, validSamples.length, ts);
       // Untuk izin/training fallback jika perlu
       if (!lockedFix) {
         document.getElementById('op-gps-lat').value = lat.toFixed(7);
@@ -627,9 +679,11 @@
         const prev = validSamples[validSamples.length - 1];
         const jumpDist = haversineMeters(prev.lat, prev.lng, lat, lng);
         if (jumpDist > GPS_CFG.maxSpreadM) {
-          // Reset jika sampel sebelumnya ternyata lebih buruk, atau abaikan outlier
-          if (acc < prev.accuracy) {
+          consecutiveJumps++;
+          // Reset jika bacaan baru lebih akurat ATAU sudah terjadi 2 lonjakan beruntun agar tidak terkunci di sampel awal yang salah
+          if (acc < prev.accuracy || consecutiveJumps >= 2) {
             validSamples = [{ lat, lng, accuracy: acc, timestamp: ts }];
+            consecutiveJumps = 0;
           }
           statusEl.innerHTML = '<i class="fas fa-spinner fa-spin mr-1 text-warning"></i> Menstabilkan koordinat GPS...';
           detailEl.textContent = 'Menyaring lonjakan sinyal (' + jumpDist + ' m). Mengumpulkan sampel stabil...';
@@ -638,6 +692,7 @@
         }
       }
 
+      consecutiveJumps = 0;
       validSamples.push({ lat, lng, accuracy: acc, timestamp: ts });
       renderTelemetry(acc, rawDist, false);
 
@@ -675,6 +730,15 @@
   };
 
   window.addEventListener('beforeunload', stopWatch);
+  document.getElementById('form-operator-presensi')?.addEventListener('submit', function(e) {
+    const statusSel = document.getElementById('op-presensi-status');
+    const needRadius = statusSel && (statusSel.value === 'hadir' || statusSel.value === 'lembur');
+    if (needRadius && lockedFix && (Date.now() - lockedFix.timestamp) > 90000) {
+      e.preventDefault();
+      alert('Data lokasi GPS sudah lebih dari 90 detik. Sistem akan mengambil ulang lokasi terbaru — silakan tunggu beberapa detik lalu kirim kembali.');
+      window.refreshOperatorGps();
+    }
+  });
   document.getElementById('op-presensi-status')?.addEventListener('change', updateRadiusGuard);
   document.getElementById('op-foto-bukti')?.addEventListener('change', function(e) {
     const f = e.target.files && e.target.files[0];
