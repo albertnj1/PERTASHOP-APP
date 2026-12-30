@@ -397,7 +397,7 @@
 
   const GPS_CFG = {
     enableHighAccuracy: true,
-    timeout: 30000,
+    timeout: 15000,
     maximumAge: 0,
     targetAccuracyM: @json((int) config('presensi.target_accuracy_m', 20)),
     maxAccuracyM: @json((int) config('presensi.max_accuracy_m', 30)),
@@ -623,7 +623,7 @@
     acquisitionTimeoutId = setTimeout(function() {
       if (!lockedFix) {
         stopWatch();
-        statusEl.innerHTML = '<span class="text-danger"><i class="fas fa-clock mr-1"></i> Tidak dapat memperoleh lokasi yang stabil (batas waktu 30 detik). Silakan ulangi.</span>';
+        statusEl.innerHTML = '<span class="text-danger"><i class="fas fa-clock mr-1"></i> Tidak dapat memperoleh lokasi yang stabil (batas waktu 15 detik). Silakan ulangi.</span>';
         detailEl.textContent = lastRawReading
           ? ('Akurasi terakhir ±' + Math.round(lastRawReading.accuracy) + ' m (batas maks ' + GPS_CFG.maxAccuracyM + ' m). Berpindah ke area terbuka lalu tekan Ulangi GPS.')
           : 'Pastikan GPS & Akurasi Tinggi aktif lalu tekan Ulangi GPS.';
