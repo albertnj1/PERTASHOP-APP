@@ -34,4 +34,17 @@ class NumberHelperTest extends TestCase
         $this->assertSame('-', formatNumber('abc'));
         $this->assertSame('0', formatNumber(-0.0001));
     }
+
+    public function test_format_rupiah_short_handles_billions_millions_full_and_negatives(): void
+    {
+        $this->assertSame('Rp 1,25 M', format_rupiah_short(1250000000));
+        $this->assertSame('Rp 8,49 Jt', format_rupiah_short(8490000));
+        $this->assertSame('Rp 513.000', format_rupiah_short(513000));
+        $this->assertSame('Rp 13.000', format_rupiah_short(13000));
+        $this->assertSame('Rp 0', format_rupiah_short(0));
+        $this->assertSame('-Rp 51.000', format_rupiah_short(-51000));
+        $this->assertSame('-Rp 64.000', format_rupiah_short(-64000));
+        $this->assertSame('-Rp 8,49 Jt', format_rupiah_short(-8490000));
+        $this->assertSame('-Rp 1,25 M', format_rupiah_short(-1250000000));
+    }
 }

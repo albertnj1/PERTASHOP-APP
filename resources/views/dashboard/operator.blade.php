@@ -153,13 +153,12 @@
         </div>
         <div class="metric-card {{ $belum_disetorkan < 0 ? 'neg' : 'pos' }}">
             <div class="metric-label">Belum Disetor</div>
-            <div class="metric-value {{ $belum_disetorkan < 0 ? 'neg' : 'pos' }}">Rp
-                {{ number_format($belum_disetorkan, 0, ',', '.') }}</div>
+            <div class="metric-value {{ $belum_disetorkan < 0 ? 'neg' : 'pos' }}" title="{{ ($belum_disetorkan < 0 ? '-' : '') . 'Rp ' . number_format(abs($belum_disetorkan), 0, ',', '.') }}">{{ format_rupiah_short($belum_disetorkan) }}</div>
             <div class="metric-sub">Tagihan berjalan</div>
         </div>
         <div class="metric-card neutral">
             <div class="metric-label">Kolektan (Bulan Ini)</div>
-            <div class="metric-value">Rp {{ number_format($total_setor_kolektan, 0, ',', '.') }}</div>
+            <div class="metric-value" title="Rp {{ number_format($total_setor_kolektan, 0, ',', '.') }}">{{ format_rupiah_short($total_setor_kolektan) }}</div>
             <div class="metric-sub">Total setoran kolektan</div>
         </div>
     </div>
@@ -177,8 +176,7 @@
                     </div>
                     <div class="text-right">
                         <div style="font-size: 11px; color: var(--muted);">Gaji Akan Diterima (THP)</div>
-                        <div style="font-size: 20px; font-weight: 800; color: var(--green);">Rp
-                            {{ number_format($estimasi_thp, 0, ',', '.') }}</div>
+                        <div style="font-size: 20px; font-weight: 800; color: var(--green);" title="{{ ($estimasi_thp < 0 ? '-' : '') . 'Rp ' . number_format(abs($estimasi_thp), 0, ',', '.') }}">{{ format_rupiah_short($estimasi_thp) }}</div>
                     </div>
                 </div>
                 <div style="background: var(--page-bg); border-radius: 10px; height: 6px; overflow: hidden;" class="mb-3">
@@ -225,8 +223,7 @@
                     <span class="status-pill" style="background:#dcfce7; color:#15803d;">Aktif</span>
                 </div>
                 <div class="my-2">
-                    <div style="font-size: 24px; font-weight: 800; color: var(--blue);">Rp
-                        {{ number_format($saldo_tabungan, 0, ',', '.') }}</div>
+                    <div style="font-size: 24px; font-weight: 800; color: var(--blue);" title="{{ ($saldo_tabungan < 0 ? '-' : '') . 'Rp ' . number_format(abs($saldo_tabungan), 0, ',', '.') }}">{{ format_rupiah_short($saldo_tabungan) }}</div>
                 </div>
                 <div>
                     <button type="button" class="btn btn-outline-primary btn-sm btn-block font-weight-bold"

@@ -55,6 +55,26 @@
         });
     }
 
+    function formatRupiahShort(amount) {
+        const num = Number(amount);
+        if (!Number.isFinite(num) || num === 0) return 'Rp 0';
+        const sign = num < 0 ? '-' : '';
+        const abs = Math.abs(num);
+        if (abs >= 1000000000) {
+            return sign + 'Rp ' + (abs / 1000000000).toLocaleString('id-ID', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }) + ' M';
+        }
+        if (abs >= 1000000) {
+            return sign + 'Rp ' + (abs / 1000000).toLocaleString('id-ID', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }) + ' Jt';
+        }
+        return sign + 'Rp ' + Math.round(abs).toLocaleString('id-ID');
+    }
+
     function formatYearMonth(data) {
         if (!data) return '';
         const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];

@@ -254,10 +254,7 @@
   
   if (!function_exists('formatRp')) {
       function formatRp($value) {
-          if ($value < 0) {
-              return '-Rp ' . formatNumber(abs($value)/1000000) . ' Jt';
-          }
-          return 'Rp ' . formatNumber($value/1000000) . ' Jt';
+          return format_rupiah_short($value);
       }
   }
   if (!function_exists('formatRpFull')) {
@@ -860,14 +857,7 @@
       chartColors.push(shopColorsByName[name] || '#059669');
   });
 
-  const rpFormatter = (v) => {
-      const abs = Math.abs(Number(v) || 0);
-      const sign = v < 0 ? '-' : '';
-      if (abs >= 1000000) {
-          return sign + 'Rp ' + (abs / 1000000).toFixed(1).replace('.', ',') + ' Jt';
-      }
-      return sign + 'Rp ' + Math.round(abs).toLocaleString('id-ID');
-  };
+  const rpFormatter = (v) => formatRupiahShort(v);
 
   makeDonut('omzetChart', 'omzetLegend', omzetLabels, omzetValues, chartColors, rpFormatter);
   makeDonut('labaChart', 'labaLegend', omzetLabels, labaValues, chartColors, rpFormatter);

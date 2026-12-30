@@ -59,8 +59,8 @@
   <div class="col-md-3 mb-3 mb-md-0">
     <div class="panel p-3" style="background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0;">
       <div style="font-size: 11px; text-transform: uppercase; color: #475569; font-weight: 700;">Total Omset (Revenue)</div>
-      <div style="font-size: 24px; font-weight: 800; color: #047857; margin-top: 4px; font-variant-numeric: tabular-nums;">
-        Rp {{ number_format($totalRevenue, 0, ',', '.') }}
+      <div style="font-size: 24px; font-weight: 800; color: #047857; margin-top: 4px; font-variant-numeric: tabular-nums;" title="Rp {{ number_format($totalRevenue, 0, ',', '.') }}">
+        {{ format_rupiah_short($totalRevenue) }}
       </div>
       <div style="font-size: 11.5px; color: #475569; margin-top: 2px;">
         Total Penerimaan Kotor
@@ -73,11 +73,11 @@
       <div style="font-size: 11px; text-transform: uppercase; color: #475569; font-weight: 700;">
         Gaji Berjalan ({{ !empty($allFinalPayroll) ? 'Final' : 'Real-Time' }})
       </div>
-      <div style="font-size: 24px; font-weight: 800; color: #b45309; margin-top: 4px; font-variant-numeric: tabular-nums;">
-        Rp {{ number_format($totalPayrollKotor ?? $totalPayrollTHP, 0, ',', '.') }}
+      <div style="font-size: 24px; font-weight: 800; color: #b45309; margin-top: 4px; font-variant-numeric: tabular-nums;" title="Rp {{ number_format($totalPayrollKotor ?? $totalPayrollTHP, 0, ',', '.') }}">
+        {{ format_rupiah_short($totalPayrollKotor ?? $totalPayrollTHP) }}
       </div>
       <div style="font-size: 11.5px; color: #475569; margin-top: 2px;">
-        THP Operator: Rp {{ number_format($totalPayrollTHP, 0, ',', '.') }}
+        THP Operator: {{ format_rupiah_short($totalPayrollTHP) }}
       </div>
     </div>
   </div>
@@ -85,8 +85,8 @@
   <div class="col-md-3">
     <div class="panel p-3" style="background: #14261b; border-radius: 12px; border: 1px solid #14261b; color: #ffffff;">
       <div style="font-size: 11px; text-transform: uppercase; color: rgba(255,255,255,0.85); font-weight: 700;">Laba Berjalan Perusahaan</div>
-      <div style="font-size: 24px; font-weight: 800; color: #ffffff; margin-top: 4px; font-variant-numeric: tabular-nums;">
-        Rp {{ number_format($estNettProfit, 0, ',', '.') }}
+      <div style="font-size: 24px; font-weight: 800; color: #ffffff; margin-top: 4px; font-variant-numeric: tabular-nums;" title="{{ ($estNettProfit < 0 ? '-' : '') . 'Rp ' . number_format(abs($estNettProfit), 0, ',', '.') }}">
+        {{ format_rupiah_short($estNettProfit) }}
       </div>
       <div style="font-size: 11.5px; color: rgba(255,255,255,0.85); margin-top: 2px;">
         Laba Kotor &minus; Biaya Ops &minus; Gaji Berjalan
