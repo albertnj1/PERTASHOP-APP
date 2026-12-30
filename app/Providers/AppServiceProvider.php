@@ -40,6 +40,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        if (file_exists(app_path('Helpers/NumberHelper.php'))) {
+            require_once app_path('Helpers/NumberHelper.php');
+        }
+
         // Bind CarryForwardValidator dengan toleransi dari config
         $this->app->bind(CarryForwardValidator::class, function () {
             return new CarryForwardValidator(
