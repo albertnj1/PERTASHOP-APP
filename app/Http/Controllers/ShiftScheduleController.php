@@ -605,7 +605,12 @@ class ShiftScheduleController extends Controller
 
             if (Schema::hasTable('shift_schedules')) {
                 $schedCols = array_flip(Schema::getColumnListing('shift_schedules'));
-                $neededCols = ['jam_mulai', 'jam_selesai', 'kode_shift', 'presensi_status', 'foto_bukti', 'presensi_at', 'presensi_lat', 'presensi_lng', 'presensi_distance_m', 'presensi_catatan'];
+                $neededCols = [
+                    'jam_mulai', 'jam_selesai', 'kode_shift', 'presensi_status',
+                    'foto_bukti', 'presensi_at', 'presensi_lat', 'presensi_lng',
+                    'presensi_distance_m', 'presensi_catatan',
+                    'gps_accuracy', 'gps_sample_count', 'gps_captured_at', 'location_validation_status',
+                ];
                 if (count(array_diff($neededCols, array_keys($schedCols))) > 0) {
                     Schema::table('shift_schedules', function ($table) use ($schedCols) {
                         if (!isset($schedCols['jam_mulai'])) {
@@ -637,6 +642,18 @@ class ShiftScheduleController extends Controller
                         }
                         if (!isset($schedCols['presensi_catatan'])) {
                             $table->text('presensi_catatan')->nullable();
+                        }
+                        if (!isset($schedCols['gps_accuracy'])) {
+                            $table->decimal('gps_accuracy', 8, 2)->nullable();
+                        }
+                        if (!isset($schedCols['gps_sample_count'])) {
+                            $table->unsignedSmallInteger('gps_sample_count')->nullable();
+                        }
+                        if (!isset($schedCols['gps_captured_at'])) {
+                            $table->timestamp('gps_captured_at')->nullable();
+                        }
+                        if (!isset($schedCols['location_validation_status'])) {
+                            $table->string('location_validation_status', 40)->nullable();
                         }
                     });
                 }

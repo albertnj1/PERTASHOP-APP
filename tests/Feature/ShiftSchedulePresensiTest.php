@@ -107,13 +107,16 @@ class ShiftSchedulePresensiTest extends TestCase
     {
         Storage::fake('public');
 
-        // Titik operator ~11 meter dari -7.4500000, 109.2500000
+        // Titik operator ~11 meter dari -7.4500000, 109.2500000, akurasi ±10m (11 + 10 <= 50)
         $response = $this->actingAs($this->operatorUser)->post(route('operator.presensi.store'), [
             'tanggal'         => '2026-12-22',
             'presensi_status' => 'hadir',
             'foto_bukti'      => UploadedFile::fake()->image('bukti_hadir.jpg', 600, 600),
             'latitude'        => -7.4501000,
             'longitude'       => 109.2500000,
+            'accuracy'        => 10,
+            'samples'         => 3,
+            'timestamp'       => now()->getTimestampMs(),
             'catatan'         => 'Hadir tepat waktu',
         ]);
 
@@ -126,6 +129,10 @@ class ShiftSchedulePresensiTest extends TestCase
 
         $this->assertEquals('hadir', $sch->status);
         $this->assertEquals('hadir', $sch->presensi_status);
+        $this->assertEquals('accepted_within_radius', $sch->location_validation_status);
+        $this->assertEquals(3, (int) $sch->gps_sample_count);
+        $this->assertEquals(10.0, (float) $sch->gps_accuracy);
+        $this->assertNotNull($sch->gps_captured_at);
         $this->assertNotNull($sch->foto_bukti);
         $this->assertNotNull($sch->presensi_at);
         $this->assertLessThanOrEqual(50, (int) $sch->presensi_distance_m);
@@ -143,6 +150,9 @@ class ShiftSchedulePresensiTest extends TestCase
             'foto_bukti'      => UploadedFile::fake()->image('bukti_jauh.jpg', 600, 600),
             'latitude'        => -7.4550000,
             'longitude'       => 109.2500000,
+            'accuracy'        => 10,
+            'samples'         => 3,
+            'timestamp'       => now()->getTimestampMs(),
         ]);
 
         $response->assertRedirect();
@@ -164,6 +174,9 @@ class ShiftSchedulePresensiTest extends TestCase
             'foto_bukti'      => UploadedFile::fake()->image('surat_izin.jpg', 600, 600),
             'latitude'        => -7.4600000,
             'longitude'       => 109.2600000,
+            'accuracy'        => 25,
+            'samples'         => 1,
+            'timestamp'       => now()->getTimestampMs(),
             'catatan'         => 'Izin keperluan keluarga',
         ]);
 
@@ -176,7 +189,88 @@ class ShiftSchedulePresensiTest extends TestCase
 
         $this->assertEquals('izin', $sch->status);
         $this->assertEquals('izin', $sch->presensi_status);
+        $this->assertEquals('exempted_non_onsite', $sch->location_validation_status);
         $this->assertNotNull($sch->foto_bukti);
         $this->assertGreaterThan(50, (int) $sch->presensi_distance_m);
+    }
+
+    public function test_operator_presensi_rejects_poor_accuracy_insufficient_samples_stale_timestamp_and_boundary_overlap(): void
+    {
+        Storage::fake('public');
+
+        // 1. Akurasi > 30m ditolak
+        $respPoor = $this->actingAs($this->operatorUser)->post(route('operator.presensi.store'), [
+            'tanggal'         => '2026-12-24',
+            'presensi_status' => 'hadir',
+            'foto_bukti'      => UploadedFile::fake()->image('poor.jpg', 400, 400),
+            'latitude'        => -7.4501000,
+            'longitude'       => 109.2500000,
+            'accuracy'        => 45,
+            'samples'         => 3,
+            'timestamp'       => now()->getTimestampMs(),
+        ]);
+        $respPoor->assertSessionHasErrors('accuracy');
+
+        // 2. Sampel < 3 ditolak
+        $respSamples = $this->actingAs($this->operatorUser)->post(route('operator.presensi.store'), [
+            'tanggal'         => '2026-12-24',
+            'presensi_status' => 'hadir',
+            'foto_bukti'      => UploadedFile::fake()->image('samples.jpg', 400, 400),
+            'latitude'        => -7.4501000,
+            'longitude'       => 109.2500000,
+            'accuracy'        => 10,
+            'samples'         => 1,
+            'timestamp'       => now()->getTimestampMs(),
+        ]);
+        $respSamples->assertSessionHasErrors('samples');
+
+        // 3. Timestamp kedaluwarsa (> 120 dtk) ditolak
+        $respStale = $this->actingAs($this->operatorUser)->post(route('operator.presensi.store'), [
+            'tanggal'         => '2026-12-24',
+            'presensi_status' => 'hadir',
+            'foto_bukti'      => UploadedFile::fake()->image('stale.jpg', 400, 400),
+            'latitude'        => -7.4501000,
+            'longitude'       => 109.2500000,
+            'accuracy'        => 10,
+            'samples'         => 3,
+            'timestamp'       => now()->subMinutes(5)->getTimestampMs(),
+        ]);
+        $respStale->assertSessionHas('error');
+
+        // 4. Boundary overlap: jarak ~40m + akurasi 18m = 58m > 50m ditolak
+        $respBoundary = $this->actingAs($this->operatorUser)->post(route('operator.presensi.store'), [
+            'tanggal'         => '2026-12-24',
+            'presensi_status' => 'hadir',
+            'foto_bukti'      => UploadedFile::fake()->image('boundary.jpg', 400, 400),
+            'latitude'        => -7.4503600,
+            'longitude'       => 109.2500000,
+            'accuracy'        => 18,
+            'samples'         => 3,
+            'timestamp'       => now()->getTimestampMs(),
+        ]);
+        $respBoundary->assertSessionHas('error');
+    }
+
+    public function test_operator_duplicate_hadir_same_date_is_rejected(): void
+    {
+        Storage::fake('public');
+
+        $payload = [
+            'tanggal'         => '2026-12-25',
+            'presensi_status' => 'hadir',
+            'foto_bukti'      => UploadedFile::fake()->image('first.jpg', 400, 400),
+            'latitude'        => -7.4501000,
+            'longitude'       => 109.2500000,
+            'accuracy'        => 10,
+            'samples'         => 3,
+            'timestamp'       => now()->getTimestampMs(),
+        ];
+
+        $this->actingAs($this->operatorUser)->post(route('operator.presensi.store'), $payload)
+            ->assertSessionHas('success');
+
+        $payload['foto_bukti'] = UploadedFile::fake()->image('second.jpg', 400, 400);
+        $this->actingAs($this->operatorUser)->post(route('operator.presensi.store'), $payload)
+            ->assertSessionHas('error');
     }
 }

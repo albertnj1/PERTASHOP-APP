@@ -12,10 +12,12 @@ class ShiftSchedule extends Model
     protected $guarded = ['id'];
 
     protected $casts = [
-        'tanggal'     => 'date',
-        'jam_mulai'   => 'string',
-        'jam_selesai' => 'string',
-        'presensi_at' => 'datetime',
+        'tanggal'         => 'date',
+        'jam_mulai'       => 'string',
+        'jam_selesai'     => 'string',
+        'presensi_at'     => 'datetime',
+        'gps_captured_at' => 'datetime',
+        'gps_accuracy'    => 'float',
     ];
 
     public const SHIFT_CODES = [

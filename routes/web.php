@@ -104,7 +104,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
     Route::get('operator/performa', [OperatorProfileController::class, 'index'])->name('operator.performa');
     Route::get('operator/presensi', [OperatorProfileController::class, 'presensi'])->name('operator.presensi');
-    Route::post('operator/presensi', [OperatorProfileController::class, 'storePresensi'])->name('operator.presensi.store');
+    Route::post('operator/presensi', [OperatorProfileController::class, 'storePresensi'])->middleware('throttle:15,1')->name('operator.presensi.store');
     Route::get('operator/slip-gaji/{payrollDetail}/export-pdf', [OperatorProfileController::class, 'exportSlipPdf'])->name('operator.slip-gaji.pdf');
 
     Route::resource('employee-loans', \App\Http\Controllers\EmployeeLoanController::class)->only(['index', 'create', 'store']);
