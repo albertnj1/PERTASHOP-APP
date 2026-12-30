@@ -353,9 +353,9 @@
                                 </div>
                                 <div class="small text-muted mt-1">
                                     Vol: <b><span
-                                            id="cardTotalVolJual">{{ formatNumber($tot['L_penjualan_aktual_vol']) }}</span>
-                                        ℓ</b>
-                                    <span class="d-none d-sm-inline">(Avg: {{ formatNumber($avg['F36_avg_liter']) }} ℓ/hari)</span>
+                                            id="cardTotalVolJual">{{ formatNumber($tot['L_penjualan_aktual_vol'], 2) }}</span>
+                                        L</b>
+                                    <span class="d-none d-sm-inline">(Avg: {{ formatNumber($avg['F36_avg_liter'], 2) }} L/hari)</span>
                                 </div>
                             </div>
                         </div>
@@ -377,8 +377,8 @@
                                 <div
                                     class="h5 mb-0 font-weight-bold {{ $tot['T_losses_gain_liter'] < 0 ? 'text-danger' : 'text-success' }}">
                                     <span
-                                        id="cardTotalLossesVol">{{ formatNumber($tot['T_losses_gain_liter']) }}</span>
-                                    ℓ
+                                        id="cardTotalLossesVol">{{ formatNumber($tot['T_losses_gain_liter'], 2) }}</span>
+                                    L
                                 </div>
                                 <div class="small text-muted mt-1">
                                     HPP: <b>Rp {{ number_format($tot['U_losses_gain_rp'], 0, ',', '.') }}</b>
@@ -834,7 +834,7 @@
                                             <tr class="row-extra">
                                                 <td colspan="5" class="sticky-col-3">Rata-rata Penjualan Aktual (>0)</td>
                                                 <td colspan="6" class="text-left font-weight-bold text-primary">
-                                                    {{ formatNumber($avg['F36_avg_liter']) }} ℓ &nbsp;|&nbsp; Rp
+                                                    {{ formatNumber($avg['F36_avg_liter'], 2) }} L &nbsp;|&nbsp; Rp
                                                     {{ number_format($avg['G36_avg_rupiah'], 0, ',', '.') }}
                                                 </td>
                                                 <td colspan="7" class="text-right font-weight-bold">Total Seluruh Setoran
@@ -869,7 +869,7 @@
                                                         {{ number_format($opSal['rate_komisi'], 0) }}/L):
                                                     </td>
                                                     <td colspan="4" class="text-right font-weight-bold text-primary">
-                                                        {{ formatNumber($opSal['total_av']) }} ℓ
+                                                        {{ formatNumber($opSal['total_av'], 2) }} L
                                                     </td>
                                                     <td colspan="8" class="text-right font-weight-bold text-success"
                                                         style="font-size: 13px;">
@@ -1056,11 +1056,11 @@
                                             @endif
                                         </td>
                                         <td class="text-right font-weight-bold">
-                                            {{ formatNumber($item['today_liter_jual']) }} ℓ
+                                            {{ formatNumber($item['today_liter_jual'], 2) }} L
                                             <span class="small text-muted d-block">Rp
                                                 {{ number_format($item['today_rupiah_jual'], 0, ',', '.') }}</span>
                                         </td>
-                                        <td class="text-right">{{ formatNumber($item['latest_stok_liter']) }} ℓ
+                                        <td class="text-right">{{ formatNumber($item['latest_stok_liter'], 2) }} L
                                         </td>
                                         <td
                                             class="text-right font-weight-bold {{ $item['uang_belum_disetor'] < 0 ? 'text-danger' : 'text-dark' }}">
@@ -1200,10 +1200,10 @@
                 if (elRpJual) elRpJual.innerText = new Intl.NumberFormat('id-ID').format(tot.M_penjualan_aktual_rp);
 
                 const elVolJual = document.getElementById('cardTotalVolJual');
-                if (elVolJual) elVolJual.innerText = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 3 }).format(tot.L_penjualan_aktual_vol);
+                if (elVolJual) elVolJual.innerText = formatNumber(tot.L_penjualan_aktual_vol, 2);
 
                 const elLosses = document.getElementById('cardTotalLossesVol');
-                if (elLosses) elLosses.innerText = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 3 }).format(tot.T_losses_gain_liter);
+                if (elLosses) elLosses.innerText = formatNumber(tot.T_losses_gain_liter, 2);
 
                 const elSetoran = document.getElementById('cardTotalSetoran');
                 if (elSetoran) elSetoran.innerText = new Intl.NumberFormat('id-ID').format(avg.AL36_total_disetor);

@@ -265,7 +265,7 @@
   }
   if (!function_exists('formatVol')) {
       function formatVol($value) {
-          return formatNumber($value) . ' L';
+          return formatNumber($value, 2) . ' L';
       }
   }
 @endphp
@@ -488,7 +488,7 @@
                 <span style="font-size: 13px; font-weight: 700; color: #0f172a;">{{ $label }}</span>
               </div>
               <span style="font-size: 13px; font-weight: 800; color: #059669;">
-                {{ formatNumber($stockVal) }} L
+                {{ formatNumber($stockVal, 2) }} L
               </span>
             </div>
             <div class="stock-progress-track">
