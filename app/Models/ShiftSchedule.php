@@ -18,6 +18,8 @@ class ShiftSchedule extends Model
         'presensi_at'     => 'datetime',
         'gps_captured_at' => 'datetime',
         'gps_accuracy'    => 'float',
+        'is_manual_admin' => 'boolean',
+        'manual_input_at' => 'datetime',
     ];
 
     public const SHIFT_CODES = [
@@ -91,6 +93,11 @@ class ShiftSchedule extends Model
     public function operator()
     {
         return $this->belongsTo(Operator::class);
+    }
+
+    public function manualInputBy()
+    {
+        return $this->belongsTo(User::class, 'manual_input_by');
     }
 
     public function swaps()

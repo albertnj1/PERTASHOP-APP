@@ -267,16 +267,26 @@
                   <div class="font-weight-bold text-dark" style="font-size: 13px;">{{ $sub->operator->user->name ?? 'Operator' }}</div>
                   <small class="text-muted">{{ $sub->tanggal ? $sub->tanggal->format('d/m/Y') : '-' }} &bull; Kode {{ $sub->resolvedCode() }}</small>
                 </div>
-                <span class="badge {{ $pBadgeClass }} px-2 py-1">{{ $pStatus }}</span>
+                <div class="text-right">
+                  <span class="badge {{ $pBadgeClass }} px-2 py-1">{{ $pStatus }}</span>
+                  @if($sub->is_manual_admin)
+                    <div><span class="badge badge-dark mt-1" style="font-size: 9.5px;"><i class="fas fa-user-shield mr-1"></i>Input Manual Admin</span></div>
+                  @endif
+                </div>
               </div>
 
               @if($sub->foto_bukti)
-                <a href="{{ route('storage.file', ['path' => $sub->foto_bukti]) }}" target="_blank" class="d-block bg-dark text-center">
-                  <img src="{{ route('storage.file', ['path' => $sub->foto_bukti]) }}" alt="Bukti Presensi"
-                    style="width: 100%; height: 190px; object-fit: cover;">
-                </a>
+                @php
+                  $proofUrl = route('storage.file', ['path' => $sub->foto_bukti]);
+                  $proofTitle = ($sub->operator->user->name ?? 'Operator') . ' (' . ($sub->tanggal ? $sub->tanggal->format('d/m/Y') : '-') . ')';
+                @endphp
+                <div class="d-flex align-items-center justify-content-center" style="aspect-ratio: 1 / 1; background: #0f172a; overflow: hidden; cursor: zoom-in;"
+                     onclick="openProofLightbox('{{ $proofUrl }}', '{{ addslashes($proofTitle) }}')">
+                  <img src="{{ $proofUrl }}" alt="Bukti Presensi"
+                    style="width: 100%; height: 100%; object-fit: contain;">
+                </div>
               @else
-                <div class="text-center py-4 text-muted bg-light" style="font-size: 12px;">Tanpa foto</div>
+                <div class="text-center py-5 text-muted bg-light" style="font-size: 12px;">Tanpa foto</div>
               @endif
 
               <div class="mx-proof-meta">
@@ -285,6 +295,13 @@
                   <strong>Real-Time:</strong>
                   {{ $sub->presensi_at ? $sub->presensi_at->timezone('Asia/Jakarta')->format('d M Y, H:i:s') . ' WIB' : '-' }}
                 </div>
+                @if($sub->is_manual_admin)
+                  <div class="mt-1 text-dark" style="font-size: 11px;">
+                    <i class="fas fa-user-edit text-info mr-1"></i>
+                    <strong>Input Manual:</strong> {{ $sub->manualInputBy?->name ?? 'Admin' }}
+                    ({{ $sub->manual_input_at ? $sub->manual_input_at->timezone('Asia/Jakarta')->format('d M H:i') . ' WIB' : '-' }})
+                  </div>
+                @endif
                 <div class="mt-1">
                   <i class="fas fa-map-marker-alt text-danger mr-1"></i>
                   <strong>Real Location:</strong>

@@ -273,4 +273,47 @@ class ShiftSchedulePresensiTest extends TestCase
         $this->actingAs($this->operatorUser)->post(route('operator.presensi.store'), $payload)
             ->assertSessionHas('error');
     }
+
+    public function test_super_admin_can_record_manual_admin_attendance_with_audit_trail(): void
+    {
+        Storage::fake('public');
+
+        $schedule = ShiftSchedule::create([
+            'shop_id'     => $this->shop->id,
+            'operator_id' => $this->operator->id,
+            'tanggal'     => '2026-12-28',
+            'kode_shift'  => 'L',
+            'shift_ke'    => 1,
+            'jam_mulai'   => '06:00',
+            'jam_selesai' => '18:00',
+            'status'      => 'dijadwalkan',
+        ]);
+
+        // Wajib alasan saat is_manual_admin=1
+        $this->actingAs($this->superAdmin)->put(route('shift-schedules.update', $schedule->id), [
+            'status'          => 'hadir',
+            'is_manual_admin' => '1',
+            'keterangan'      => '',
+        ])->assertSessionHasErrors('keterangan');
+
+        // Berhasil simpan absen manual dengan jam masuk manual + foto cadangan + catatan
+        $res = $this->actingAs($this->superAdmin)->put(route('shift-schedules.update', $schedule->id), [
+            'status'           => 'hadir',
+            'is_manual_admin'  => '1',
+            'jam_masuk_manual' => '06:15',
+            'keterangan'       => 'HP operator mati / kendala GPS',
+            'foto_bukti'       => UploadedFile::fake()->image('manual_admin.jpg', 400, 400),
+        ]);
+        $res->assertRedirect();
+        $res->assertSessionHas('success');
+
+        $fresh = $schedule->fresh();
+        $this->assertEquals('hadir', $fresh->status);
+        $this->assertTrue((bool) $fresh->is_manual_admin);
+        $this->assertEquals($this->superAdmin->id, $fresh->manual_input_by);
+        $this->assertNotNull($fresh->manual_input_at);
+        $this->assertNotNull($fresh->presensi_at);
+        $this->assertNotNull($fresh->foto_bukti);
+        Storage::disk('public')->assertExists($fresh->foto_bukti);
+    }
 }

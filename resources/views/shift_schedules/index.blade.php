@@ -364,19 +364,52 @@
                     @if ($isShift)
                       @foreach ($daySchedules as $s)
                         @php
+                          $resolvedCode = $s->resolvedCode();
                           $shiftInfo = $shiftConfig['shifts'][$s->shift_ke] ?? null;
+                          $codeMeta = \App\Models\ShiftSchedule::metaForCode($resolvedCode);
+                          $isSpecialCode = in_array($resolvedCode, ['L', 'T', 'X'], true) && $codeMeta;
+
                           $shiftClass = $shiftInfo['css_class'] ?? ('shift-' . min(3, max(1, $s->shift_ke)));
-                          $shiftLabel = $shiftInfo['nama'] ?? "Shift {$s->shift_ke}";
-                          $badgeShort = $shiftInfo['badge_short'] ?? $s->shift_ke;
-                          $badgeTitle = "{$shiftLabel} (" . ($shiftInfo['jam_label'] ?? '') . ") - Status: " . ucfirst($s->status) . ($s->keterangan ? " ({$s->keterangan})" : '');
+                          $shiftLabel = $isSpecialCode ? ($codeMeta['desc'] ?? $codeMeta['label']) : ($shiftInfo['nama'] ?? "Shift {$s->shift_ke}");
+                          $badgeShort = $isSpecialCode ? $resolvedCode : ($shiftInfo['badge_short'] ?? $s->shift_ke);
+                          $pillStyle = $isSpecialCode ? "background: {$codeMeta['bg']}; color: {$codeMeta['fg']}; border-color: {$codeMeta['bg']};" : '';
+                          $badgeTitle = "{$shiftLabel} - Status: " . ucfirst($s->status) . ($s->keterangan ? " ({$s->keterangan})" : '');
+
+                          $jamSchedule = ($s->jam_mulai && $s->jam_selesai) ? (substr($s->jam_mulai, 0, 5) . ' - ' . substr($s->jam_selesai, 0, 5)) : ($codeMeta['desc'] ?? '-');
+                          $lateText = '-';
+                          if ($s->presensi_at && $s->jam_mulai && in_array($s->status, ['hadir', 'training'], true)) {
+                              $schedStart = \Carbon\Carbon::createFromFormat('Y-m-d H:i', $s->tanggal->format('Y-m-d') . ' ' . substr($s->jam_mulai, 0, 5), 'Asia/Jakarta');
+                              $actualWib = $s->presensi_at->copy()->timezone('Asia/Jakarta');
+                              $diffMin = $schedStart->diffInMinutes($actualWib, false);
+                              $lateText = $diffMin > 0 ? ("Telat {$diffMin} menit") : 'Tepat Waktu';
+                          }
+                          $detailPayload = [
+                              'id'            => $s->id,
+                              'operator_name' => $operator->user->short_name ?? $operator->user->name,
+                              'tanggal_indo'  => $formattedIndo,
+                              'shift_ke'      => $s->shift_ke,
+                              'kode_shift'    => $resolvedCode,
+                              'shift_label'   => $shiftLabel,
+                              'jam_jadwal'    => $jamSchedule,
+                              'status'        => $s->status,
+                              'keterangan'    => $s->keterangan ?? '',
+                              'presensi_at'   => $s->presensi_at ? $s->presensi_at->timezone('Asia/Jakarta')->format('d M Y, H:i:s') . ' WIB' : '-',
+                              'jam_masuk_val' => $s->presensi_at ? $s->presensi_at->timezone('Asia/Jakarta')->format('H:i') : '',
+                              'late_text'     => $lateText,
+                              'foto_url'      => $s->foto_bukti ? route('storage.file', ['path' => $s->foto_bukti]) : '',
+                              'lat'           => $s->presensi_lat !== null ? number_format((float) $s->presensi_lat, 6, '.', '') : '',
+                              'lng'           => $s->presensi_lng !== null ? number_format((float) $s->presensi_lng, 6, '.', '') : '',
+                              'distance_m'    => $s->presensi_distance_m,
+                              'gps_accuracy'  => $s->gps_accuracy !== null ? round((float) $s->gps_accuracy) : null,
+                              'is_manual'     => (bool) $s->is_manual_admin,
+                              'manual_by'     => $s->manualInputBy?->name ?? '',
+                              'manual_at'     => $s->manual_input_at ? $s->manual_input_at->timezone('Asia/Jakarta')->format('d M Y, H:i') . ' WIB' : '',
+                          ];
                         @endphp
-                        <span class="shift-pill {{ $shiftClass }}" 
+                        <span class="shift-pill {{ $shiftClass }}"
+                              style="{{ $pillStyle }} cursor: pointer;"
                               title="{{ $badgeTitle }}"
-                              @if(!$isInvestor)
-                                onclick="openEditScheduleModal({{ $s->id }}, '{{ addslashes($operator->user->short_name ?? $operator->user->name) }}', '{{ $formattedIndo }}', '{{ $s->shift_ke }}', '{{ $s->status }}', '{{ addslashes($s->keterangan ?? '') }}', '{{ addslashes($shiftLabel) }}')"
-                              @else
-                                style="cursor: default;"
-                              @endif>
+                              onclick='openScheduleDetailModal(@json($detailPayload))'>
                           {{ $badgeShort }}
                           @if($s->status !== 'dijadwalkan')
                             <span class="status-dot {{ $s->status }}" title="Status: {{ ucfirst($s->status) }}"></span>
@@ -392,18 +425,46 @@
                             'izin'        => ['label' => 'Izin',  'icon' => 'fa-calendar-minus', 'class' => 'presence-izin'],
                             'sakit'       => ['label' => 'Sakit', 'icon' => 'fa-medkit', 'class' => 'presence-sakit'],
                             'libur'       => ['label' => 'Libur', 'icon' => 'fa-mug-hot', 'class' => 'presence-libur'],
+                            'training'    => ['label' => 'Training', 'icon' => 'fa-user-graduate', 'class' => 'presence-dijadwalkan'],
                             'dijadwalkan' => ['label' => 'Jadwal', 'icon' => 'fa-clock', 'class' => 'presence-dijadwalkan'],
                           ];
                           $st = $statusLabels[$s->status] ?? $statusLabels['hadir'];
                           $badgeTitle = "Presensi: " . ucfirst($s->status) . ($s->keterangan ? " ({$s->keterangan})" : '');
+                          $jamSchedule = ($s->jam_mulai && $s->jam_selesai) ? (substr($s->jam_mulai, 0, 5) . ' - ' . substr($s->jam_selesai, 0, 5)) : 'Jam Reguler';
+                          $lateText = '-';
+                          if ($s->presensi_at && $s->jam_mulai && in_array($s->status, ['hadir', 'training'], true)) {
+                              $schedStart = \Carbon\Carbon::createFromFormat('Y-m-d H:i', $s->tanggal->format('Y-m-d') . ' ' . substr($s->jam_mulai, 0, 5), 'Asia/Jakarta');
+                              $actualWib = $s->presensi_at->copy()->timezone('Asia/Jakarta');
+                              $diffMin = $schedStart->diffInMinutes($actualWib, false);
+                              $lateText = $diffMin > 0 ? ("Telat {$diffMin} menit") : 'Tepat Waktu';
+                          }
+                          $detailPayload = [
+                              'id'            => $s->id,
+                              'operator_name' => $operator->user->short_name ?? $operator->user->name,
+                              'tanggal_indo'  => $formattedIndo,
+                              'shift_ke'      => 1,
+                              'kode_shift'    => $s->resolvedCode(),
+                              'shift_label'   => 'Jam Reguler',
+                              'jam_jadwal'    => $jamSchedule,
+                              'status'        => $s->status,
+                              'keterangan'    => $s->keterangan ?? '',
+                              'presensi_at'   => $s->presensi_at ? $s->presensi_at->timezone('Asia/Jakarta')->format('d M Y, H:i:s') . ' WIB' : '-',
+                              'jam_masuk_val' => $s->presensi_at ? $s->presensi_at->timezone('Asia/Jakarta')->format('H:i') : '',
+                              'late_text'     => $lateText,
+                              'foto_url'      => $s->foto_bukti ? route('storage.file', ['path' => $s->foto_bukti]) : '',
+                              'lat'           => $s->presensi_lat !== null ? number_format((float) $s->presensi_lat, 6, '.', '') : '',
+                              'lng'           => $s->presensi_lng !== null ? number_format((float) $s->presensi_lng, 6, '.', '') : '',
+                              'distance_m'    => $s->presensi_distance_m,
+                              'gps_accuracy'  => $s->gps_accuracy !== null ? round((float) $s->gps_accuracy) : null,
+                              'is_manual'     => (bool) $s->is_manual_admin,
+                              'manual_by'     => $s->manualInputBy?->name ?? '',
+                              'manual_at'     => $s->manual_input_at ? $s->manual_input_at->timezone('Asia/Jakarta')->format('d M Y, H:i') . ' WIB' : '',
+                          ];
                         @endphp
-                        <span class="presence-badge {{ $st['class'] }}" 
+                        <span class="presence-badge {{ $st['class'] }}"
+                              style="cursor: pointer;"
                               title="{{ $badgeTitle }}"
-                              @if(!$isInvestor)
-                                onclick="openEditScheduleModal({{ $s->id }}, '{{ addslashes($operator->user->short_name ?? $operator->user->name) }}', '{{ $formattedIndo }}', 1, '{{ $s->status }}', '{{ addslashes($s->keterangan ?? '') }}', 'Jam Reguler')"
-                              @else
-                                style="cursor: default;"
-                              @endif>
+                              onclick='openScheduleDetailModal(@json($detailPayload))'>
                           <i class="fas {{ $st['icon'] }} mr-1" style="font-size: 9px;"></i>{{ $st['label'] }}
                         </span>
                       @endforeach
@@ -801,64 +862,129 @@
 </div>
 
 {{-- =========================================================================
-     MODAL 2: EDIT & UPDATE STATUS
+     MODAL 2: DETAIL PRESENSI + EDIT / ABSEN MANUAL ADMIN
      ========================================================================= --}}
 <div class="modal fade" id="modalEditSchedule" tabindex="-1" role="dialog" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-sm" role="document">
+  <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
     <div class="modal-content" style="border-radius: 18px; border: none; overflow: hidden; box-shadow: 0 20px 40px rgba(0,0,0,0.15);">
-      <div class="modal-header px-4 py-3" style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
+      <div class="modal-header px-4 py-3" style="background: #14261b; color: #ffffff;">
         <div>
-          <h6 class="modal-title font-weight-bold mb-0" style="font-size: 14px; color: #0f172a;">
-            <i class="fas fa-edit mr-1 text-primary"></i> 
-            {{ $isShift ? 'Edit Status Shift' : 'Edit Presensi Harian' }}
+          <h6 class="modal-title font-weight-bold mb-0" style="font-size: 15px; color: #ffffff;">
+            <i class="fas fa-clipboard-check mr-1 text-warning"></i> Detail Presensi &amp; Jadwal Shift
           </h6>
-          <small class="text-muted" id="edit-schedule-subtitle">-</small>
+          <small style="color: #a7f3d0;" id="edit-schedule-subtitle">-</small>
         </div>
-        <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+        <button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button>
       </div>
 
-      <form id="formUpdateSchedule" method="POST" action="">
-        @csrf
-        @method('PUT')
-        
-        <div class="modal-body p-4">
-          <div class="form-group mb-3">
-            <label style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase;">Status Kehadiran</label>
-            <select name="status" id="edit-status-select" class="form-control form-control-sm font-weight-bold" style="border-radius: 8px;">
-              <option value="dijadwalkan">{{ $isShift ? 'Dijadwalkan (Standar)' : 'Terjadwal' }}</option>
-              <option value="hadir">Hadir</option>
-              <option value="alpha">Alpha (Tidak Hadir)</option>
-              <option value="izin">Izin</option>
-              <option value="sakit">Sakit</option>
-              <option value="libur">Libur / Diliburkan</option>
-            </select>
+      <div class="modal-body p-4">
+        <div class="row">
+          <div class="col-md-5 mb-3 mb-md-0">
+            <div class="p-3 rounded border h-100" style="background: #f8fafc; font-size: 12px;">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <strong class="text-dark">Data Kehadiran &amp; GPS</strong>
+                <span id="detail-manual-badge" class="badge badge-dark d-none"><i class="fas fa-user-shield mr-1"></i>Input Manual Admin</span>
+              </div>
+              <div class="mb-1"><strong>Kode / Jam:</strong> <span id="detail-kode-jam">-</span></div>
+              <div class="mb-1"><strong>Waktu Masuk:</strong> <span id="detail-waktu-masuk">-</span></div>
+              <div class="mb-1"><strong>Ketepatan:</strong> <span id="detail-late-badge" class="badge badge-light border">-</span></div>
+              <div class="mb-2"><strong>GPS / Jarak:</strong> <span id="detail-gps-info">-</span></div>
+              <div id="detail-manual-audit" class="mb-2 text-info d-none" style="font-size: 11px;"></div>
+
+              <div id="detail-foto-wrap" class="d-none mt-2">
+                <div class="d-flex align-items-center justify-content-center rounded overflow-hidden" style="aspect-ratio: 1 / 1; background: #0f172a; cursor: zoom-in;" onclick="openProofLightbox(document.getElementById('detail-foto-img').src, $('#edit-schedule-subtitle').text())">
+                  <img id="detail-foto-img" src="" alt="Bukti Presensi" style="width: 100%; height: 100%; object-fit: contain;">
+                </div>
+                <small class="text-muted d-block text-center mt-1">Klik foto untuk perbesar penuh</small>
+              </div>
+              <div id="detail-foto-empty" class="text-center py-4 rounded border bg-white text-muted mt-2">
+                Belum ada foto bukti presensi
+              </div>
+            </div>
           </div>
 
-          <div class="form-group mb-0">
-            <label style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase;">Keterangan</label>
-            <input type="text" name="keterangan" id="edit-keterangan-input" class="form-control form-control-sm" style="border-radius: 8px;" placeholder="Opsional...">
+          <div class="col-md-7">
+            @if(!$isInvestor)
+              <form id="formUpdateSchedule" method="POST" action="" enctype="multipart/form-data">
+                @csrf
+                @method('PUT')
+
+                <div class="p-2 px-3 mb-3 rounded border" style="background: #f0fdf4; border-color: #bbf7d0 !important;">
+                  <label class="mb-0 d-flex align-items-center font-weight-bold text-dark" style="cursor: pointer; font-size: 12.5px; gap: 8px;">
+                    <input type="checkbox" name="is_manual_admin" id="edit-is-manual-admin" value="1">
+                    <span><i class="fas fa-user-shield text-success mr-1"></i> Input / Verifikasi Absen Manual (Admin)</span>
+                  </label>
+                  <small class="text-muted d-block mt-1" style="font-size: 11px;">Gunakan jika HP operator mati atau terkendala GPS. Alasan wajib diisi.</small>
+                </div>
+
+                <div class="form-row">
+                  <div class="form-group col-md-7 mb-3">
+                    <label style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase;">Status Kehadiran</label>
+                    <select name="status" id="edit-status-select" class="form-control form-control-sm font-weight-bold" style="border-radius: 8px;">
+                      <option value="dijadwalkan">{{ $isShift ? 'Dijadwalkan (Standar)' : 'Terjadwal' }}</option>
+                      <option value="hadir">Hadir</option>
+                      <option value="izin">Izin</option>
+                      <option value="sakit">Sakit</option>
+                      <option value="alpha">Alpha (Tidak Hadir)</option>
+                      <option value="training">Training</option>
+                      <option value="libur">Libur / Diliburkan</option>
+                    </select>
+                  </div>
+                  <div class="form-group col-md-5 mb-3">
+                    <label style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase;">Jam Masuk Manual (Opsional)</label>
+                    <input type="time" name="jam_masuk_manual" id="edit-jam-masuk-input" class="form-control form-control-sm" style="border-radius: 8px;">
+                  </div>
+                </div>
+
+                <div class="form-group mb-3">
+                  <label style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase;">Alasan / Catatan <span id="edit-ket-req" class="text-danger d-none">*</span></label>
+                  <input type="text" name="keterangan" id="edit-keterangan-input" class="form-control form-control-sm" style="border-radius: 8px;" placeholder="Contoh: HP operator mati / kendala GPS...">
+                </div>
+
+                <div class="form-group mb-3">
+                  <label style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase;">Upload Foto Bukti Cadangan (Opsional)</label>
+                  <input type="file" name="foto_bukti" class="form-control-file" accept="image/jpeg,image/png,image/jpg" style="font-size: 12px;">
+                </div>
+
+                <div class="d-flex justify-content-between pt-2 border-top">
+                  <button type="button" class="btn btn-outline-danger btn-sm" style="border-radius: 8px;" onclick="submitDeleteSchedule()">
+                    <i class="fas fa-trash-alt"></i> Hapus
+                  </button>
+                  <div>
+                    <button type="button" class="btn btn-light btn-sm mr-1" style="border-radius: 8px;" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary btn-sm font-weight-bold" style="border-radius: 8px;">
+                      <i class="fas fa-save mr-1"></i> Simpan
+                    </button>
+                  </div>
+                </div>
+              </form>
+
+              <form id="formDeleteSchedule" method="POST" action="" style="display: none;">
+                @csrf
+                @method('DELETE')
+              </form>
+            @else
+              <div class="alert alert-light border small text-muted mb-0">
+                Mode Investor hanya dapat melihat detail presensi dan foto bukti.
+              </div>
+            @endif
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+</div>
 
-        <div class="modal-footer px-4 py-3 d-flex justify-content-between" style="background: #f8fafc; border-top: 1px solid #f1f5f9;">
-          <button type="button" class="btn btn-outline-danger btn-sm" style="border-radius: 8px;" onclick="submitDeleteSchedule()">
-            <i class="fas fa-trash-alt"></i> Hapus
-          </button>
-          
-          <div>
-            <button type="button" class="btn btn-light btn-sm mr-1" style="border-radius: 8px;" data-dismiss="modal">Batal</button>
-            <button type="submit" class="btn btn-primary btn-sm font-weight-bold" style="border-radius: 8px;">
-              Simpan
-            </button>
-          </div>
-        </div>
-      </form>
-
-      {{-- Hidden form delete --}}
-      <form id="formDeleteSchedule" method="POST" action="" style="display: none;">
-        @csrf
-        @method('DELETE')
-      </form>
+<div class="modal fade" id="modalPhotoLightbox" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+    <div class="modal-content" style="background: #0f172a; border-radius: 14px; border: 1px solid #334155;">
+      <div class="modal-header border-0 py-2 px-3">
+        <h6 class="modal-title text-white font-weight-bold mb-0" id="lightbox-caption" style="font-size: 13px;">Bukti Presensi</h6>
+        <button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button>
+      </div>
+      <div class="modal-body text-center p-2">
+        <img id="lightbox-img" src="" alt="Zoom Bukti Presensi" style="max-width: 100%; max-height: 78vh; object-fit: contain; border-radius: 8px;">
+      </div>
     </div>
   </div>
 </div>
@@ -965,21 +1091,71 @@ function openQuickAssignModal(operatorId, operatorName, dateStr, formattedIndo) 
   $('#modalQuickAssign').modal('show');
 }
 
-// 2. Edit Schedule Modal Trigger
+// 2. Detail Presensi & Edit Modal Trigger
 var activeScheduleId = null;
-function openEditScheduleModal(id, operatorName, formattedIndo, shiftKe, status, keterangan, shiftLabel) {
-  activeScheduleId = id;
-  var updateUrl = "{{ url('shift-schedules') }}/" + id;
+function openProofLightbox(url, caption) {
+  if (!url) return;
+  document.getElementById('lightbox-img').src = url;
+  document.getElementById('lightbox-caption').textContent = caption || 'Bukti Presensi';
+  $('#modalPhotoLightbox').modal('show');
+}
+
+function openScheduleDetailModal(d) {
+  activeScheduleId = d.id;
+  var updateUrl = "{{ url('shift-schedules') }}/" + d.id;
   $('#formUpdateSchedule').attr('action', updateUrl);
   $('#formDeleteSchedule').attr('action', updateUrl);
-  
-  var labelText = shiftLabel ? shiftLabel : ('Shift ' + shiftKe);
-  $('#edit-schedule-subtitle').text(operatorName + ' • ' + formattedIndo + ' (' + labelText + ')');
-  
-  $('#edit-status-select').val(status);
-  $('#edit-keterangan-input').val(keterangan);
+
+  $('#edit-schedule-subtitle').text((d.operator_name || '-') + ' • ' + (d.tanggal_indo || '-') + ' (' + (d.kode_shift || d.shift_label || '-') + ')');
+  $('#detail-kode-jam').text((d.kode_shift ? 'Kode ' + d.kode_shift + ' • ' : '') + (d.jam_jadwal || '-'));
+  $('#detail-waktu-masuk').text(d.presensi_at || '-');
+
+  var lateBadge = $('#detail-late-badge');
+  lateBadge.text(d.late_text || '-');
+  lateBadge.attr('class', 'badge ' + (String(d.late_text || '').indexOf('Telat') !== -1 ? 'badge-warning' : 'badge-success'));
+
+  var gpsText = '-';
+  if (d.lat && d.lng) {
+    gpsText = d.lat + ', ' + d.lng;
+    if (d.distance_m !== null && d.distance_m !== undefined) gpsText += ' (' + d.distance_m + ' m)';
+    if (d.gps_accuracy !== null && d.gps_accuracy !== undefined) gpsText += ' ±' + d.gps_accuracy + ' m';
+    gpsText += ' <a href="https://maps.google.com/?q=' + encodeURIComponent(d.lat + ',' + d.lng) + '" target="_blank" class="ml-1 font-weight-bold">(Maps)</a>';
+  }
+  $('#detail-gps-info').html(gpsText);
+
+  if (d.is_manual) {
+    $('#detail-manual-badge').removeClass('d-none');
+    $('#detail-manual-audit').removeClass('d-none').text('Diinput oleh ' + (d.manual_by || 'Admin') + (d.manual_at ? ' pada ' + d.manual_at : ''));
+  } else {
+    $('#detail-manual-badge').addClass('d-none');
+    $('#detail-manual-audit').addClass('d-none').text('');
+  }
+
+  if (d.foto_url) {
+    $('#detail-foto-img').attr('src', d.foto_url);
+    $('#detail-foto-wrap').removeClass('d-none');
+    $('#detail-foto-empty').addClass('d-none');
+  } else {
+    $('#detail-foto-wrap').addClass('d-none');
+    $('#detail-foto-empty').removeClass('d-none');
+  }
+
+  $('#edit-status-select').val(d.status || 'dijadwalkan');
+  $('#edit-keterangan-input').val(d.keterangan || '');
+  $('#edit-jam-masuk-input').val(d.jam_masuk_val || '');
+  $('#edit-is-manual-admin').prop('checked', !!d.is_manual).trigger('change');
   $('#modalEditSchedule').modal('show');
 }
+
+$('#edit-is-manual-admin').on('change', function() {
+  const checked = $(this).is(':checked');
+  $('#edit-keterangan-input').prop('required', checked);
+  if (checked) {
+    $('#edit-ket-req').removeClass('d-none');
+  } else {
+    $('#edit-ket-req').addClass('d-none');
+  }
+});
 
 function submitDeleteSchedule() {
   if (confirm('Hapus jadwal / presensi ini?')) {

@@ -49,7 +49,7 @@ class ShiftScheduleController extends Controller
             ->get();
 
         // Ambil semua jadwal bulan ini
-        $schedules = ShiftSchedule::with(['operator.user', 'swaps.operatorAsal.user', 'swaps.operatorPengganti.user'])
+        $schedules = ShiftSchedule::with(['operator.user', 'manualInputBy', 'swaps.operatorAsal.user', 'swaps.operatorPengganti.user'])
             ->where('shop_id', $selectedShopId)
             ->whereYear('tanggal', $year)
             ->whereMonth('tanggal', $month)
@@ -387,20 +387,75 @@ class ShiftScheduleController extends Controller
     }
 
     /**
-     * Update status shift (izin/sakit/alpha) atau keterangan.
+     * Update status shift atau input/verifikasi absen manual oleh Superadmin/Admin Cabang.
      */
     public function update(Request $request, ShiftSchedule $shiftSchedule)
     {
         $this->abortIfInvestor('Investor hanya memiliki akses lihat (read-only) pada jadwal shift.');
+        if (Auth::user()->role === 'operator') {
+            abort(403, 'Hanya Super Admin atau Admin Cabang yang dapat mengubah jadwal/absen manual.');
+        }
+        if (Auth::user()->role === 'admin') {
+            $this->ensureAdminOwnsShop((int) $shiftSchedule->shop_id);
+        }
         self::ensureShiftScheduleSchema();
+
+        $isManualAdmin = $request->boolean('is_manual_admin');
         $validated = $request->validate([
-            'status'     => 'required|in:dijadwalkan,hadir,alpha,izin,sakit,libur',
-            'keterangan' => 'nullable|string|max:255',
+            'status'           => 'required|in:dijadwalkan,hadir,alpha,izin,sakit,libur,training',
+            'keterangan'       => $isManualAdmin ? 'required|string|max:255' : 'nullable|string|max:255',
+            'jam_masuk_manual' => 'nullable|date_format:H:i',
+            'foto_bukti'       => 'nullable|image|mimes:jpeg,png,jpg|max:4096',
+        ], [
+            'keterangan.required' => 'Alasan / catatan wajib diisi saat melakukan absen manual Admin.',
         ]);
 
-        $shiftSchedule->update($validated);
+        $payload = [
+            'status'     => $validated['status'],
+            'keterangan' => $validated['keterangan'] ?? null,
+        ];
 
-        return back()->with('success', 'Status jadwal berhasil diperbarui.');
+        if ($isManualAdmin) {
+            $payload['presensi_status'] = $validated['status'];
+            $payload['presensi_catatan'] = $validated['keterangan'];
+
+            if (!empty($validated['jam_masuk_manual'])) {
+                $dateStr = $shiftSchedule->tanggal ? $shiftSchedule->tanggal->format('Y-m-d') : now()->format('Y-m-d');
+                $payload['presensi_at'] = Carbon::createFromFormat('Y-m-d H:i', "{$dateStr} {$validated['jam_masuk_manual']}", 'Asia/Jakarta')->utc();
+            } elseif (!$shiftSchedule->presensi_at && in_array($validated['status'], ['hadir', 'training', 'izin'], true)) {
+                $payload['presensi_at'] = now();
+            }
+
+            if ($request->hasFile('foto_bukti')) {
+                if ($shiftSchedule->foto_bukti) {
+                    \Illuminate\Support\Facades\Storage::disk('public')->delete($shiftSchedule->foto_bukti);
+                }
+                $payload['foto_bukti'] = $request->file('foto_bukti')->store('presensi_bukti', 'public');
+            }
+
+            if (Schema::hasColumn('shift_schedules', 'is_manual_admin')) {
+                $payload['is_manual_admin'] = true;
+                $payload['manual_input_by'] = Auth::id();
+                $payload['manual_input_at'] = now();
+            }
+            if (Schema::hasColumn('shift_schedules', 'location_validation_status') && empty($shiftSchedule->location_validation_status)) {
+                $payload['location_validation_status'] = 'manual_admin_override';
+            }
+        }
+
+        $shiftSchedule->update($payload);
+
+        if ($isManualAdmin && class_exists(\App\Models\AuditLog::class) && Schema::hasTable('audit_logs')) {
+            \App\Models\AuditLog::log(
+                action: 'MANUAL_ADMIN_PRESENSI',
+                modelType: 'ShiftSchedule',
+                modelId: $shiftSchedule->id,
+                description: "Absen manual admin ({$validated['status']}) untuk operator #{$shiftSchedule->operator_id}: {$validated['keterangan']}",
+                shopId: (int) $shiftSchedule->shop_id
+            );
+        }
+
+        return back()->with('success', $isManualAdmin ? 'Absen manual Admin berhasil disimpan.' : 'Status jadwal berhasil diperbarui.');
     }
 
     /**
@@ -610,6 +665,7 @@ class ShiftScheduleController extends Controller
                     'foto_bukti', 'presensi_at', 'presensi_lat', 'presensi_lng',
                     'presensi_distance_m', 'presensi_catatan',
                     'gps_accuracy', 'gps_sample_count', 'gps_captured_at', 'location_validation_status',
+                    'is_manual_admin', 'manual_input_by', 'manual_input_at',
                 ];
                 if (count(array_diff($neededCols, array_keys($schedCols))) > 0) {
                     Schema::table('shift_schedules', function ($table) use ($schedCols) {
@@ -654,6 +710,15 @@ class ShiftScheduleController extends Controller
                         }
                         if (!isset($schedCols['location_validation_status'])) {
                             $table->string('location_validation_status', 40)->nullable();
+                        }
+                        if (!isset($schedCols['is_manual_admin'])) {
+                            $table->boolean('is_manual_admin')->default(false);
+                        }
+                        if (!isset($schedCols['manual_input_by'])) {
+                            $table->unsignedBigInteger('manual_input_by')->nullable();
+                        }
+                        if (!isset($schedCols['manual_input_at'])) {
+                            $table->timestamp('manual_input_at')->nullable();
                         }
                     });
                 }
