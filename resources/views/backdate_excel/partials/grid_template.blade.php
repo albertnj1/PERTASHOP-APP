@@ -639,10 +639,16 @@
         <div>
           <h2 class="bdg-section-title">C. Tabel Input Harian (Hanya Isi Kolom Wajib, Sisanya Otomatis)</h2>
           <small style="font-size: 12px; color: #475569;">
-            Tekan <code>Enter</code> untuk turun baris cepat, <code>Ctrl+V</code> per kolom dari Excel, atau ketik rumus langsung seperti <code>=65.57*200+30*200</code>.
+            Tekan <code>Enter</code> untuk turun baris cepat, <code>Ctrl+V</code> per kolom dari Excel, <code>Ctrl+Z</code> Undo / <code>Ctrl+Y</code> Redo, atau ketik rumus langsung seperti <code>=65.57*200+30*200</code>.
           </small>
         </div>
         <div class="d-flex flex-wrap align-items-center" style="gap: 6px;">
+          <button type="button" id="bdg-undo-btn" class="bdg-btn-sub" disabled title="Undo perubahan terakhir (Ctrl+Z)" style="opacity: 0.5;">
+            <i class="fas fa-undo mr-1" aria-hidden="true"></i>Undo
+          </button>
+          <button type="button" id="bdg-redo-btn" class="bdg-btn-sub" disabled title="Redo perubahan (Ctrl+Y / Ctrl+Shift+Z)" style="opacity: 0.5;">
+            <i class="fas fa-redo mr-1" aria-hidden="true"></i>Redo
+          </button>
           <button type="button" id="bdg-btn-col-compact" class="bdg-btn-sub active" title="Tampilkan kolom wajib + 9 komponen biaya tetap">
             Mode Standar (Wajib + Biaya)
           </button>
@@ -2085,6 +2091,7 @@
 
           renderEmptyMonth(res.bulan_tahun, shiftsPerDay);
         }
+        resetHistory();
       })
       .fail(function() {
         banner.removeClass('d-none alert-info alert-warning').addClass('alert-danger')
@@ -2150,6 +2157,7 @@
       }
     });
     recalculateAll();
+    pushUndoSnapshot();
   });
 
   // Evaluate inline arithmetic formulas (e.g. "=65.57*200+30*200") cleanly on blur
@@ -2372,12 +2380,177 @@
     parsedRows.forEach(r => tbody.append(buildRowHtml(r)));
     applyColumnVisibility();
     recalculateAll();
+    pushUndoSnapshot();
     closePasteModal();
     $('#bdg-raw-paste-area').val('');
   });
 
+  // ── Undo / Redo History Engine (Ctrl+Z / Ctrl+Y) ──
+  const MAX_HISTORY = 40;
+  let undoStack = [];
+  let redoStack = [];
+  let lastCommittedSnapshot = null;
+  let isRestoringSnapshot = false;
+  let undoDebounceTimer = null;
+
+  function captureGridSnapshot() {
+    const rows = [];
+    $('#bdg-grid-body tr.bdg-row').each(function() {
+      const tr = $(this);
+      const rowObj = {
+        tanggal: tr.attr('data-date') || '',
+        shift_ke: parseInt(tr.find('[data-field="shift_ke"]').val() || '1', 10),
+      };
+      ALL_EDITABLE_FIELDS.forEach(f => {
+        if (f === 'shift_ke') return;
+        const raw = tr.find(`[data-field="${f}"]`).val();
+        rowObj[f] = (f === 'operator' || f === 'ket_pengeluaran') ? (raw || '') : parseNum(raw);
+      });
+      rows.push(rowObj);
+    });
+
+    return {
+      skala: parseNum($('#bdg-skala').val()),
+      shiftsPerDay: shiftsPerDay,
+      fullColumnsMode: fullColumnsMode,
+      opening: {
+        totalisator_awal: parseNum($('#bdg-open-tot').val()),
+        stok_awal: parseNum($('#bdg-open-stok').val()),
+        harga_beli_stok_awal: parseNum($('#bdg-open-hpp').val()),
+        saldo_awal_modal: parseNum($('#bdg-open-modal').val()),
+        sisa_do_awal_kl: parseNum($('#bdg-open-do').val()),
+        belum_disetor_awal: parseNum($('#bdg-open-unsetor').val()),
+      },
+      price_segments_input: getPriceRules(),
+      rows: rows,
+      monthly: {
+        gaji_operator_mode: $('#bdg-gaji-mode').val(),
+        gaji_operator_manual: parseNum($('#bdg-gaji-op').val()),
+        thr_operator: parseNum($('#bdg-thr-op').val()),
+        gaji_admin: parseNum($('#bdg-gaji-admin').val()),
+        alokasi_modal_persen: parseNum($('#bdg-alokasi-pct').val()),
+        saldo_laba_belum_dibagi_lalu: parseNum($('#bdg-laba-lalu').val()),
+        bunga_bank: parseNum($('#bdg-bunga-bank').val()),
+        pajak_bank: parseNum($('#bdg-pajak-bank').val()),
+        kas_kecil: parseNum($('#bdg-kas-kecil').val()),
+        piutang_akhir: parseNum($('#bdg-piutang-akhir').val()),
+        real_uang_bank: parseNum($('#bdg-real-bank').val()),
+      },
+    };
+  }
+
+  function updateHistoryButtons() {
+    const uBtn = $('#bdg-undo-btn');
+    const rBtn = $('#bdg-redo-btn');
+    uBtn.prop('disabled', undoStack.length === 0).css('opacity', undoStack.length === 0 ? 0.5 : 1);
+    rBtn.prop('disabled', redoStack.length === 0).css('opacity', redoStack.length === 0 ? 0.5 : 1);
+  }
+
+  function resetHistory() {
+    if (undoDebounceTimer) {
+      clearTimeout(undoDebounceTimer);
+      undoDebounceTimer = null;
+    }
+    undoStack = [];
+    redoStack = [];
+    lastCommittedSnapshot = JSON.stringify(captureGridSnapshot());
+    updateHistoryButtons();
+  }
+
+  function pushUndoSnapshot() {
+    if (isRestoringSnapshot) return;
+    if (undoDebounceTimer) {
+      clearTimeout(undoDebounceTimer);
+      undoDebounceTimer = null;
+    }
+    const currentJson = JSON.stringify(captureGridSnapshot());
+    if (lastCommittedSnapshot === null) {
+      lastCommittedSnapshot = currentJson;
+      updateHistoryButtons();
+      return;
+    }
+    if (currentJson === lastCommittedSnapshot) return;
+    undoStack.push(lastCommittedSnapshot);
+    if (undoStack.length > MAX_HISTORY) undoStack.shift();
+    redoStack = [];
+    lastCommittedSnapshot = currentJson;
+    updateHistoryButtons();
+  }
+
+  function scheduleUndoSnapshot() {
+    if (isRestoringSnapshot) return;
+    if (undoDebounceTimer) clearTimeout(undoDebounceTimer);
+    undoDebounceTimer = setTimeout(() => {
+      undoDebounceTimer = null;
+      pushUndoSnapshot();
+    }, 350);
+  }
+
+  function restoreGridSnapshot(snapshotJson) {
+    if (!snapshotJson) return;
+    isRestoringSnapshot = true;
+    try {
+      const snap = JSON.parse(snapshotJson);
+      if (typeof snap.shiftsPerDay === 'number') shiftsPerDay = snap.shiftsPerDay;
+      if (typeof snap.fullColumnsMode === 'boolean') fullColumnsMode = snap.fullColumnsMode;
+      applyGridInput(snap);
+      lastCommittedSnapshot = snapshotJson;
+    } finally {
+      isRestoringSnapshot = false;
+      updateHistoryButtons();
+    }
+  }
+
+  function performUndo() {
+    if (undoDebounceTimer) {
+      clearTimeout(undoDebounceTimer);
+      undoDebounceTimer = null;
+      pushUndoSnapshot();
+    }
+    if (undoStack.length === 0) return;
+    const prevJson = undoStack.pop();
+    if (lastCommittedSnapshot !== null) {
+      redoStack.push(lastCommittedSnapshot);
+      if (redoStack.length > MAX_HISTORY) redoStack.shift();
+    }
+    restoreGridSnapshot(prevJson);
+  }
+
+  function performRedo() {
+    if (redoStack.length === 0) return;
+    const nextJson = redoStack.pop();
+    if (lastCommittedSnapshot !== null) {
+      undoStack.push(lastCommittedSnapshot);
+      if (undoStack.length > MAX_HISTORY) undoStack.shift();
+    }
+    restoreGridSnapshot(nextJson);
+  }
+
+  $('#bdg-undo-btn').on('click', performUndo);
+  $('#bdg-redo-btn').on('click', performRedo);
+
+  $(document).on('keydown', function(e) {
+    if (!e.ctrlKey && !e.metaKey) return;
+    if (e.altKey) return;
+    if ($('#bdg-paste-modal').is(':visible')) return;
+
+    const key = (e.key || '').toLowerCase();
+    if (key === 'z' && !e.shiftKey) {
+      if (undoStack.length > 0 || undoDebounceTimer) {
+        e.preventDefault();
+        performUndo();
+      }
+    } else if (key === 'y' || (key === 'z' && e.shiftKey)) {
+      if (redoStack.length > 0) {
+        e.preventDefault();
+        performRedo();
+      }
+    }
+  });
+
   $(document).on('input change', '.bdg-recalc, #bdg-grid-body .bdg-cell-input', function() {
     recalculateAll();
+    if (!isRestoringSnapshot) scheduleUndoSnapshot();
   });
 
   $('#bdg-shop-id, #bdg-bulan-tahun').on('change', function() {
@@ -2390,12 +2563,14 @@
     const last = getPriceRules().slice(-1)[0];
     addPriceRow(bt + '-15', last.harga_beli, last.harga_jual);
     recalculateAll();
+    pushUndoSnapshot();
   });
 
   $(document).on('click', '.bdg-rm-price', function() {
     if ($('#bdg-price-list .bdg-price-row').length > 1) {
       $(this).closest('.bdg-price-row').remove();
       recalculateAll();
+      pushUndoSnapshot();
     }
   });
 
@@ -2407,24 +2582,28 @@
     tr.after(buildRowHtml({ tanggal: dateStr, shift_ke: curShift + 1 }));
     applyColumnVisibility();
     recalculateAll();
+    pushUndoSnapshot();
   });
 
   $(document).on('click', '.bdg-del-row', function() {
     if ($('#bdg-grid-body tr.bdg-row').length > 1) {
       $(this).closest('tr').remove();
       recalculateAll();
+      pushUndoSnapshot();
     }
   });
 
   $('#bdg-toggle-shift-mode').on('click', function() {
     shiftsPerDay = shiftsPerDay === 1 ? 2 : 1;
     renderEmptyMonth($('#bdg-bulan-tahun').val(), shiftsPerDay);
+    pushUndoSnapshot();
   });
 
   $('#bdg-clear-grid').on('click', function() {
     if (!confirm('Kosongkan semua angka di tabel input harian?')) return;
     $('#bdg-grid-body .bdg-cell-input').not('[data-field="shift_ke"]').val('');
     recalculateAll();
+    pushUndoSnapshot();
   });
 
   $('#bdg-btn-download-tpl').on('click', function() {
@@ -2457,6 +2636,7 @@
       success: function(res) {
         if (res.grid_input) {
           applyGridInput(res.grid_input);
+          pushUndoSnapshot();
           $('#bdg-context-banner').removeClass('d-none alert-warning alert-danger').addClass('alert-info')
             .html(`<strong>Import Berhasil:</strong> ${res.row_count} baris data wajib dimuat dari <strong>${escHtml(f.name)}</strong>. Periksa hasil di Sheet 2 s/d 5 lalu klik Simpan Arsip Backdate.`);
         }
