@@ -310,15 +310,19 @@ class OperatorController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Operator $operator)
+    public function destroy(Request $request, Operator $operator)
     {
         $this->abortIfInvestor('Investor hanya memiliki akses baca pada data operator.');
 
         $operator->delete();
-        $operator->user->delete();
-        return response()->json([
-            'message' => 'Data berhasil dihapus.',
-        ]);
+        $operator->user?->delete();
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'message' => 'Data berhasil dihapus.',
+            ]);
+        }
+
+        return redirect()->route('operators.index')->with('success', 'Data berhasil dihapus.');
     }
 
     public function updateCredentials(Request $request, Operator $operator)

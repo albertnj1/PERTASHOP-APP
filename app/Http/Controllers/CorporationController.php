@@ -104,12 +104,16 @@ class CorporationController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Corporation $corporation)
+    public function destroy(Request $request, Corporation $corporation)
     {
         $corporation->delete();
-        return response()->json([
-            'message' => 'Data berhasil dihapus.',
-        ]);
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'message' => 'Data berhasil dihapus.',
+            ]);
+        }
+
+        return redirect()->route('corporations.index')->with('success', 'Data berhasil dihapus.');
     }
 
     public function toggleStatus(Request $request, Corporation $corporation)

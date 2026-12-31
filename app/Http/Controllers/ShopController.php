@@ -195,11 +195,15 @@ class ShopController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Shop $shop)
+    public function destroy(Request $request, Shop $shop)
     {
         $this->abortIfInvestor();
         $shop->delete();
-        return response()->json(['message' => 'Data berhasil dihapus.']);
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json(['message' => 'Data berhasil dihapus.']);
+        }
+
+        return redirect()->route('shops.index')->with('success', 'Data berhasil dihapus.');
     }
 
     public function investor(Request $request, Shop $shop)

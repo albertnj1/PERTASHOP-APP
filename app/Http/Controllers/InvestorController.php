@@ -296,7 +296,7 @@ class InvestorController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Investor $investor)
+    public function destroy(Request $request, Investor $investor)
     {
         if (Auth::user()->role === 'admin') {
             $adminShopIds = $this->getAdminShopIds();
@@ -305,11 +305,15 @@ class InvestorController extends Controller
             }
         }
         $investor->delete();
-        $investor->user->delete();
+        $investor->user?->delete();
 
-        return response()->json([
-            'message' => 'Data berhasil dihapus.',
-        ]);
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'message' => 'Data berhasil dihapus.',
+            ]);
+        }
+
+        return redirect()->route('investors.index')->with('success', 'Data berhasil dihapus.');
     }
 
     public function updateCredentials(Request $request, Investor $investor)

@@ -134,15 +134,22 @@ class KolektanController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Kolektan $kolektan)
+    public function destroy(Request $request, Kolektan $kolektan)
     {
         if (Auth::user()->role !== 'admin' && Auth::user()->role !== 'super-admin') {
-            return response()->json(['message' => 'Anda tidak memiliki akses.'], 403);
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['message' => 'Anda tidak memiliki akses.'], 403);
+            }
+            abort(403, 'Anda tidak memiliki akses.');
         }
         if (Auth::user()->role === 'admin') {
             $this->ensureAdminOwnsShop((int) $kolektan->shop_id, 'Anda tidak memiliki akses ke data kolektan cabang lain.');
         }
         $kolektan->delete();
-        return response()->json(['message' => 'Data Kolektan berhasil dihapus.']);
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json(['message' => 'Data Kolektan berhasil dihapus.']);
+        }
+
+        return redirect()->route('kolektans.index')->with('success', 'Data Kolektan berhasil dihapus.');
     }
 }
