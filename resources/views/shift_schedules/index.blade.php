@@ -615,11 +615,22 @@
 
           <div class="form-group mb-3">
             <label style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase;">Shift Kerja</label>
-            <select name="shift_ke" class="form-control form-control-sm font-weight-bold" style="border-radius: 10px;" required>
-              @foreach ($shiftConfig['shifts'] ?? [] as $sn => $sc)
-                <option value="{{ $sn }}">{{ $sc['label'] }}</option>
-              @endforeach
-            </select>
+            @php
+              $manualActiveTemplates = ($shiftTemplates ?? collect())->where('is_active', true)->values();
+            @endphp
+            @if ($manualActiveTemplates->isNotEmpty())
+              <select name="shift_template_id" class="form-control form-control-sm font-weight-bold" style="border-radius: 10px;" required>
+                @foreach ($manualActiveTemplates as $tpl)
+                  <option value="{{ $tpl->id }}">{{ $tpl->nama }} ({{ substr((string) $tpl->jam_mulai, 0, 5) }} - {{ substr((string) $tpl->jam_selesai, 0, 5) }} WIB)</option>
+                @endforeach
+              </select>
+            @else
+              <select name="shift_ke" class="form-control form-control-sm font-weight-bold" style="border-radius: 10px;" required>
+                @foreach ($shiftConfig['shifts'] ?? [] as $sn => $sc)
+                  <option value="{{ $sn }}">{{ $sc['label'] }}</option>
+                @endforeach
+              </select>
+            @endif
           </div>
 
           <div class="form-group mb-3">
@@ -808,7 +819,13 @@
                         <small class="text-muted">{{ $tStart }} - {{ $tEnd }} WIB ({{ $durText }} Jam){{ $tpl->grace_period_menit > 0 ? ' • Tol. ' . $tpl->grace_period_menit . 'm' : '' }}</small>
                       </div>
                     </div>
-                    <span class="badge px-2 py-1" style="background: {{ $tColor }}; color: #ffffff; border-radius: 6px;">{{ $tpl->kode }}</span>
+                    <div class="d-flex align-items-center" style="gap: 6px;">
+                      <span class="badge px-2 py-1" style="background: {{ $tColor }}; color: #ffffff; border-radius: 6px;">{{ $tpl->kode }}</span>
+                      <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-1" title="Edit {{ $tpl->nama }}"
+                              onclick="event.preventDefault(); event.stopPropagation(); $('#modalQuickAssign').modal('hide'); $('#modalManageShiftTemplates').modal('show'); fillShiftTemplateEdit({{ $tpl->id }}, @json($tpl->kode), @json($tpl->nama), {{ (int) ($tpl->shift_ke ?? 1) }}, @json($tStart), @json($tEnd), {{ (int) $tpl->grace_period_menit }}, @json($tColor), {{ (int) $tpl->urutan }});">
+                        <i class="fas fa-pen" style="font-size: 10px;"></i>
+                      </button>
+                    </div>
                   </label>
                 @endforeach
               @else

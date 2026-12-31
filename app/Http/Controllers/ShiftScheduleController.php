@@ -83,9 +83,13 @@ class ShiftScheduleController extends Controller
         }
         $presensiSubmissions = $presensiSubmissions->sortByDesc('presensi_at')->values();
 
-        $shiftTemplates = \Illuminate\Support\Facades\Schema::hasTable('shift_templates')
-            ? \App\Models\ShiftTemplate::forShop($selectedShopId)->orderBy('urutan')->orderBy('id')->get()
-            : collect();
+        $shiftTemplates = collect();
+        if (\Illuminate\Support\Facades\Schema::hasTable('shift_templates')) {
+            if (\App\Models\ShiftTemplate::count() === 0) {
+                (new \Database\Seeders\ShiftTemplateSeeder())->run();
+            }
+            $shiftTemplates = \App\Models\ShiftTemplate::forShop($selectedShopId)->orderBy('urutan')->orderBy('id')->get();
+        }
 
         return view('shift_schedules.index', compact(
             'shops',
