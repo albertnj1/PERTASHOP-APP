@@ -751,7 +751,16 @@
                     <div class="d-flex align-items-center" style="gap: 6px;">
                       <span class="badge px-2 py-1" style="background: {{ $tColor }}; color: #ffffff; border-radius: 6px;">{{ $tpl->kode }}</span>
                       <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-1" title="Edit {{ $tpl->nama }}"
-                              onclick="event.preventDefault(); event.stopPropagation(); $('#modalQuickAssign').modal('hide'); $('#modalManageShiftTemplates').modal('show'); fillShiftTemplateEdit({{ $tpl->id }}, @json($tpl->kode), @json($tpl->nama), {{ (int) ($tpl->shift_ke ?? 1) }}, @json($tStart), @json($tEnd), {{ (int) $tpl->grace_period_menit }}, @json($tColor), {{ (int) $tpl->urutan }});">
+                              data-id="{{ $tpl->id }}"
+                              data-kode="{{ $tpl->kode }}"
+                              data-nama="{{ $tpl->nama }}"
+                              data-shift-ke="{{ (int) ($tpl->shift_ke ?? 1) }}"
+                              data-jam-mulai="{{ $tStart }}"
+                              data-jam-selesai="{{ $tEnd }}"
+                              data-grace="{{ (int) $tpl->grace_period_menit }}"
+                              data-warna="{{ $tColor }}"
+                              data-urutan="{{ (int) $tpl->urutan }}"
+                              onclick="event.preventDefault(); event.stopPropagation(); $('#modalQuickAssign').modal('hide'); $('#modalManageShiftTemplates').modal('show'); fillShiftTemplateEditFromBtn(this);">
                         <i class="fas fa-pen" style="font-size: 10px;"></i>
                       </button>
                     </div>
@@ -1094,7 +1103,7 @@
      MODAL 4: KELOLA MASTER SHIFT (CRUD SHIFT TEMPLATES)
      ========================================================================= --}}
 <div class="modal fade" id="modalManageShiftTemplates" tabindex="-1" role="dialog" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+  <div class="modal-dialog modal-dialog-centered modal-lg" style="max-width: 940px;" role="document">
     <div class="modal-content" style="border-radius: 18px; border: none; overflow: hidden; box-shadow: 0 20px 40px rgba(0,0,0,0.18);">
       <div class="modal-header px-4 py-3" style="background: #14261b; color: #ffffff;">
         <div>
@@ -1143,7 +1152,16 @@
                   </td>
                   <td class="text-nowrap">
                     <button type="button" class="btn btn-xs btn-outline-primary font-weight-bold mr-1"
-                            onclick="fillShiftTemplateEdit({{ $tpl->id }}, @json($tpl->kode), @json($tpl->nama), {{ (int) ($tpl->shift_ke ?? 1) }}, @json($tStart), @json($tEnd), {{ (int) $tpl->grace_period_menit }}, @json($tpl->warna ?: '#15803d'), {{ (int) $tpl->urutan }})">
+                            data-id="{{ $tpl->id }}"
+                            data-kode="{{ $tpl->kode }}"
+                            data-nama="{{ $tpl->nama }}"
+                            data-shift-ke="{{ (int) ($tpl->shift_ke ?? 1) }}"
+                            data-jam-mulai="{{ $tStart }}"
+                            data-jam-selesai="{{ $tEnd }}"
+                            data-grace="{{ (int) $tpl->grace_period_menit }}"
+                            data-warna="{{ $tpl->warna ?: '#15803d' }}"
+                            data-urutan="{{ (int) $tpl->urutan }}"
+                            onclick="fillShiftTemplateEditFromBtn(this)">
                       Edit
                     </button>
                     <form method="POST" action="{{ route('shift-templates.toggle', $tpl->id) }}" class="d-inline">
@@ -1304,6 +1322,16 @@ function togglePolaOptions(val) {
   } else {
     $('#fixed-shift-group').slideUp(200);
   }
+}
+
+function fillShiftTemplateEditFromBtn(btn) {
+  var d = btn.dataset;
+  fillShiftTemplateEdit(d.id, d.kode, d.nama, d.shiftKe, d.jamMulai, d.jamSelesai, d.grace, d.warna, d.urutan);
+  var formEl = document.getElementById('formShiftTemplate');
+  if (formEl && formEl.scrollIntoView) {
+    formEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  $('#st-nama').focus();
 }
 
 function fillShiftTemplateEdit(id, kode, nama, shiftKe, jamMulai, jamSelesai, grace, warna, urutan) {
