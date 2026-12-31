@@ -1235,16 +1235,16 @@
 
     const mo = gridInput.monthly || {};
     $('#bdg-gaji-mode').val(mo.gaji_operator_mode || 'auto');
-    $('#bdg-gaji-op').val(mo.gaji_operator_manual || 0).prop('readonly', (mo.gaji_operator_mode || 'auto') === 'auto');
-    $('#bdg-thr-op').val(mo.thr_operator ? mo.thr_operator : '');
-    $('#bdg-gaji-admin').val(mo.gaji_admin !== undefined && mo.gaji_admin !== 0 ? mo.gaji_admin : '');
-    $('#bdg-alokasi-pct').val(mo.alokasi_modal_persen !== undefined ? mo.alokasi_modal_persen : 10);
-    $('#bdg-laba-lalu').val(mo.saldo_laba_belum_dibagi_lalu ? mo.saldo_laba_belum_dibagi_lalu : '');
-    $('#bdg-bunga-bank').val(mo.bunga_bank ? mo.bunga_bank : '');
-    $('#bdg-pajak-bank').val(mo.pajak_bank ? mo.pajak_bank : '');
-    $('#bdg-kas-kecil').val(mo.kas_kecil ? mo.kas_kecil : '');
-    $('#bdg-piutang-akhir').val(mo.piutang_akhir ? mo.piutang_akhir : '');
-    $('#bdg-real-bank').val(mo.real_uang_bank ? mo.real_uang_bank : '');
+    $('#bdg-gaji-op').val(mo.gaji_operator_manual ? fmtInput(mo.gaji_operator_manual, 0) : 0).prop('readonly', (mo.gaji_operator_mode || 'auto') === 'auto');
+    $('#bdg-thr-op').val(mo.thr_operator ? fmtInput(mo.thr_operator, 0) : '');
+    $('#bdg-gaji-admin').val(mo.gaji_admin !== undefined && mo.gaji_admin !== 0 ? fmtInput(mo.gaji_admin, 0) : '');
+    $('#bdg-alokasi-pct').val(mo.alokasi_modal_persen !== undefined ? fmtInput(mo.alokasi_modal_persen, 3) : 10);
+    $('#bdg-laba-lalu').val(mo.saldo_laba_belum_dibagi_lalu ? fmtInput(mo.saldo_laba_belum_dibagi_lalu, 0) : '');
+    $('#bdg-bunga-bank').val(mo.bunga_bank ? fmtInput(mo.bunga_bank, 0) : '');
+    $('#bdg-pajak-bank').val(mo.pajak_bank ? fmtInput(mo.pajak_bank, 0) : '');
+    $('#bdg-kas-kecil').val(mo.kas_kecil ? fmtInput(mo.kas_kecil, 0) : '');
+    $('#bdg-piutang-akhir').val(mo.piutang_akhir ? fmtInput(mo.piutang_akhir, 0) : '');
+    $('#bdg-real-bank').val(mo.real_uang_bank ? fmtInput(mo.real_uang_bank, 0) : '');
 
     applyColumnVisibility();
     recalculateAll();
@@ -1551,7 +1551,7 @@
 
     const gajiMode = $('#bdg-gaji-mode').val();
     if (gajiMode === 'auto') {
-      $('#bdg-gaji-op').val(estGajiOp).prop('readonly', true);
+      $('#bdg-gaji-op').val(fmtInput(estGajiOp, 0)).prop('readonly', true);
     } else {
       $('#bdg-gaji-op').prop('readonly', false);
     }
@@ -2130,8 +2130,9 @@
 
   // Helper: Quick fill Gaji Admin Rp 500.000
   $('#bdg-fill-admin-500').on('click', function() {
-    $('#bdg-gaji-admin').val(500000);
+    $('#bdg-gaji-admin').val(fmtInput(500000, 0));
     recalculateAll();
+    pushUndoSnapshot();
   });
 
   // Toggle Compact (Mandatory Only) vs Full 25 Columns
@@ -2160,15 +2161,39 @@
     pushUndoSnapshot();
   });
 
-  // Evaluate inline arithmetic formulas (e.g. "=65.57*200+30*200") cleanly on blur
-  $(document).on('blur', '#bdg-grid-body .bdg-cell-input', function() {
+  // Auto-strip thousand separators on focus for effortless editing, and auto-format on blur
+  $(document).on('focus', '.bdg-wrap input[inputmode="decimal"]', function() {
+    if (this.readOnly || this.disabled) return;
+    const raw = String($(this).val() || '').trim();
+    if (raw === '' || raw.startsWith('=')) return;
+    const val = parseNum(raw);
+    if (val === 0 && raw !== '0') return;
+    $(this).val(String(Math.round(val * 1000) / 1000).replace('.', ','));
+  });
+
+  // Evaluate inline arithmetic formulas (e.g. "=65.57*200+30*200") and auto-format Indonesian thousands on blur
+  $(document).on('blur', '.bdg-wrap input[inputmode="decimal"]', function() {
+    if (this.readOnly || this.disabled) return;
     const field = $(this).data('field');
     if (field === 'operator' || field === 'ket_pengeluaran' || field === 'shift_ke') return;
     const raw = String($(this).val() || '').trim();
+    if (raw === '') return;
+
     if (raw.startsWith('=') || (/[+*/]/.test(raw) && /^[0-9.,+\-*/()\s]+$/.test(raw))) {
       const val = parseNum(raw);
-      $(this).attr('title', `Rumus: ${raw}`).val(val !== 0 ? Math.round(val * 1000) / 1000 : '');
+      $(this).attr('title', `Rumus: ${raw}`).val(val !== 0 ? fmtInput(val, 3) : '');
       recalculateAll();
+      scheduleUndoSnapshot();
+      return;
+    }
+
+    const val = parseNum(raw);
+    if (val !== 0) {
+      $(this).val(fmtInput(val, 3));
+    } else if (raw === '0' || $(this).attr('placeholder') === '0') {
+      $(this).val('0');
+    } else {
+      $(this).val('');
     }
   });
 

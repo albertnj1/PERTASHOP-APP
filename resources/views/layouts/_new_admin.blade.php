@@ -129,6 +129,7 @@
     }
   </script>
 
+  <script src="{{ asset('js/indo-number-format.js') }}"></script>
   @stack('script')
   @stack('scripts')
 
