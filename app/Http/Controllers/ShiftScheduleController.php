@@ -85,9 +85,7 @@ class ShiftScheduleController extends Controller
 
         $shiftTemplates = collect();
         if (\Illuminate\Support\Facades\Schema::hasTable('shift_templates')) {
-            if (\App\Models\ShiftTemplate::count() === 0) {
-                (new \Database\Seeders\ShiftTemplateSeeder())->run();
-            }
+            \App\Models\ShiftTemplate::ensureDefaults();
             $shiftTemplates = \App\Models\ShiftTemplate::forShop($selectedShopId)->orderBy('urutan')->orderBy('id')->get();
         }
 
@@ -746,9 +744,7 @@ class ShiftScheduleController extends Controller
                 });
             }
 
-            if (\App\Models\ShiftTemplate::count() === 0) {
-                (new \Database\Seeders\ShiftTemplateSeeder())->run();
-            }
+            \App\Models\ShiftTemplate::ensureDefaults();
 
             if (Schema::hasTable('shift_schedules')) {
                 $schedCols = array_flip(Schema::getColumnListing('shift_schedules'));
