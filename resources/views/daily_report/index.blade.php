@@ -336,7 +336,7 @@
                         className: 'text-right',
                         render: function(data, type) {
                             return (type === 'display' && data !== null && data !== undefined) 
-                                ? parseFloat(Number(data).toFixed(2)).toLocaleString('id-ID') 
+                                ? formatNumber(data) 
                                 : (data || 0);
                         }
                     },
@@ -347,7 +347,7 @@
                         className: 'text-right font-weight-bold',
                         render: function(data, type) {
                             return (type === 'display' && data !== null && data !== undefined) 
-                                ? parseFloat(Number(data).toFixed(3)).toLocaleString('id-ID') 
+                                ? formatNumber(data) 
                                 : (data || 0);
                         }
                     },
@@ -370,7 +370,7 @@
                         className: 'text-right',
                         render: function(data, type) {
                             return (type === 'display' && data !== null && data !== undefined) 
-                                ? parseFloat(Number(data).toFixed(2)).toLocaleString('id-ID') 
+                                ? formatNumber(data) 
                                 : (data || 0);
                         }
                     },
@@ -383,7 +383,7 @@
                             if (type === 'display' && data !== null && data !== undefined) {
                                 let val = parseFloat(data);
                                 if (isNaN(val)) return data;
-                                let formatted = parseFloat(val.toFixed(3)).toLocaleString('id-ID');
+                                let formatted = formatNumber(val);
                                 if (val < 0) {
                                     return `<span style="color: #dc3545; font-weight: 700;">${formatted}</span>`;
                                 } else if (val > 0) {

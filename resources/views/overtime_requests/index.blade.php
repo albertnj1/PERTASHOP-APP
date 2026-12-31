@@ -295,7 +295,7 @@
     <div class="col-6 col-lg-3">
       <div class="ot-kpi-card">
         <div class="ot-kpi-label">Total Jam Disetujui</div>
-        <div class="ot-kpi-value">{{ number_format($totalApprovedHours, 1, ',', '.') }} jam</div>
+        <div class="ot-kpi-value">{{ formatNumber($totalApprovedHours) }} jam</div>
         <div class="ot-kpi-sub">Ditolak: {{ $totalRejected }}</div>
       </div>
     </div>
@@ -346,7 +346,7 @@
               <div class="form-row">
                 <div class="form-group col-6">
                   <label for="jam_lembur" class="font-weight-bold text-dark" style="font-size: 12.5px;">Durasi (Jam)</label>
-                  <input id="jam_lembur" type="number" name="jam_lembur" step="0.5" min="0.5" max="16"
+                  <input id="jam_lembur" type="number" name="jam_lembur" step="0.1" min="0.5" max="16"
                     value="{{ old('jam_lembur', '2') }}" class="form-control ot-form-control tabular-nums" required>
                 </div>
                 <div class="form-group col-6">
@@ -416,7 +416,7 @@
                   @endif
 
                   <td class="text-nowrap">
-                    <div class="font-weight-bold text-dark tabular-nums">{{ number_format((float) $item->jam_lembur, 1, ',', '.') }} jam</div>
+                    <div class="font-weight-bold text-dark tabular-nums">{{ formatNumber((float) $item->jam_lembur) }} jam</div>
                     <small class="text-muted">{{ $item->jenis === 'hari_raya' ? 'Hari Raya' : 'Lembur Biasa' }}</small>
                   </td>
 
@@ -444,8 +444,13 @@
                     <div class="d-inline-flex align-items-center" style="gap: 6px;">
                       @if(!$isOperator && in_array(auth()->user()->role, ['super-admin', 'super_admin', 'superadmin', 'admin'], true))
                         @if($item->status === 'pending')
-                          <form method="POST" action="{{ route('overtime-requests.approve', $item) }}" class="d-inline">
+                          <form method="POST" action="{{ route('overtime-requests.approve', $item) }}" class="d-inline-flex align-items-center" style="gap: 4px;">
                             @csrf
+                            <input type="number" name="jam_lembur" step="0.1" min="0.5" max="16"
+                              value="{{ (float) $item->jam_lembur }}"
+                              class="form-control form-control-sm text-center font-weight-bold tabular-nums"
+                              style="width: 72px; min-height: 36px; border-radius: 7px;"
+                              title="Sesuaikan durasi jam lembur aktual sebelum menyetujui">
                             <button type="submit" class="btn btn-sm btn-success font-weight-bold px-3" style="min-height: 36px; border-radius: 7px;">
                               Setujui
                             </button>

@@ -168,4 +168,60 @@ class RunningPayrollAndProfitTest extends TestCase
         // Investor tidak bisa mengubah lokasi/data Pertashop
         $this->actingAs($this->investorUser)->get(route('shops.edit', $this->shop->id))->assertStatus(403);
     }
+
+    public function test_dynamic_operator_selection_filters_payroll_generate_by_shop(): void
+    {
+        $now = Carbon::now();
+        $superAdmin = User::create([
+            'name'     => 'Super Admin Payroll',
+            'email'    => 'sa.payroll.' . uniqid() . '@test.local',
+            'password' => Hash::make('secret123'),
+            'role'     => 'super-admin',
+        ]);
+
+        $secondOpUser = User::create([
+            'name'     => 'Operator Dua',
+            'email'    => 'op2.' . uniqid() . '@test.local',
+            'password' => Hash::make('secret123'),
+            'role'     => 'operator',
+        ]);
+        $secondOperator = Operator::create([
+            'user_id' => $secondOpUser->id,
+            'shop_id' => $this->shop->id,
+            'no_hp'   => '08129999999',
+        ]);
+
+        // 1. Endpoint operators-by-shop mengembalikan daftar operator cabang dengan status aktif
+        $jsonRes = $this->actingAs($superAdmin)->getJson(route('payroll-operator-assignments.operators-by-shop', $this->shop->id));
+        $jsonRes->assertOk()
+            ->assertJsonFragment(['id' => $this->operator->id, 'is_active' => true, 'status' => 'Aktif'])
+            ->assertJsonFragment(['id' => $secondOperator->id, 'is_active' => true, 'status' => 'Aktif']);
+
+        // 2. Hitung gaji hanya untuk operator pertama yang dicentang (operator kedua tidak dicentang)
+        $genRes = $this->actingAs($superAdmin)->post(route('payroll.generate'), [
+            'shop_id'                     => $this->shop->id,
+            'bulan'                       => $now->month,
+            'tahun'                       => $now->year,
+            'operator_selection_submitted' => '1',
+            'operator_ids'                => [$this->operator->id],
+            'custom_items'                => [
+                [
+                    'tipe'        => 'tambahan',
+                    'nama_item'   => 'Bonus Rajin',
+                    'jumlah'      => 50000,
+                    'operator_id' => $this->operator->id,
+                ],
+            ],
+        ]);
+        $genRes->assertRedirect();
+
+        $period = \App\Models\PayrollPeriod::where('shop_id', $this->shop->id)
+            ->where('bulan', $now->month)
+            ->where('tahun', $now->year)
+            ->with('details')
+            ->firstOrFail();
+
+        $this->assertCount(1, $period->details);
+        $this->assertEquals($this->operator->id, $period->details->first()->operator_id);
+    }
 }

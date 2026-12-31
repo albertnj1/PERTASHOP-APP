@@ -104,7 +104,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
     Route::get('operator/performa', [OperatorProfileController::class, 'index'])->name('operator.performa');
     Route::get('operator/presensi', [OperatorProfileController::class, 'presensi'])->name('operator.presensi');
-    Route::post('operator/presensi', [OperatorProfileController::class, 'storePresensi'])->name('operator.presensi.store');
+    Route::post('operator/presensi', [OperatorProfileController::class, 'storePresensi'])->middleware('throttle:15,1')->name('operator.presensi.store');
     Route::get('operator/slip-gaji/{payrollDetail}/export-pdf', [OperatorProfileController::class, 'exportSlipPdf'])->name('operator.slip-gaji.pdf');
 
     Route::resource('employee-loans', \App\Http\Controllers\EmployeeLoanController::class)->only(['index', 'create', 'store']);
@@ -149,6 +149,9 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::post('shift-schedules/bulk-matrix', [ShiftScheduleController::class, 'bulkMatrixStore'])->name('shift-schedules.bulk-matrix');
         Route::post('shift-schedules/request-swap', [ShiftScheduleController::class, 'requestSwap'])->name('shift-schedules.request-swap');
         Route::post('shift-schedules/{shiftSchedule}/swap', [ShiftScheduleController::class, 'swap'])->name('shift-schedules.swap');
+        Route::post('shift-templates', [\App\Http\Controllers\ShiftTemplateController::class, 'store'])->name('shift-templates.store');
+        Route::put('shift-templates/{shiftTemplate}', [\App\Http\Controllers\ShiftTemplateController::class, 'update'])->name('shift-templates.update');
+        Route::patch('shift-templates/{shiftTemplate}/toggle', [\App\Http\Controllers\ShiftTemplateController::class, 'toggleActive'])->name('shift-templates.toggle');
         Route::post('shift-swaps/{swap}/approve', [ShiftScheduleController::class, 'approveSwap'])->name('shift-swaps.approve');
         Route::post('shift-swaps/{swap}/reject', [ShiftScheduleController::class, 'rejectSwap'])->name('shift-swaps.reject');
     });
@@ -186,6 +189,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
         Route::prefix('modal')->group(function () {
             Route::get('/', [ModalController::class, 'index'])->name('modal.index');
+            Route::post('/import-history', [ModalController::class, 'importHistory'])->name('modal.import-history');
             Route::get('/{shop_id}/{year_month}', [ModalController::class, 'edit'])->name('modal.edit');
         });
 

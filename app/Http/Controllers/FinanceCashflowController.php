@@ -17,13 +17,7 @@ class FinanceCashflowController extends Controller
 {
     public function index(Request $request)
     {
-        $shops = Shop::all();
-        if (Auth::user()->role === 'admin') {
-            $adminShopId = Auth::user()->admin?->shop_id;
-            $shops = $adminShopId ? Shop::where('id', $adminShopId)->get() : collect();
-        } elseif (Auth::user()->role === 'investor') {
-            $shops = Auth::user()->investor?->shops ?? collect();
-        }
+        $shops = $this->getRoleScopedShops();
 
         $allowedIds = $shops->pluck('id')->map(fn($id) => (int) $id)->toArray();
         $requestedShopId = $request->input('shop_id');

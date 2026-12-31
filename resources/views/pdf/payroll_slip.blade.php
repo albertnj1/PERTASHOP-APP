@@ -152,7 +152,7 @@
     </div>
     <div>
       <div class="label">Liter Bagian</div>
-      <div class="value">{{ number_format($detail->liter_bagian, 2, ',', '.') }} L</div>
+      <div class="value">{{ formatNumber($detail->liter_bagian) }} L</div>
     </div>
     <div>
       <div class="label">Rate/Liter</div>
@@ -193,7 +193,7 @@
           Komisi Penjualan Liter
           @if($payroll->payrollSystem->ada_rate_per_liter)
           <span style="color:#888;font-style:italic;">
-            ({{ number_format($detail->liter_bagian, 2, ',', '.') }} L × Rp {{ number_format($payroll->payrollSystem->rate_per_liter, 0, ',', '.') }})
+            ({{ formatNumber($detail->liter_bagian) }} L × Rp {{ number_format($payroll->payrollSystem->rate_per_liter, 0, ',', '.') }})
           </span>
           @endif
         </td>

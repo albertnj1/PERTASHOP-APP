@@ -553,7 +553,7 @@
             $isActive = $inv->is_active ?? ($inv->user->is_active ?? true);
           @endphp
           <div class="swiper-slide" 
-               data-percent="{{ number_format($percentageShare, 1) }}%">
+               data-percent="{{ formatNumber($percentageShare) }}%">
             
             <div class="investor-card {{ !$isActive ? 'card-inactive' : '' }}">
               
@@ -619,7 +619,7 @@
                         {{ $sh->nama }}
                       </span>
                       <span class="share-pill">
-                        {{ number_format($sh->pivot->persentase ?? 0, 1) }}%
+                        {{ formatNumber($sh->pivot->persentase ?? 0) }}%
                       </span>
                     </div>
                   @empty
@@ -736,7 +736,7 @@
                 <div class="d-flex flex-wrap" style="gap: 4px; max-width: 260px;">
                   @foreach($inv->shops as $sh)
                     <span class="badge" style="background: #f1f5f9; color: #1e293b; border: 1px solid #cbd5e1; font-size: 11px; padding: 4px 8px; border-radius: 6px;">
-                      {{ $sh->nama }} <strong>({{ number_format($sh->pivot->persentase ?? 0, 1) }}%)</strong>
+                      {{ $sh->nama }} <strong>({{ formatNumber($sh->pivot->persentase ?? 0) }}%)</strong>
                     </span>
                   @endforeach
                 </div>

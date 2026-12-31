@@ -156,6 +156,9 @@ class PriceController extends Controller
             if ($user->role == 'investor') {
                 $investorShops = ($user->investor && $user->investor->shops) ? $user->investor->shops->pluck('id')->toArray() : [];
                 $query->whereIn('shop_id', $investorShops);
+            } elseif ($user->role == 'admin') {
+                $adminShopIds = $this->getAdminShopIds();
+                $query->whereIn('shop_id', !empty($adminShopIds) ? $adminShopIds : [-1]);
             }
             $data = $query->get();
 
@@ -203,7 +206,7 @@ class PriceController extends Controller
      */
     public function create()
     {
-        $shops = \App\Models\Shop::all();
+        $shops = $this->getRoleScopedShops();
         return view('price.create', compact('shops'));
     }
 

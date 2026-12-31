@@ -62,9 +62,26 @@ class PayrollController extends Controller
             'jatah_libur'        => 'nullable|integer|min:0|max:15',
             'metode_split'       => 'nullable|in:per_hari_penuh,proporsional_jam_kerja,flat_bulanan_prorata_hari',
             'pakai_shift'        => 'nullable|boolean',
+            'operator_ids'       => 'nullable|array',
+            'operator_ids.*'     => 'integer|exists:operators,id',
         ]);
 
         $shopId = (int) $validated['shop_id'];
+
+        $selectedOperatorIds = null;
+        if ($request->boolean('operator_selection_submitted')) {
+            $requestedIds = collect($validated['operator_ids'] ?? [])->map(fn ($id) => (int) $id)->unique()->all();
+            $selectedOperatorIds = \App\Models\Operator::where('shop_id', $shopId)
+                ->whereIn('id', $requestedIds ?: [-1])
+                ->pluck('id')
+                ->all();
+
+            if (empty($selectedOperatorIds)) {
+                return back()->withErrors([
+                    'operator_ids' => 'Pilih minimal 1 operator yang terhubung ke cabang Pertashop ini.',
+                ])->withInput();
+            }
+        }
 
         try {
             if ($request->has('pakai_shift')) {
@@ -113,7 +130,8 @@ class PayrollController extends Controller
                 $shopId,
                 (int) $validated['bulan'],
                 (int) $validated['tahun'],
-                Auth::id()
+                Auth::id(),
+                $selectedOperatorIds
             );
 
             if ($request->has('custom_items') && is_array($request->input('custom_items'))) {
@@ -164,7 +182,7 @@ class PayrollController extends Controller
 
         $shops = Shop::query();
         if (Auth::user()->role === 'admin') {
-            $shops->where('id', Auth::user()->admin?->shop_id ?? -1);
+            $shops->whereIn('id', $this->getAdminShopIds() ?: [-1]);
         }
         $activeShops = $shops->get();
 
@@ -334,7 +352,7 @@ class PayrollController extends Controller
                 abort(403, 'Anda tidak memiliki hak akses ke data penggajian outlet ini.');
             }
         } elseif ($user->role === 'admin') {
-            if ($payroll->shop_id != $user->admin?->shop_id) {
+            if (!in_array((int) $payroll->shop_id, $this->getAdminShopIds(), true)) {
                 abort(403, 'Anda tidak memiliki hak akses ke data penggajian outlet ini.');
             }
         }
@@ -374,13 +392,6 @@ class PayrollController extends Controller
 
     private function getAccessibleShops()
     {
-        $user = Auth::user();
-        if ($user->role === 'admin') {
-            return Shop::where('id', $user->admin?->shop_id)->get();
-        }
-        if ($user->role === 'investor') {
-            return $user->investor?->shops ?? collect();
-        }
-        return Shop::all();
+        return $this->getRoleScopedShops();
     }
 }

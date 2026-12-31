@@ -50,8 +50,8 @@
                 @endif
               </td>
               <td><strong>{{ $bm['nama'] }}</strong></td>
-              <td class="text-right font-weight-bold">{{ number_format($bm['total_volume'], 2, ',', '.') }} L</td>
-              <td class="text-right">{{ number_format($bm['avg_daily_volume'], 1, ',', '.') }} L/hari</td>
+              <td class="text-right font-weight-bold">{{ formatNumber($bm['total_volume']) }} L</td>
+              <td class="text-right">{{ formatNumber($bm['avg_daily_volume']) }} L/hari</td>
               <td class="text-right">Rp {{ number_format($bm['total_rupiah'], 0, ',', '.') }}</td>
               <td class="text-right text-danger">Rp {{ number_format($bm['total_cost'], 0, ',', '.') }}</td>
               <td class="text-right font-weight-bold {{ $bm['total_profit'] >= 0 ? 'text-success' : 'text-danger' }}">

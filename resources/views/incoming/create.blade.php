@@ -422,7 +422,7 @@
 
                 if (expectedVolume > 0) {
                     let diff = volume_aktual - expectedVolume;
-                    let lgText = diff > 0 ? `Gain: +${diff.toFixed(2)} ℓ` : (diff < 0 ? `Loses: ${diff.toFixed(2)} ℓ` : `Loses/Gain: 0`);
+                    let lgText = diff > 0 ? `Gain: +${formatNumber(diff)} ℓ` : (diff < 0 ? `Loses: ${formatNumber(diff)} ℓ` : `Loses/Gain: 0`);
                     let lgColor = diff > 0 ? 'text-success' : (diff < -6 ? 'text-danger' : 'text-primary');
 
                     if ($('#losses_gain_feedback').length === 0) {

@@ -108,6 +108,9 @@
     @endif
   </a>
 
+  <div class="nav-group-label">SISTEM</div>
+  <a href="{{ route('system-logs.index') }}" class="nav-item {{ request()->routeIs('system-logs.*') ? 'active' : '' }}">LOG ERROR SISTEM</a>
+
 @endif
 
 {{-- 1B. ADMIN CABANG MENU (OPERASIONAL & HR CABANG SENDIRI) --}}
@@ -151,9 +154,9 @@
   @php
     $pendingAdminOvertimeCount = 0;
     try {
-        $adminShopId = Auth::user()->admin?->shop_id;
-        if ($adminShopId && \Illuminate\Support\Facades\Schema::hasTable('overtime_requests')) {
-            $pendingAdminOvertimeCount = \App\Models\OvertimeRequest::where('shop_id', $adminShopId)->where('status', 'pending')->count();
+        $adminShopIds = Auth::user()->admin ? Auth::user()->admin->getShopIds() : [];
+        if (!empty($adminShopIds) && \Illuminate\Support\Facades\Schema::hasTable('overtime_requests')) {
+            $pendingAdminOvertimeCount = \App\Models\OvertimeRequest::whereIn('shop_id', $adminShopIds)->where('status', 'pending')->count();
         }
     } catch (\Throwable $e) {
         $pendingAdminOvertimeCount = 0;

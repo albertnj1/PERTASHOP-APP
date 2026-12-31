@@ -43,12 +43,13 @@ class BackdateStandaloneCalculationService
 
         $expenseTotals = [
             'ongkos_bongkar' => 0.0,
-            'biaya_tf' => 0.0,
-            'atk' => 0.0,
             'listrik' => 0.0,
             'air' => 0.0,
-            'cashback' => 0.0,
             'internet' => 0.0,
+            'atk' => 0.0,
+            'cashback' => 0.0,
+            'biaya_tf' => 0.0,
+            'asuransi' => 0.0,
             'discount' => 0.0,
             'lain_lain' => 0.0,
         ];
@@ -83,6 +84,7 @@ class BackdateStandaloneCalculationService
             $notes = [];
             $stikCm = 0.0;
             $stokAkhirAktual = 0.0;
+            $dayExpenses = array_fill_keys(array_keys($expenseTotals), 0.0);
 
             foreach ($shifts as $s) {
                 $testPump += floatval($s['test_pump'] ?? 0);
@@ -113,7 +115,9 @@ class BackdateStandaloneCalculationService
 
                 $rincian = $s['pengeluaran_rincian'] ?? [];
                 foreach ($expenseTotals as $k => $v) {
-                    $expenseTotals[$k] += floatval($rincian[$k] ?? 0);
+                    $val = floatval($rincian[$k] ?? 0);
+                    $expenseTotals[$k] += $val;
+                    $dayExpenses[$k] += $val;
                 }
             }
 
@@ -185,6 +189,7 @@ class BackdateStandaloneCalculationService
                 'losses_gain_liter' => $lossesGainLiter,
                 'losses_gain_rp' => $lossesGainRp,
                 'losses_gain_status' => !$hasStikAktual ? 'Tanpa Stik' : ($lossesGainLiter < 0 ? 'Losses' : ($lossesGainLiter > 0 ? 'Gain' : 'Pas')),
+                'pengeluaran_rincian' => array_map(fn($v) => round($v, 0), $dayExpenses),
                 'pengeluaran_rp' => round($pengeluaranHarian, 0),
                 'keterangan_pengeluaran' => implode('; ', array_values(array_unique($notes))),
                 'setor_tunai_rp' => round($setorTunai, 0),

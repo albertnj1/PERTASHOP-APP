@@ -13,6 +13,7 @@
 
     $outletName = $shop->nama ?? 'Pertashop';
     $outletCode = $shop->kode ?? '-';
+    $outletCompany = $shop->company_name ?? 'PT Serayu Agung Mandiri';
     $periodLabel = $period ?? ($summary['period'] ?? '-');
     try {
         if ($periodLabel !== 'Multi-Periode' && preg_match('/^\d{4}-\d{2}$/', $periodLabel)) {
@@ -36,12 +37,15 @@
     $expenseRows = [
         ['label' => 'Gaji Operator', 'val' => floatval($s['gaji_operator_terdeteksi_rp'] ?? 0)],
         ['label' => 'Gaji Admin', 'val' => floatval($s['gaji_admin_terdeteksi_rp'] ?? 0)],
-        ['label' => 'Ongkos Bongkar / Curah', 'val' => floatval($rincianBiaya['ongkos_bongkar'] ?? 0)],
-        ['label' => 'Biaya Transfer Bank', 'val' => floatval($rincianBiaya['biaya_tf'] ?? 0)],
-        ['label' => 'Listrik & Air Bersih', 'val' => floatval($rincianBiaya['listrik'] ?? 0) + floatval($rincianBiaya['air'] ?? 0)],
-        ['label' => 'Internet & ATK', 'val' => floatval($rincianBiaya['internet'] ?? 0) + floatval($rincianBiaya['atk'] ?? 0)],
-        ['label' => 'Cashback & Discount', 'val' => floatval($rincianBiaya['cashback'] ?? 0) + floatval($rincianBiaya['discount'] ?? 0)],
-        ['label' => 'Lain-lain Harian', 'val' => floatval($rincianBiaya['lain_lain'] ?? 0)],
+        ['label' => 'Biaya Curah', 'val' => floatval($rincianBiaya['ongkos_bongkar'] ?? 0)],
+        ['label' => 'Listrik', 'val' => floatval($rincianBiaya['listrik'] ?? 0)],
+        ['label' => 'PDAM / Air Bersih', 'val' => floatval($rincianBiaya['air'] ?? 0)],
+        ['label' => 'Internet', 'val' => floatval($rincianBiaya['internet'] ?? 0)],
+        ['label' => 'Fotocopy & ATK', 'val' => floatval($rincianBiaya['atk'] ?? 0)],
+        ['label' => 'Cashback', 'val' => floatval($rincianBiaya['cashback'] ?? 0) + floatval($rincianBiaya['discount'] ?? 0)],
+        ['label' => 'Biaya Transfer', 'val' => floatval($rincianBiaya['biaya_tf'] ?? 0)],
+        ['label' => 'Asuransi', 'val' => floatval($rincianBiaya['asuransi'] ?? 0)],
+        ['label' => 'Lain2', 'val' => floatval($rincianBiaya['lain_lain'] ?? 0)],
     ];
     $maxExpense = max(1, max(array_column($expenseRows, 'val')));
 @endphp
@@ -286,7 +290,7 @@
         <table>
             <tr>
                 <td class="text-left">
-                    <div class="masthead-kicker">PT. Serayu Agung Mandiri | Audit Arsip Backdate</div>
+                    <div class="masthead-kicker">{{ $outletCompany }} | Audit Arsip Backdate</div>
                     <div class="masthead-title">{{ $outletName }} ({{ $outletCode }})</div>
                     <div class="masthead-meta">
                         Periode: <strong>{{ $periodLabel }}</strong> | Sumber Sheet: <strong>{{ $meta['daily_sheet_name'] ?? '-' }}</strong> | Berkas: {{ $meta['source_filename'] ?? ($backdateExcelFile->original_filename ?? '-') }}
@@ -327,21 +331,21 @@
                     <tr>
                         <td>
                             <div class="hero-label">Penjualan Bersih (Nozzle)</div>
-                            <div class="tel-val">{{ number_format($s['total_liter_terjual'] ?? 0, 2, ',', '.') }} L</div>
+                            <div class="tel-val">{{ formatNumber($s['total_liter_terjual'] ?? 0) }} L</div>
                             <div class="tel-sub">
-                                Keluar Meter: {{ number_format($s['total_keluar_nozzle_liter'] ?? 0, 2, ',', '.') }} L<br>
-                                Test Pump: {{ number_format($s['total_test_pump_liter'] ?? 0, 2, ',', '.') }} L | Rata2: {{ number_format($s['rata_rata_harian_liter'] ?? 0, 1, ',', '.') }} L/hr
+                                Keluar Meter: {{ formatNumber($s['total_keluar_nozzle_liter'] ?? 0) }} L<br>
+                                Test Pump: {{ formatNumber($s['total_test_pump_liter'] ?? 0) }} L | Rata2: {{ formatNumber($s['rata_rata_harian_liter'] ?? 0) }} L/hr
                             </div>
                         </td>
                         <td>
                             <div class="hero-label">Mutasi BBM &amp; Losses/Gain</div>
-                            <div class="tel-val {{ $lgLiter < 0 ? 'ink-red' : 'ink-green' }}">{{ ($lgLiter > 0 ? '+' : '') . number_format($lgLiter, 2, ',', '.') }} L</div>
+                            <div class="tel-val {{ $lgLiter < 0 ? 'ink-red' : 'ink-green' }}">{{ ($lgLiter > 0 ? '+' : '') . formatNumber($lgLiter) }} L</div>
                             <div class="tel-sub">
                                 @if($pembelianDoLiter > 0)
                                     Beli DO: <strong>{{ number_format($pembelianDoLiter, 0, ',', '.') }} L</strong> |
                                 @endif
-                                Masuk: <strong>{{ number_format($s['total_bbm_datang_liter'] ?? 0, 0, ',', '.') }} L</strong> ({{ number_format($s['total_bbm_datang_kl'] ?? 0, 2, ',', '.') }} KL)<br>
-                                Valuasi: <strong>{{ ($lgRp < 0 ? '-Rp ' : '+Rp ') . number_format(abs($lgRp), 0, ',', '.') }}</strong> ({{ number_format($s['total_losses_gain_persen'] ?? 0, 2, ',', '.') }}%)
+                                Masuk: <strong>{{ number_format($s['total_bbm_datang_liter'] ?? 0, 0, ',', '.') }} L</strong> ({{ formatNumber($s['total_bbm_datang_kl'] ?? 0) }} KL)<br>
+                                Valuasi: <strong>{{ ($lgRp < 0 ? '-Rp ' : '+Rp ') . number_format(abs($lgRp), 0, ',', '.') }}</strong> ({{ formatNumber($s['total_losses_gain_persen'] ?? 0) }}%)
                             </div>
                         </td>
                     </tr>
@@ -350,15 +354,15 @@
                             <div class="hero-label">Posisi Stok Tangki</div>
                             <div class="tel-val">{{ number_format(($s['stok_akhir_aktual_liter'] ?? 0) > 0 ? $s['stok_akhir_aktual_liter'] : ($s['stok_akhir_teoritis_liter'] ?? 0), 2, ',', '.') }} L</div>
                             <div class="tel-sub">
-                                Stok Awal: {{ number_format($s['stok_awal_liter'] ?? 0, 2, ',', '.') }} L<br>
-                                Teoritis Akhir: {{ number_format($s['stok_akhir_teoritis_liter'] ?? 0, 2, ',', '.') }} L | Stik: {{ number_format($s['stik_akhir_cm'] ?? 0, 1, ',', '.') }} cm
+                                Stok Awal: {{ formatNumber($s['stok_awal_liter'] ?? 0) }} L<br>
+                                Teoritis Akhir: {{ formatNumber($s['stok_akhir_teoritis_liter'] ?? 0) }} L | Stik: {{ formatNumber($s['stik_akhir_cm'] ?? 0) }} cm
                             </div>
                         </td>
                         <td>
                             <div class="hero-label">Audit vs Excel &amp; Setoran</div>
-                            <div class="tel-val {{ abs($selisihVol) > 0.5 ? 'ink-amber' : 'ink-green' }}">{{ ($selisihVol > 0 ? '+' : '') . number_format($selisihVol, 2, ',', '.') }} L</div>
+                            <div class="tel-val {{ abs($selisihVol) > 0.5 ? 'ink-amber' : 'ink-green' }}">{{ ($selisihVol > 0 ? '+' : '') . formatNumber($selisihVol) }} L</div>
                             <div class="tel-sub">
-                                Tercatat Excel: {{ number_format($s['total_liter_excel'] ?? 0, 2, ',', '.') }} L<br>
+                                Tercatat Excel: {{ formatNumber($s['total_liter_excel'] ?? 0) }} L<br>
                                 Setoran Masuk: <strong>Rp {{ number_format($s['total_disetorkan_rp'] ?? 0, 0, ',', '.') }}</strong>
                             </div>
                         </td>
@@ -388,7 +392,7 @@
                             </tr>
                             @foreach($profitSharing['investors'] ?? [] as $invIdx => $inv)
                                 <tr class="{{ $invIdx % 2 === 1 ? 'zebra' : '' }}">
-                                    <td>{{ $inv['nama'] ?? '-' }} ({{ number_format($inv['persentase'] ?? 0, 2, ',', '.') }}%)</td>
+                                    <td>{{ $inv['nama'] ?? '-' }} ({{ formatNumber($inv['persentase'] ?? 0) }}%)</td>
                                     <td class="text-right font-bold nowrap">Rp {{ number_format($inv['nominal_rp'] ?? 0, 0, ',', '.') }}</td>
                                 </tr>
                             @endforeach
@@ -461,9 +465,9 @@
                     <td class="text-right nowrap">Rp {{ number_format($seg['harga_jual'], 0, ',', '.') }}</td>
                     <td class="text-right nowrap ink-green">Rp {{ number_format($seg['margin_per_liter'] ?? ($seg['harga_jual'] - $seg['harga_beli']), 0, ',', '.') }}</td>
                     <td class="text-right nowrap">{{ number_format($seg['bbm_datang_liter'], 0, ',', '.') }}</td>
-                    <td class="text-right font-bold nowrap">{{ number_format($seg['penjualan_liter'], 2, ',', '.') }}</td>
+                    <td class="text-right font-bold nowrap">{{ formatNumber($seg['penjualan_liter']) }}</td>
                     <td class="text-right nowrap">Rp {{ number_format($seg['penjualan_rp'], 0, ',', '.') }}</td>
-                    <td class="text-right nowrap {{ $seg['losses_gain_liter'] < 0 ? 'ink-red' : 'ink-green' }}">{{ ($seg['losses_gain_liter'] > 0 ? '+' : '') . number_format($seg['losses_gain_liter'], 2, ',', '.') }}</td>
+                    <td class="text-right nowrap {{ $seg['losses_gain_liter'] < 0 ? 'ink-red' : 'ink-green' }}">{{ ($seg['losses_gain_liter'] > 0 ? '+' : '') . formatNumber($seg['losses_gain_liter']) }}</td>
                     <td class="text-right font-bold nowrap">
                         Rp {{ number_format($seg['laba_kotor_rp'], 0, ',', '.') }}
                         @if(($seg['revaluasi_stok_rp'] ?? 0) != 0)
@@ -477,9 +481,9 @@
             <tr class="row-total">
                 <td colspan="4">TOTAL PERIODE</td>
                 <td class="text-right nowrap">{{ number_format($s['total_bbm_datang_liter'] ?? 0, 0, ',', '.') }}</td>
-                <td class="text-right nowrap">{{ number_format($s['total_liter_terjual'] ?? 0, 2, ',', '.') }}</td>
+                <td class="text-right nowrap">{{ formatNumber($s['total_liter_terjual'] ?? 0) }}</td>
                 <td class="text-right nowrap">Rp {{ number_format($omsetRp, 0, ',', '.') }}</td>
-                <td class="text-right nowrap {{ $lgLiter < 0 ? 'ink-red' : 'ink-green' }}">{{ ($lgLiter > 0 ? '+' : '') . number_format($lgLiter, 2, ',', '.') }}</td>
+                <td class="text-right nowrap {{ $lgLiter < 0 ? 'ink-red' : 'ink-green' }}">{{ ($lgLiter > 0 ? '+' : '') . formatNumber($lgLiter) }}</td>
                 <td class="text-right nowrap">Rp {{ number_format($labaKotorRp, 0, ',', '.') }}</td>
             </tr>
         </tbody>
@@ -524,13 +528,13 @@
                 @if(!empty($dailyDoPurchases) || !empty($doPurchases))
                     <table class="ledger">
                         <thead>
-                            <tr><th>Pembelian BBM / DO ({{ number_format($s['total_do_pembelian_kl'] ?? 0, 2, ',', '.') }} KL)</th><th class="text-right">KL</th><th class="text-right">Info</th></tr>
+                            <tr><th>Pembelian BBM / DO ({{ formatNumber($s['total_do_pembelian_kl'] ?? 0) }} KL)</th><th class="text-right">KL</th><th class="text-right">Info</th></tr>
                         </thead>
                         <tbody>
                             @if($pembelianDoLiter > 0)
                                 <tr class="zebra">
                                     <td>Order Kolom Harian ({{ count($dailyDoPurchases) }}x order)</td>
-                                    <td class="text-right nowrap font-bold">{{ number_format($pembelianDoLiter / 1000, 2, ',', '.') }} KL</td>
+                                    <td class="text-right nowrap font-bold">{{ formatNumber($pembelianDoLiter / 1000) }} KL</td>
                                     <td class="text-right nowrap">{{ number_format($pembelianDoLiter, 0, ',', '.') }} L</td>
                                 </tr>
                             @endif
@@ -543,7 +547,7 @@
                                             <span class="pill-warn">Luar periode</span>
                                         @endif
                                     </td>
-                                    <td class="text-right nowrap font-bold">{{ number_format($do['jumlah_kl'], 2, ',', '.') }} KL</td>
+                                    <td class="text-right nowrap font-bold">{{ formatNumber($do['jumlah_kl']) }} KL</td>
                                     <td class="text-right nowrap">Rp {{ number_format($do['harga_beli_per_liter'], 2, ',', '.') }}</td>
                                 </tr>
                             @endforeach
@@ -603,7 +607,7 @@
                             </tr>
                             @foreach($profitSharing['investors'] ?? [] as $invIdx => $inv)
                                 <tr class="{{ $invIdx % 2 === 1 ? 'zebra' : '' }}">
-                                    <td>{{ $inv['nama'] ?? '-' }} ({{ number_format($inv['persentase'] ?? 0, 2, ',', '.') }}%)</td>
+                                    <td>{{ $inv['nama'] ?? '-' }} ({{ formatNumber($inv['persentase'] ?? 0) }}%)</td>
                                     <td class="text-right font-bold nowrap">Rp {{ number_format($inv['nominal_rp'] ?? 0, 0, ',', '.') }}</td>
                                 </tr>
                             @endforeach
@@ -647,7 +651,7 @@
     @endif
 
     <div class="doc-footer">
-        PT. Serayu Agung Mandiri | {{ $outletName }} ({{ $outletCode }}) | Dicetak {{ date('d/m/Y H:i') }} WIB | Halaman 1
+        {{ $outletCompany }} | {{ $outletName }} ({{ $outletCode }}) | Dicetak {{ date('d/m/Y H:i') }} WIB | Halaman 1
     </div>
 
     <div class="page-break"></div>
@@ -702,18 +706,18 @@
                 <tr class="{{ $rowClass }}">
                     <td class="nowrap font-bold">{{ \Carbon\Carbon::parse($row['tanggal'])->format('d/m') }}</td>
                     <td>{{ \Illuminate\Support\Str::limit($row['operator'], 12) }}</td>
-                    <td class="text-right nowrap">{{ number_format($row['totalisator_awal'], 1, ',', '.') }}</td>
-                    <td class="text-right nowrap">{{ number_format($row['totalisator_akhir'], 1, ',', '.') }}</td>
-                    <td class="text-right nowrap">{{ number_format($row['test_pump_liter'], 1, ',', '.') }}</td>
-                    <td class="text-right font-bold nowrap">{{ number_format($row['penjualan_liter'], 2, ',', '.') }}</td>
+                    <td class="text-right nowrap">{{ formatNumber($row['totalisator_awal']) }}</td>
+                    <td class="text-right nowrap">{{ formatNumber($row['totalisator_akhir']) }}</td>
+                    <td class="text-right nowrap">{{ formatNumber($row['test_pump_liter']) }}</td>
+                    <td class="text-right font-bold nowrap">{{ formatNumber($row['penjualan_liter']) }}</td>
                     <td class="text-right nowrap">{{ number_format($row['harga_jual'], 0, ',', '.') }}</td>
                     <td class="text-right nowrap">{{ number_format($row['penjualan_rp'], 0, ',', '.') }}</td>
                     <td class="text-right nowrap font-bold ink-amber">{{ ($row['pembelian_do_liter'] ?? 0) > 0 ? number_format($row['pembelian_do_liter'], 0, ',', '.') : '-' }}</td>
                     <td class="text-right nowrap font-bold ink-green">{{ $row['bbm_datang_liter'] > 0 ? number_format($row['bbm_datang_liter'], 0, ',', '.') : '-' }}</td>
-                    <td class="text-right nowrap">{{ $row['has_stok_aktual'] ? number_format($row['stok_akhir_aktual_liter'], 1, ',', '.') : '-' }}</td>
-                    <td class="text-right nowrap">{{ number_format($row['stok_akhir_teoritis_liter'], 1, ',', '.') }}</td>
+                    <td class="text-right nowrap">{{ $row['has_stok_aktual'] ? formatNumber($row['stok_akhir_aktual_liter']) : '-' }}</td>
+                    <td class="text-right nowrap">{{ formatNumber($row['stok_akhir_teoritis_liter']) }}</td>
                     <td class="text-right nowrap font-bold {{ $row['losses_gain_liter'] < 0 ? 'ink-red' : 'ink-green' }}">
-                        {{ $row['has_stok_aktual'] ? (($row['losses_gain_liter'] > 0 ? '+' : '') . number_format($row['losses_gain_liter'], 2, ',', '.')) : '-' }}
+                        {{ $row['has_stok_aktual'] ? (($row['losses_gain_liter'] > 0 ? '+' : '') . formatNumber($row['losses_gain_liter'])) : '-' }}
                     </td>
                     <td class="text-right nowrap">{{ $row['pengeluaran_rp'] > 0 ? number_format($row['pengeluaran_rp'], 0, ',', '.') : '-' }}</td>
                     <td class="text-right nowrap">{{ number_format($row['total_setoran_rp'], 0, ',', '.') }}</td>
@@ -721,15 +725,15 @@
             @endforeach
             <tr class="row-total">
                 <td colspan="4">TOTAL ({{ $s['total_hari_aktif'] ?? 0 }} HARI)</td>
-                <td class="text-right nowrap">{{ number_format($s['total_test_pump_liter'] ?? 0, 1, ',', '.') }}</td>
-                <td class="text-right nowrap">{{ number_format($s['total_liter_terjual'] ?? 0, 2, ',', '.') }}</td>
+                <td class="text-right nowrap">{{ formatNumber($s['total_test_pump_liter'] ?? 0) }}</td>
+                <td class="text-right nowrap">{{ formatNumber($s['total_liter_terjual'] ?? 0) }}</td>
                 <td></td>
                 <td class="text-right nowrap">{{ number_format($omsetRp, 0, ',', '.') }}</td>
                 <td class="text-right nowrap ink-amber">{{ number_format($pembelianDoLiter, 0, ',', '.') }}</td>
                 <td class="text-right nowrap">{{ number_format($s['total_bbm_datang_liter'] ?? 0, 0, ',', '.') }}</td>
-                <td class="text-right nowrap">{{ number_format($s['stok_akhir_aktual_liter'] ?? 0, 1, ',', '.') }}</td>
-                <td class="text-right nowrap">{{ number_format($s['stok_akhir_teoritis_liter'] ?? 0, 1, ',', '.') }}</td>
-                <td class="text-right nowrap {{ $lgLiter < 0 ? 'ink-red' : 'ink-green' }}">{{ ($lgLiter > 0 ? '+' : '') . number_format($lgLiter, 2, ',', '.') }}</td>
+                <td class="text-right nowrap">{{ formatNumber($s['stok_akhir_aktual_liter'] ?? 0) }}</td>
+                <td class="text-right nowrap">{{ formatNumber($s['stok_akhir_teoritis_liter'] ?? 0) }}</td>
+                <td class="text-right nowrap {{ $lgLiter < 0 ? 'ink-red' : 'ink-green' }}">{{ ($lgLiter > 0 ? '+' : '') . formatNumber($lgLiter) }}</td>
                 <td class="text-right nowrap">{{ number_format($s['total_pengeluaran_harian_rp'] ?? 0, 0, ',', '.') }}</td>
                 <td class="text-right nowrap">{{ number_format($s['total_disetorkan_rp'] ?? 0, 0, ',', '.') }}</td>
             </tr>
@@ -737,7 +741,7 @@
     </table>
 
     <div class="doc-footer">
-        PT. Serayu Agung Mandiri | {{ $outletName }} ({{ $outletCode }}) | Dicetak {{ date('d/m/Y H:i') }} WIB | Halaman 2
+        {{ $outletCompany }} | {{ $outletName }} ({{ $outletCode }}) | Dicetak {{ date('d/m/Y H:i') }} WIB | Halaman 2
     </div>
 </body>
 </html>

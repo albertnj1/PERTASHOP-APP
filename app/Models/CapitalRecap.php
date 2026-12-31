@@ -33,6 +33,12 @@ class CapitalRecap extends Model
         $prevPosisiAkhir = null;
         
         foreach ($recaps as $index => $recap) {
+            if (($recap->source ?? 'system_auto') === 'historical_import') {
+                $accumulated = floatval($recap->akumulasi_penambahan_penyusutan);
+                $prevPosisiAkhir = floatval($recap->posisi_akhir_modal);
+                continue;
+            }
+
             $nilaiModalAwal = floatval($recap->nilai_modal_awal);
             
             if ($index > 0 && $prevPosisiAkhir !== null) {
@@ -76,6 +82,18 @@ class CapitalRecap extends Model
         }
     }
     
+    public static function getPreviousEndingModal(int $shopId, int $year, int $month): ?float
+    {
+        $periodYmInt = ($year * 100) + $month;
+        $prevRecap = static::where('shop_id', $shopId)
+            ->whereRaw('(tahun * 100 + bulan) < ?', [$periodYmInt])
+            ->orderByDesc('tahun')
+            ->orderByDesc('bulan')
+            ->first();
+
+        return $prevRecap ? floatval($prevRecap->posisi_akhir_modal) : null;
+    }
+
     public function shop()
     {
         return $this->belongsTo(Shop::class);

@@ -69,7 +69,7 @@
                 <td class="left"><strong>{{ $shop->nama }}</strong></td>
                 <td>Rp {{ number_format($shop->modal_awal ?? 0, 0, ',', '.') }}</td>
                 <td>Rp {{ number_format($nom, 0, ',', '.') }}</td>
-                <td class="center"><strong>{{ number_format($pct, 2, ',', '.') }}%</strong></td>
+                <td class="center"><strong>{{ formatNumber($pct) }}%</strong></td>
             </tr>
             @empty
             <tr><td colspan="5" class="center">Belum ada data investasi toko.</td></tr>

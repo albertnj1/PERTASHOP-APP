@@ -824,11 +824,32 @@
             border-color: #93c5fd;
             background-color: #ffffff;
         }
+        form:has(.ux-guide-banner) input.form-control:not([readonly]):not([disabled]):not([type="hidden"]):not([type="file"]),
+        form:has(.ux-guide-banner) select.form-control:not([disabled]),
+        form:has(.ux-guide-banner) textarea.form-control:not([readonly]):not([disabled]),
+        .ux-form-colored input.form-control:not([readonly]):not([disabled]):not([type="hidden"]):not([type="file"]),
+        .ux-form-colored select.form-control:not([disabled]),
+        .ux-form-colored textarea.form-control:not([readonly]):not([disabled]) {
+            background-color: #eff6ff !important;
+            border: 1.5px solid #60a5fa !important;
+            color: #0f172a;
+            font-weight: 600;
+        }
         input.form-control:not([readonly]):not([disabled]):focus,
         select.form-control:not([disabled]):focus,
         textarea.form-control:not([readonly]):not([disabled]):focus {
             border-color: #2563eb;
             box-shadow: 0 0 0 0.18rem rgba(37, 99, 235, 0.14);
+        }
+        form:has(.ux-guide-banner) input.form-control:not([readonly]):not([disabled]):focus,
+        form:has(.ux-guide-banner) select.form-control:not([disabled]):focus,
+        form:has(.ux-guide-banner) textarea.form-control:not([readonly]):not([disabled]):focus,
+        .ux-form-colored input.form-control:not([readonly]):not([disabled]):focus,
+        .ux-form-colored select.form-control:not([disabled]):focus,
+        .ux-form-colored textarea.form-control:not([readonly]):not([disabled]):focus {
+            background-color: #ffffff !important;
+            border-color: #2563eb !important;
+            box-shadow: 0 0 0 0.2rem rgba(37, 99, 235, 0.18) !important;
         }
         input.form-control[readonly],
         textarea.form-control[readonly] {
@@ -1044,13 +1065,24 @@
             return date.toLocaleDateString('id-ID', options);
         }
 
+        const _defaultNumberFormatter = new Intl.NumberFormat('id-ID', {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 3
+        });
+
         function formatNumber(data, fractionDigit = 3) {
-            if (data === null || data === undefined || data === '' || isNaN(data)) return '0';
-            var digits = Math.min(Math.max(0, parseInt(fractionDigit, 10) || 0), 3);
-            return parseFloat(data).toLocaleString('id-ID', {
+            if (data === null || data === undefined || data === '') return '-';
+            const number = Number(data);
+            if (!Number.isFinite(number)) return '-';
+            const normalized = Object.is(number, -0) || number === 0 ? 0 : number;
+            const digits = Math.min(Math.max(0, parseInt(fractionDigit, 10) || 0), 3);
+            if (digits === 3) {
+                return _defaultNumberFormatter.format(normalized);
+            }
+            return new Intl.NumberFormat('id-ID', {
                 minimumFractionDigits: 0,
                 maximumFractionDigits: digits
-            });
+            }).format(normalized);
         }
 
         function formatCurrency(data, fractionDigit = 0) {
@@ -1062,6 +1094,26 @@
                 minimumFractionDigits: 0,
                 maximumFractionDigits: digits
             });
+        }
+
+        function formatRupiahShort(amount) {
+            const num = Number(amount);
+            if (!Number.isFinite(num) || num === 0) return 'Rp 0';
+            const sign = num < 0 ? '-' : '';
+            const abs = Math.abs(num);
+            if (abs >= 1000000000) {
+                return sign + 'Rp ' + (abs / 1000000000).toLocaleString('id-ID', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                }) + ' M';
+            }
+            if (abs >= 1000000) {
+                return sign + 'Rp ' + (abs / 1000000).toLocaleString('id-ID', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                }) + ' Jt';
+            }
+            return sign + 'Rp ' + Math.round(abs).toLocaleString('id-ID');
         }
 
         function formatYearMonth(data) {
@@ -1145,145 +1197,14 @@
         @endif
     </script>
 
+    <script src="{{ asset('js/indo-number-format.js') }}"></script>
     <script>
-        // Parser angka universal (Excel Accounting, Comma Style, Rp, IDR, format Indonesia, spasi, NBSP)
-        window.smartCleanNumberString = function (val, preferIndoDots) {
-            if (val === null || val === undefined) return '';
-            var str = String(val).replace(/rp|idr|\$|[\s\u00A0]/gi, '').trim();
-            if (str === '' || str === '-') return str === '-' ? '0' : '';
-            if (/^\((.+)\)$/.test(str)) {
-                str = '-' + str.slice(1, -1);
-            }
-            var lastComma = str.lastIndexOf(',');
-            var lastDot = str.lastIndexOf('.');
-            if (lastComma !== -1 && lastDot !== -1) {
-                if (lastDot > lastComma) {
-                    str = str.replace(/,/g, '');
-                } else {
-                    str = str.replace(/\./g, '').replace(',', '.');
-                }
-            } else if (lastComma !== -1) {
-                if (preferIndoDots || /,\d{1,3}$/.test(str)) {
-                    str = str.replace(/,/g, '.');
-                } else {
-                    str = str.replace(/,/g, '');
-                }
-            } else if (lastDot !== -1) {
-                if ((str.match(/\./g) || []).length > 1 || (preferIndoDots && /^\-?\d{1,3}(\.\d{3})+$/.test(str))) {
-                    str = str.replace(/\./g, '');
-                }
-            }
-            return str;
-        };
-
-        window.formatIndoDisplay = function (machineVal, allowDecimal) {
-            if (machineVal === null || machineVal === undefined || machineVal === '') return '';
-            var num = Number(machineVal);
-            if (isNaN(num)) return '';
-            if (!allowDecimal) {
-                return Math.round(num).toLocaleString('id-ID', {
-                    minimumFractionDigits: 0,
-                    maximumFractionDigits: 0
-                });
-            }
-            var rounded = Math.round(num * 1000) / 1000;
-            return rounded.toLocaleString('id-ID', {
-                minimumFractionDigits: 0,
-                maximumFractionDigits: 3
-            });
-        };
-
-        window.toMachineNumberString = function (rawVal, allowDecimal, isInitialDbValue) {
-            if (rawVal === null || rawVal === undefined) return '';
-            var str = String(rawVal).trim();
-            if (str === '') return '';
-            var cleaned = isInitialDbValue
-                ? str
-                : window.smartCleanNumberString(str, true);
-            var num = Number(cleaned);
-            if (isNaN(num)) return '';
-            if (!allowDecimal) {
-                return String(Math.round(num));
-            }
-            var rounded = Math.round(num * 1000) / 1000;
-            return String(rounded);
-        };
-
-        window.initIndoNumberInput = function (el) {
-            if (!el || el.tagName !== 'INPUT' || el.dataset.indoNum === '1' || el.dataset.noIndoFormat === '1') {
-                return;
-            }
-            if (el.type !== 'number' && el.dataset.indoForce !== '1') {
-                return;
-            }
-            if (el.closest('.dataTables_length') || el.closest('#bdg-grid-table')) {
-                return;
-            }
-
-            var step = (el.getAttribute('step') || '').trim();
-            var allowDecimal = step === 'any' || step.indexOf('.') !== -1;
-            el.dataset.indoNum = '1';
-            el.dataset.allowDecimal = allowDecimal ? '1' : '0';
-            el.type = 'text';
-            el.inputMode = allowDecimal ? 'decimal' : 'numeric';
-
-            if (el.value !== '') {
-                var initMachine = window.toMachineNumberString(el.value, allowDecimal, true);
-                if (initMachine !== '') {
-                    el.value = window.formatIndoDisplay(initMachine, allowDecimal);
-                }
-            }
-
-            el.addEventListener('focus', function () {
-                if (el.readOnly || el.disabled) return;
-                var m = window.toMachineNumberString(el.value, allowDecimal, false);
-                if (m !== '') {
-                    el.value = allowDecimal ? m.replace('.', ',') : m;
-                }
-            });
-
-            el.addEventListener('blur', function () {
-                if (el.value.trim() === '') return;
-                var m = window.toMachineNumberString(el.value, allowDecimal, false);
-                if (m !== '') {
-                    el.value = window.formatIndoDisplay(m, allowDecimal);
-                }
-            });
-        };
-
-        // Hook jQuery .val() untuk input [data-indo-num="1"] agar semua kalkulator parseFloat() & $.ajax tetap menerima angka mesin bersih
-        if (window.jQuery && !window.jQuery.fn._indoValPatched) {
-            var origVal = window.jQuery.fn.val;
-            window.jQuery.fn.val = function (value) {
-                if (arguments.length === 0) {
-                    var el = this[0];
-                    if (el && el.dataset && el.dataset.indoNum === '1') {
-                        return window.toMachineNumberString(el.value, el.dataset.allowDecimal === '1', false);
-                    }
-                    return origVal.apply(this, arguments);
-                }
-                return this.each(function () {
-                    if (this.dataset && this.dataset.indoNum === '1') {
-                        var allowDec = this.dataset.allowDecimal === '1';
-                        var machine = window.toMachineNumberString(value, allowDec, typeof value === 'number' || /^\-?\d+(\.\d+)?$/.test(String(value).trim()));
-                        this.value = (document.activeElement === this)
-                            ? (allowDec ? machine.replace('.', ',') : machine)
-                            : window.formatIndoDisplay(machine, allowDec);
-                    } else {
-                        origVal.call(window.jQuery(this), value);
-                    }
-                });
-            };
-            window.jQuery.fn._indoValPatched = true;
-        }
-
         document.addEventListener('DOMContentLoaded', function () {
-            document.querySelectorAll('input[type="number"]').forEach(window.initIndoNumberInput);
-
             // Auto-tambahkan badge Isi Manual / Otomatis pada form yang memiliki .ux-guide-banner (jika label belum punya badge)
             document.querySelectorAll('.ux-guide-banner').forEach(function (banner) {
                 var container = banner.closest('form') || banner.parentElement;
                 if (!container) return;
+                container.classList.add('ux-form-colored');
                 container.querySelectorAll('.form-group').forEach(function (fg) {
                     var label = fg.querySelector('label');
                     var input = fg.querySelector('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), select, textarea');
@@ -1299,61 +1220,30 @@
                     label.appendChild(badge);
                 });
             });
-            if (window.MutationObserver) {
-                var obs = new MutationObserver(function (mutations) {
-                    mutations.forEach(function (m) {
-                        m.addedNodes.forEach(function (node) {
-                            if (node.nodeType === 1) {
-                                if (node.matches && node.matches('input[type="number"]')) {
-                                    window.initIndoNumberInput(node);
-                                }
-                                if (node.querySelectorAll) {
-                                    node.querySelectorAll('input[type="number"]').forEach(window.initIndoNumberInput);
-                                }
-                            }
-                        });
-                    });
-                });
-                obs.observe(document.body, { childList: true, subtree: true });
-            }
         });
 
-        // Sebelum form dikirim (submit biasa atau FormData), konversi semua [data-indo-num] ke angka mesin murni
+        // Global double-submit guard untuk form mutasi (POST/PUT/PATCH/DELETE) yang lolos validasi
         document.addEventListener('submit', function (e) {
+            if (e.defaultPrevented) return;
             var form = e.target;
-            if (!form || !form.querySelectorAll) return;
-            form.querySelectorAll('input[data-indo-num="1"]').forEach(function (el) {
-                var m = window.toMachineNumberString(el.value, el.dataset.allowDecimal === '1', false);
-                if (m !== '') {
-                    el.value = m;
+            if (!form || form.id === 'logout-form' || form.dataset.allowResubmit === '1') return;
+            var method = (form.getAttribute('method') || 'GET').toUpperCase();
+            if (method === 'GET') return;
+            var btn = form.querySelector('button[type="submit"], input[type="submit"]');
+            if (btn && !btn.disabled) {
+                var origHtml = btn.innerHTML;
+                btn.disabled = true;
+                if (btn.tagName === 'BUTTON') {
+                    btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Memproses...';
                 }
-            });
-        }, true);
-
-        // Global paste sanitizer untuk semua input angka (baik type="number" maupun [data-indo-num])
-        document.addEventListener('paste', function (e) {
-            var el = e.target;
-            if (!el || el.tagName !== 'INPUT' || el.readOnly || el.disabled) {
-                return;
+                setTimeout(function () {
+                    btn.disabled = false;
+                    if (btn.tagName === 'BUTTON') {
+                        btn.innerHTML = origHtml;
+                    }
+                }, 6000);
             }
-            var isIndo = el.dataset && el.dataset.indoNum === '1';
-            if (el.type !== 'number' && !isIndo) {
-                return;
-            }
-            var pasted = (e.clipboardData || window.clipboardData)?.getData('text');
-            if (!pasted) return;
-            var allowDecimal = isIndo
-                ? (el.dataset.allowDecimal === '1')
-                : ((el.getAttribute('step') || '').trim() === 'any' || (el.getAttribute('step') || '').indexOf('.') !== -1);
-            var cleaned = window.smartCleanNumberString(pasted, true);
-            if (cleaned !== '' && !isNaN(Number(cleaned))) {
-                e.preventDefault();
-                var machine = window.toMachineNumberString(cleaned, allowDecimal, true);
-                el.value = isIndo ? (allowDecimal ? machine.replace('.', ',') : machine) : machine;
-                el.dispatchEvent(new Event('input', { bubbles: true }));
-                el.dispatchEvent(new Event('change', { bubbles: true }));
-            }
-        }, true);
+        }, false);
     </script>
 
     @stack('script')

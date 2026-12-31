@@ -86,8 +86,9 @@
                                     </div>
                                     <div class="col-md-6">
                                         <div class="form-group">
-                                            <label for="lo_number"><span class="text-primary font-weight-bold">#</span> Nomor LO <span class="text-danger">*</span></label>
-                                            <input type="text" class="form-control @error('lo_number') is-invalid @enderror" id="lo_number" name="lo_number" value="{{ old('lo_number') }}" placeholder="Nomor LO" required>
+                                            <label for="lo_number"><span class="text-primary font-weight-bold">#</span> Nomor LO <span class="text-muted font-weight-normal">(Opsional)</span></label>
+                                            <input type="text" class="form-control @error('lo_number') is-invalid @enderror" id="lo_number" name="lo_number" value="{{ old('lo_number') }}" placeholder="Kosongkan jika LO dari Depot Maos belum keluar">
+                                            <small class="form-text text-muted">Bisa dikosongkan dulu saat order SO, lalu diisi setelah Nomor LO keluar dari Depot Maos (Pertamina).</small>
                                         </div>
                                     </div>
                                 </div>

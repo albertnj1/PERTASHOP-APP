@@ -55,12 +55,14 @@ class OvertimeRequestController extends Controller
         }
 
         $shops = $user->role === 'admin'
-            ? Shop::where('id', $user->admin?->shop_id)->get()
+            ? $this->getRoleScopedShops()
             : Shop::orderBy('nama')->get();
 
         $selectedShopId = $request->input('shop_id', 'all');
-        if ($user->role === 'admin' && $shops->isNotEmpty()) {
+        if ($user->role === 'admin' && $shops->count() === 1) {
             $selectedShopId = $shops->first()->id;
+        } elseif ($user->role === 'admin' && $selectedShopId !== 'all' && $selectedShopId !== '') {
+            $this->ensureAdminOwnsShop((int) $selectedShopId);
         }
         $selectedStatus = $request->input('status', 'all');
 
@@ -151,7 +153,7 @@ class OvertimeRequestController extends Controller
         ]);
 
         $operator = Operator::findOrFail($validated['operator_id']);
-        if ($user->role === 'admin' && (int) $operator->shop_id !== (int) $user->admin?->shop_id) {
+        if ($user->role === 'admin' && !in_array((int) $operator->shop_id, $this->getAdminShopIds(), true)) {
             abort(403, 'Admin Cabang hanya dapat menugaskan lembur untuk operator di cabangnya sendiri.');
         }
 
@@ -179,20 +181,26 @@ class OvertimeRequestController extends Controller
         if (!in_array($user->role, ['super-admin', 'super_admin', 'superadmin', 'admin'], true)) {
             abort(403, 'Hanya Super Admin atau Admin Cabang yang dapat menyetujui lembur.');
         }
-        if ($user->role === 'admin' && (int) $overtimeRequest->shop_id !== (int) $user->admin?->shop_id) {
+        if ($user->role === 'admin' && !in_array((int) $overtimeRequest->shop_id, $this->getAdminShopIds(), true)) {
             abort(403, 'Admin Cabang hanya dapat menyetujui lembur di cabangnya sendiri.');
         }
 
         $validated = $request->validate([
+            'jam_lembur'    => 'nullable|numeric|min:0.5|max:16',
             'catatan_admin' => 'nullable|string|max:500',
         ]);
 
-        $overtimeRequest->update([
-            'status' => 'approved',
+        $updatePayload = [
+            'status'        => 'approved',
             'catatan_admin' => $validated['catatan_admin'] ?? 'Disetujui oleh ' . ($user->role === 'admin' ? 'Admin Cabang' : 'Super Admin'),
-            'approved_by' => $user->id,
-            'approved_at' => now(),
-        ]);
+            'approved_by'   => $user->id,
+            'approved_at'   => now(),
+        ];
+        if ($request->filled('jam_lembur')) {
+            $updatePayload['jam_lembur'] = (float) $validated['jam_lembur'];
+        }
+
+        $overtimeRequest->update($updatePayload);
 
         return redirect()->back()->with('success', 'Pengajuan lembur disetujui dan akan dihitung pada penggajian.');
     }
@@ -203,7 +211,7 @@ class OvertimeRequestController extends Controller
         if (!in_array($user->role, ['super-admin', 'super_admin', 'superadmin', 'admin'], true)) {
             abort(403, 'Hanya Super Admin atau Admin Cabang yang dapat menolak lembur.');
         }
-        if ($user->role === 'admin' && (int) $overtimeRequest->shop_id !== (int) $user->admin?->shop_id) {
+        if ($user->role === 'admin' && !in_array((int) $overtimeRequest->shop_id, $this->getAdminShopIds(), true)) {
             abort(403, 'Admin Cabang hanya dapat menolak lembur di cabangnya sendiri.');
         }
 
@@ -236,7 +244,7 @@ class OvertimeRequestController extends Controller
         if (!in_array($user->role, ['super-admin', 'super_admin', 'superadmin', 'admin'], true)) {
             abort(403, 'Hanya Super Admin atau Admin Cabang yang dapat menghapus data lembur.');
         }
-        if ($user->role === 'admin' && (int) $overtimeRequest->shop_id !== (int) $user->admin?->shop_id) {
+        if ($user->role === 'admin' && !in_array((int) $overtimeRequest->shop_id, $this->getAdminShopIds(), true)) {
             abort(403, 'Admin Cabang hanya dapat menghapus data lembur di cabangnya sendiri.');
         }
 

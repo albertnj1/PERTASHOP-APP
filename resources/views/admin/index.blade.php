@@ -54,14 +54,23 @@
         </thead>
         <tbody>
           @forelse($admins as $adm)
-            @php $isActive = $adm->user?->is_active ?? true; @endphp
+            @php
+              $isActive = $adm->user?->is_active ?? true;
+              $assignedShops = $adm->shops->isNotEmpty() ? $adm->shops : ($adm->shop ? collect([$adm->shop]) : collect());
+            @endphp
             <tr>
               <td class="align-middle font-weight-bold text-dark">{{ $adm->user->name ?? '-' }}</td>
               <td class="align-middle text-muted">{{ $adm->user->email ?? '-' }}</td>
               <td class="align-middle">
-                <span class="badge badge-light border px-2 py-1 font-weight-bold">
-                  <i class="fas fa-gas-pump text-success mr-1"></i> {{ $adm->shop->nama ?? '-' }}
-                </span>
+                <div class="d-flex flex-wrap" style="gap: 4px;">
+                  @forelse($assignedShops as $assignedShop)
+                    <span class="badge badge-light border px-2 py-1 font-weight-bold">
+                      <i class="fas fa-gas-pump text-success mr-1"></i> {{ $assignedShop->nama }}
+                    </span>
+                  @empty
+                    <span class="text-muted">-</span>
+                  @endforelse
+                </div>
               </td>
               <td class="align-middle text-muted">{{ $adm->no_hp ?: '-' }}</td>
               <td class="align-middle text-center">

@@ -235,7 +235,7 @@
 @section('content')
 @php
   $palette = [
-      '#047857', '#14261b', '#b45309', '#334155', '#065f46', '#785312'
+      '#059669', '#2563eb', '#d97706', '#7c3aed', '#e11d48', '#0891b2', '#4f46e5', '#db2777'
   ];
   $shopColors = [];
   $shopColorsByName = [];
@@ -254,10 +254,7 @@
   
   if (!function_exists('formatRp')) {
       function formatRp($value) {
-          if ($value < 0) {
-              return '-Rp ' . number_format(abs($value)/1000000, 1, ',', '.') . ' Jt';
-          }
-          return 'Rp ' . number_format($value/1000000, 1, ',', '.') . ' Jt';
+          return format_rupiah_short($value);
       }
   }
   if (!function_exists('formatRpFull')) {
@@ -268,7 +265,7 @@
   }
   if (!function_exists('formatVol')) {
       function formatVol($value) {
-          return number_format($value, 1, ',', '.') . ' L';
+          return formatNumber($value, 2) . ' L';
       }
   }
 @endphp
@@ -491,15 +488,15 @@
                 <span style="font-size: 13px; font-weight: 700; color: #0f172a;">{{ $label }}</span>
               </div>
               <span style="font-size: 13px; font-weight: 800; color: #059669;">
-                {{ number_format($stockVal, 1, ',', '.') }} L
+                {{ formatNumber($stockVal, 2) }} L
               </span>
             </div>
             <div class="stock-progress-track">
               <div class="stock-progress-fill" style="width: {{ $pct }}%; background: {{ $color }};"></div>
             </div>
             <div class="d-flex justify-content-between mt-1 text-muted" style="font-size: 10.5px;">
-              <span>Kapasitas: {{ number_format($maxVal, 0, ',', '.') }} L</span>
-              <span>{{ round($pct, 1) }}% Terisi</span>
+              <span>Kapasitas: {{ formatNumber($maxVal) }} L</span>
+              <span>{{ formatNumber($pct) }}% Terisi</span>
             </div>
           </div>
         @endforeach
@@ -860,14 +857,7 @@
       chartColors.push(shopColorsByName[name] || '#059669');
   });
 
-  const rpFormatter = (v) => {
-      const abs = Math.abs(Number(v) || 0);
-      const sign = v < 0 ? '-' : '';
-      if (abs >= 1000000) {
-          return sign + 'Rp ' + (abs / 1000000).toFixed(1).replace('.', ',') + ' Jt';
-      }
-      return sign + 'Rp ' + Math.round(abs).toLocaleString('id-ID');
-  };
+  const rpFormatter = (v) => formatRupiahShort(v);
 
   makeDonut('omzetChart', 'omzetLegend', omzetLabels, omzetValues, chartColors, rpFormatter);
   makeDonut('labaChart', 'labaLegend', omzetLabels, labaValues, chartColors, rpFormatter);

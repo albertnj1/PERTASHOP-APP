@@ -157,7 +157,7 @@
           @forelse($shortfallReports as $report)
           <tr>
             <td style="font-size: 13px;">
-              <div style="font-weight: 600;">{{ $report->created_at->format('d/m/Y') }}</div>
+              <div style="font-weight: 600;">{{ $report->created_at?->format('d/m/Y') ?? '-' }}</div>
               <div style="font-size: 11px; color: var(--muted);">{{ $report->operator?->user?->name }} ({{ $report->shop?->nama }})</div>
             </td>
             <td style="font-size: 13px; font-weight: 700; color: var(--red);">
@@ -203,7 +203,7 @@
         <tbody>
           @forelse($unverifiedReports as $report)
           <tr>
-            <td style="font-size: 13px;">{{ $report->created_at->format('d/m/Y') }}</td>
+            <td style="font-size: 13px;">{{ $report->created_at?->format('d/m/Y') ?? '-' }}</td>
             <td style="font-size: 13px;"><span class="status-pill" style="background:#e2e8f0; color:#475569;">{{ $report->shop?->nama }}</span></td>
             <td style="font-size: 13px;">{{ $report->operator?->user?->name ?? '-' }}</td>
             <td style="font-size: 13px; font-weight: 600;">Rp {{ number_format($report->disetorkan, 0, ',', '.') }}</td>

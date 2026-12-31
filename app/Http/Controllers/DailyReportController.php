@@ -83,6 +83,31 @@ class DailyReportController extends Controller
     }
 
     /**
+     * Filter dan urutkan query laporan harian berdasarkan tanggal operasional (report_date -> created_at).
+     */
+    protected function applyOperationalDateFilter($query, ?string $startDate, ?string $endDate, string $direction = 'desc'): void
+    {
+        $hasTanggal = \Illuminate\Support\Facades\Schema::hasColumn('daily_reports', 'tanggal');
+        $hasReportDate = \Illuminate\Support\Facades\Schema::hasColumn('daily_reports', 'report_date');
+        $dateExpr = $hasTanggal
+            ? 'DATE(tanggal)'
+            : ($hasReportDate ? 'COALESCE(report_date, DATE(created_at))' : 'DATE(created_at)');
+
+        if ($startDate && $endDate) {
+            $query->whereRaw("{$dateExpr} >= ? AND {$dateExpr} <= ?", [$startDate, $endDate]);
+        } elseif ($startDate) {
+            $query->whereRaw("{$dateExpr} >= ?", [$startDate]);
+        } elseif ($endDate) {
+            $query->whereRaw("{$dateExpr} <= ?", [$endDate]);
+        }
+
+        $dir = strtolower($direction) === 'asc' ? 'asc' : 'desc';
+        $query->orderByRaw("{$dateExpr} {$dir}")
+              ->orderBy('created_at', $dir)
+              ->orderBy('id', $dir);
+    }
+
+    /**
      * Display a listing of the resource.
      */
     public function index(Request $request)
@@ -90,25 +115,14 @@ class DailyReportController extends Controller
         [$shop, $startDate, $endDate] = $this->resolveShopAndDates($request);
 
         if ($request->ajax()) {
-            // Kolom tanggal operasional laporan (created_at di DB menyimpan tanggal operasional laporan)
-            $dateColumn = \Illuminate\Support\Facades\Schema::hasColumn('daily_reports', 'tanggal') ? 'tanggal' : 'created_at';
-
             $query = DailyReport::with(['operator.user', 'spendings', 'incomings', 'testPumps', 'backdateFile'])
                 ->where('shop_id', $shop?->id);
 
-            // Filter rentang tanggal operasional laporan
-            if ($startDate && $endDate) {
-                $query->whereDate($dateColumn, '>=', $startDate)
-                      ->whereDate($dateColumn, '<=', $endDate);
-            } elseif ($startDate) {
-                $query->whereDate($dateColumn, '>=', $startDate);
-            } elseif ($endDate) {
-                $query->whereDate($dateColumn, '<=', $endDate);
-            }
+            $this->applyOperationalDateFilter($query, $startDate, $endDate, 'desc');
 
             // PENTING: Data Backdate Arsip (sumber_data = 'import_excel_arsip') TIDAK LAGI DIBLOKIR.
             // Seluruh data (manual maupun upload arsip backdate) akan tampil sesuai periode tanggal operasionalnya.
-            $data = $query->orderBy($dateColumn, 'desc')->get();
+            $data = $query->get();
 
             return DataTables::of($data)
                 ->addIndexColumn()
@@ -170,21 +184,12 @@ class DailyReportController extends Controller
     {
         [$shop, $startDate, $endDate] = $this->resolveShopAndDates($request);
 
-        $dateColumn = \Illuminate\Support\Facades\Schema::hasColumn('daily_reports', 'tanggal') ? 'tanggal' : 'created_at';
-
         $query = DailyReport::with(['operator.user', 'spendings', 'incomings', 'testPumps'])
             ->where('shop_id', $shop?->id);
 
-        if ($startDate && $endDate) {
-            $query->whereDate($dateColumn, '>=', $startDate)
-                  ->whereDate($dateColumn, '<=', $endDate);
-        } elseif ($startDate) {
-            $query->whereDate($dateColumn, '>=', $startDate);
-        } elseif ($endDate) {
-            $query->whereDate($dateColumn, '<=', $endDate);
-        }
+        $this->applyOperationalDateFilter($query, $startDate, $endDate, 'asc');
 
-        $reports = $query->orderBy($dateColumn, 'asc')->get();
+        $reports = $query->get();
         $totals = $this->calculateTotals($reports);
 
         $spreadsheet = new Spreadsheet();
@@ -261,9 +266,9 @@ class DailyReportController extends Controller
             $sheet->setCellValue("N{$rowNum}", $statusLabel);
 
             // Number formats
-            $sheet->getStyle("E{$rowNum}:F{$rowNum}")->getNumberFormat()->setFormatCode('#,##0.000');
+            $sheet->getStyle("E{$rowNum}:F{$rowNum}")->getNumberFormat()->setFormatCode('#,##0.###');
             $sheet->getStyle("G{$rowNum}")->getNumberFormat()->setFormatCode('"Rp "#,##0');
-            $sheet->getStyle("H{$rowNum}:I{$rowNum}")->getNumberFormat()->setFormatCode('#,##0.000');
+            $sheet->getStyle("H{$rowNum}:I{$rowNum}")->getNumberFormat()->setFormatCode('#,##0.###');
             $sheet->getStyle("J{$rowNum}:M{$rowNum}")->getNumberFormat()->setFormatCode('"Rp "#,##0');
 
             // Alignment
@@ -296,9 +301,9 @@ class DailyReportController extends Controller
             $sheet->setCellValue("M{$rowNum}", $totals['running_balance']);
             $sheet->setCellValue("N{$rowNum}", '-');
 
-            $sheet->getStyle("E{$rowNum}:F{$rowNum}")->getNumberFormat()->setFormatCode('#,##0.000');
+            $sheet->getStyle("E{$rowNum}:F{$rowNum}")->getNumberFormat()->setFormatCode('#,##0.###');
             $sheet->getStyle("G{$rowNum}")->getNumberFormat()->setFormatCode('"Rp "#,##0');
-            $sheet->getStyle("I{$rowNum}")->getNumberFormat()->setFormatCode('#,##0.000');
+            $sheet->getStyle("I{$rowNum}")->getNumberFormat()->setFormatCode('#,##0.###');
             $sheet->getStyle("J{$rowNum}:M{$rowNum}")->getNumberFormat()->setFormatCode('"Rp "#,##0');
 
             $totalStyle = [
@@ -346,21 +351,12 @@ class DailyReportController extends Controller
     {
         [$shop, $startDate, $endDate] = $this->resolveShopAndDates($request);
 
-        $dateColumn = \Illuminate\Support\Facades\Schema::hasColumn('daily_reports', 'tanggal') ? 'tanggal' : 'created_at';
-
         $query = DailyReport::with(['operator.user', 'spendings', 'incomings', 'testPumps'])
             ->where('shop_id', $shop?->id);
 
-        if ($startDate && $endDate) {
-            $query->whereDate($dateColumn, '>=', $startDate)
-                  ->whereDate($dateColumn, '<=', $endDate);
-        } elseif ($startDate) {
-            $query->whereDate($dateColumn, '>=', $startDate);
-        } elseif ($endDate) {
-            $query->whereDate($dateColumn, '<=', $endDate);
-        }
+        $this->applyOperationalDateFilter($query, $startDate, $endDate, 'asc');
 
-        $reports = $query->orderBy($dateColumn, 'asc')->get();
+        $reports = $query->get();
         $totals = $this->calculateTotals($reports);
 
         $pdf = Pdf::loadView('pdf.daily_reports_export', compact('reports', 'shop', 'startDate', 'endDate', 'totals'))

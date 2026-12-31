@@ -22,6 +22,47 @@ class Shop extends Model
     ];
 
     /**
+     * Nama perusahaan resmi sesuai cabang Pertashop (dari relasi corporation atau fallback kode/nama cabang).
+     */
+    public function getCompanyNameAttribute(): string
+    {
+        $corpName = trim((string) ($this->corporation?->nama ?? ''));
+        if ($corpName !== '') {
+            return $corpName;
+        }
+
+        $kode = strtoupper(trim((string) ($this->kode ?? '')));
+        $nama = strtolower(trim((string) ($this->nama ?? '')));
+
+        if (in_array($kode, ['4P.53143'], true) || str_contains($nama, 'kemutug')) {
+            return 'KPRI Kokarnaba Baturraden';
+        }
+        if (in_array($kode, ['4P.53158'], true) || str_contains($nama, 'gumelar')) {
+            return 'CV Sinergy Petrajaya Abadi';
+        }
+        if (in_array($kode, ['4P.53240'], true) || str_contains($nama, 'sumingkir')) {
+            return 'CV Kina Berkah Mandiri';
+        }
+        if (in_array($kode, ['4P.53130'], true) || str_contains($nama, 'wlahar')) {
+            return 'CV Risqya Jaya Sentosa';
+        }
+
+        return 'PT Serayu Agung Mandiri';
+    }
+
+    /**
+     * URL Google Maps arah menuju lokasi Pertashop berdasarkan titik koordinat.
+     */
+    public function getGoogleMapsUrlAttribute(): ?string
+    {
+        if ($this->latitude === null || $this->longitude === null) {
+            return null;
+        }
+
+        return 'https://www.google.com/maps/dir/?api=1&destination=' . $this->latitude . ',' . $this->longitude;
+    }
+
+    /**
      * Hitung jarak (meter) menggunakan rumus Haversine ke koordinat Pertashop ini.
      */
     public function distanceMetersTo(float $lat, float $lng): ?int
@@ -86,6 +127,11 @@ class Shop extends Model
     public function startingBalances()
     {
         return $this->hasMany(ShopStartingBalance::class);
+    }
+
+    public function admins()
+    {
+        return $this->belongsToMany(Admin::class, 'admin_shops')->withTimestamps();
     }
 
     public function activePayrollSystem()
@@ -170,10 +216,64 @@ class Shop extends Model
     public function getShiftConfig(): array
     {
         if ($this->isShiftBased()) {
+            $shifts = [];
+            $templates = collect();
+            try {
+                if (\Illuminate\Support\Facades\Schema::hasTable('shift_templates')) {
+                    $templates = ShiftTemplate::active()
+                        ->forShop($this->id)
+                        ->orderBy('urutan')
+                        ->orderBy('id')
+                        ->get();
+                }
+            } catch (\Throwable $e) {
+                $templates = collect();
+            }
+
+            if ($templates->isNotEmpty()) {
+                foreach ($templates as $tpl) {
+                    $key = (int) ($tpl->shift_ke ?: $tpl->id);
+                    $startHm = substr((string) $tpl->jam_mulai, 0, 5);
+                    $endHm = substr((string) $tpl->jam_selesai, 0, 5);
+                    $dur = (float) $tpl->durasi_jam;
+                    $durLabel = rtrim(rtrim(number_format($dur, 2, '.', ''), '0'), '.');
+                    // Preserve primary shift_ke slot without letting 'T' (Training) overwrite 'P' (Shift 1)
+                    if (!isset($shifts[$key]) || strtoupper($tpl->kode) !== 'T') {
+                        if (isset($shifts[$key]) && strtoupper($tpl->kode) === 'T') {
+                            continue;
+                        }
+                        $shifts[$key] = [
+                            'template_id'        => $tpl->id,
+                            'shift_ke'           => $key,
+                            'kode'               => strtoupper($tpl->kode),
+                            'nama'               => $tpl->nama,
+                            'label'              => "{$tpl->nama} ({$startHm} - {$endHm} WIB)",
+                            'jam_mulai'          => $tpl->jam_mulai,
+                            'jam_selesai'        => $tpl->jam_selesai,
+                            'jam_label'          => "{$startHm} - {$endHm} WIB ({$durLabel} Jam)",
+                            'badge'              => $tpl->nama,
+                            'badge_short'        => strtoupper($tpl->kode),
+                            'durasi_jam'         => $dur,
+                            'grace_period_menit' => (int) $tpl->grace_period_menit,
+                            'warna'              => $tpl->warna ?: '#15803d',
+                            'css_class'          => 'shift-' . min(5, max(1, $key)),
+                        ];
+                    }
+                }
+                return [
+                    'type'         => 'shift',
+                    'is_shift'     => true,
+                    'total_shifts' => count($shifts),
+                    'shifts'       => $shifts,
+                    'templates'    => $templates,
+                ];
+            }
+
             return [
                 'type'         => 'shift',
                 'is_shift'     => true,
-                'total_shifts' => 3,
+                'total_shifts' => 5,
+                'templates'    => collect(),
                 'shifts'       => [
                     1 => [
                         'shift_ke'    => 1,
@@ -210,6 +310,30 @@ class Shop extends Model
                         'badge_short' => 'LS',
                         'durasi_jam'  => 12.0,
                         'css_class'   => 'shift-3',
+                    ],
+                    4 => [
+                        'shift_ke'    => 4,
+                        'nama'        => 'Shift 4 (Malam)',
+                        'label'       => 'Shift 4 (21:00 - 06:00 WIB)',
+                        'jam_mulai'   => '21:00:00',
+                        'jam_selesai' => '06:00:00',
+                        'jam_label'   => '21:00 - 06:00 WIB (9 Jam)',
+                        'badge'       => 'Shift 4',
+                        'badge_short' => '4',
+                        'durasi_jam'  => 9.0,
+                        'css_class'   => 'shift-4',
+                    ],
+                    5 => [
+                        'shift_ke'    => 5,
+                        'nama'        => 'Shift 5 (Tambahan)',
+                        'label'       => 'Shift 5 (08:00 - 16:00 WIB)',
+                        'jam_mulai'   => '08:00:00',
+                        'jam_selesai' => '16:00:00',
+                        'jam_label'   => '08:00 - 16:00 WIB (8 Jam)',
+                        'badge'       => 'Shift 5',
+                        'badge_short' => '5',
+                        'durasi_jam'  => 8.0,
+                        'css_class'   => 'shift-5',
                     ],
                 ],
             ];

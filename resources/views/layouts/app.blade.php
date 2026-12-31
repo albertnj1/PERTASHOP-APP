@@ -78,11 +78,24 @@
             return date.toLocaleDateString('id-ID', options);
         }
 
-        function formatNumber(data, fractionDigit = 2) {
-            return parseFloat(data).toLocaleString('id-ID', {
-                minimumFractionDigits: fractionDigit,
-                maximumFractionDigits: fractionDigit
-            });
+        const _defaultNumberFormatter = new Intl.NumberFormat('id-ID', {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 3
+        });
+
+        function formatNumber(data, fractionDigit = 3) {
+            if (data === null || data === undefined || data === '') return '-';
+            const number = Number(data);
+            if (!Number.isFinite(number)) return '-';
+            const normalized = Object.is(number, -0) || number === 0 ? 0 : number;
+            const digits = Math.min(Math.max(0, parseInt(fractionDigit, 10) || 0), 3);
+            if (digits === 3) {
+                return _defaultNumberFormatter.format(normalized);
+            }
+            return new Intl.NumberFormat('id-ID', {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: digits
+            }).format(normalized);
         }
 
         function formatCurrency(data, fractionDigit = 2) {
@@ -92,6 +105,26 @@
                 minimumFractionDigits: fractionDigit,
                 maximumFractionDigits: fractionDigit
             });
+        }
+
+        function formatRupiahShort(amount) {
+            const num = Number(amount);
+            if (!Number.isFinite(num) || num === 0) return 'Rp 0';
+            const sign = num < 0 ? '-' : '';
+            const abs = Math.abs(num);
+            if (abs >= 1000000000) {
+                return sign + 'Rp ' + (abs / 1000000000).toLocaleString('id-ID', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                }) + ' M';
+            }
+            if (abs >= 1000000) {
+                return sign + 'Rp ' + (abs / 1000000).toLocaleString('id-ID', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                }) + ' Jt';
+            }
+            return sign + 'Rp ' + Math.round(abs).toLocaleString('id-ID');
         }
 
         $(document).ready(function() {
@@ -162,6 +195,7 @@
         @endif
     </script>
 
+    <script src="{{ asset('js/indo-number-format.js') }}"></script>
     @stack('script')
 
     {{-- Auto-Logout: Idle Detection 15 Menit --}}

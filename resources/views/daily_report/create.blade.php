@@ -38,7 +38,7 @@
                     <div class="card-body">
                         <div class="ux-guide-banner">
                             <span class="font-weight-bold text-dark"><i class="fas fa-info-circle text-primary mr-1"></i>Panduan Pengisian:</span>
-                            <span><span class="ux-badge-manual"><i class="fas fa-pen"></i> Isi Manual</span> = Kotak putih yang <strong>wajib / bisa Anda isi</strong></span>
+                            <span><span class="ux-badge-manual"><i class="fas fa-pen"></i> Isi Manual</span> = Kotak biru muda yang <strong>wajib / bisa Anda isi</strong></span>
                             <span><span class="ux-badge-auto"><i class="fas fa-calculator"></i> Otomatis</span> = Kotak abu-abu yang <strong>dihitung otomatis oleh sistem</strong></span>
                         </div>
 
@@ -124,7 +124,7 @@
                                                 <strong>Perhatian:</strong> Terdapat perubahan harga pada hari ini:
                                                 <ul class="mb-0 mt-1 pl-3">
                                                     @foreach($todayPriceChanges as $change)
-                                                        <li>Tanggal {{ \Carbon\Carbon::parse($change->effective_at)->isoFormat('DD MMMM YYYY') }}, Hari {{ \Carbon\Carbon::parse($change->effective_at)->isoFormat('dddd') }}, Jam {{ \Carbon\Carbon::parse($change->effective_at)->format('H:i:s') }} (Harga Baru: Rp {{ number_format($change->harga_jual, 0, ',', '.') }}, Totalisator: {{ number_format($change->totalisator_perubahan, 3, ',', '.') }})</li>
+                                                        <li>Tanggal {{ \Carbon\Carbon::parse($change->effective_at)->isoFormat('DD MMMM YYYY') }}, Hari {{ \Carbon\Carbon::parse($change->effective_at)->isoFormat('dddd') }}, Jam {{ \Carbon\Carbon::parse($change->effective_at)->format('H:i:s') }} (Harga Baru: Rp {{ number_format($change->harga_jual, 0, ',', '.') }}, Totalisator: {{ formatNumber($change->totalisator_perubahan) }})</li>
                                                     @endforeach
                                                 </ul>
                                             </div>

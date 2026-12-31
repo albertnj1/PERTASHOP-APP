@@ -178,8 +178,7 @@ document.addEventListener('DOMContentLoaded', function() {
             reader.onload = function(e) {
                 const data = new Uint8Array(e.target.result);
                 const workbook = XLSX.read(data, {type: 'array'});
-                console.log("Excel Workbook:", workbook);
-                excelPreview.innerHTML = `<i class="fas fa-check-circle"></i> File Excel <b>${file.name}</b> berhasil dibaca! Buka Console (F12) untuk melihat isinya.`;
+                excelPreview.innerHTML = `<i class="fas fa-check-circle"></i> File Excel <b>${file.name}</b> berhasil dibaca (${workbook.SheetNames.length} sheet).`;
                 excelPreview.classList.remove('d-none');
             };
             reader.readAsArrayBuffer(file);

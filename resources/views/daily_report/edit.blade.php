@@ -36,7 +36,7 @@
                     <div class="card-body">
                         <div class="ux-guide-banner">
                             <span class="font-weight-bold text-dark"><i class="fas fa-info-circle text-primary mr-1"></i>Panduan Pengisian:</span>
-                            <span><span class="ux-badge-manual"><i class="fas fa-pen"></i> Isi Manual</span> = Kotak putih yang <strong>bisa Anda ubah</strong></span>
+                            <span><span class="ux-badge-manual"><i class="fas fa-pen"></i> Isi Manual</span> = Kotak biru muda yang <strong>bisa Anda ubah</strong></span>
                             <span><span class="ux-badge-auto"><i class="fas fa-calculator"></i> Otomatis</span> = Kotak abu-abu yang <strong>dihitung otomatis oleh sistem</strong></span>
                         </div>
 

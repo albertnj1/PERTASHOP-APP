@@ -49,7 +49,7 @@ class ShiftScheduleController extends Controller
             ->get();
 
         // Ambil semua jadwal bulan ini
-        $schedules = ShiftSchedule::with(['operator.user', 'swaps.operatorAsal.user', 'swaps.operatorPengganti.user'])
+        $schedules = ShiftSchedule::with(['operator.user', 'manualInputBy', 'swaps.operatorAsal.user', 'swaps.operatorPengganti.user'])
             ->where('shop_id', $selectedShopId)
             ->whereYear('tanggal', $year)
             ->whereMonth('tanggal', $month)
@@ -83,11 +83,18 @@ class ShiftScheduleController extends Controller
         }
         $presensiSubmissions = $presensiSubmissions->sortByDesc('presensi_at')->values();
 
+        $shiftTemplates = collect();
+        if (\Illuminate\Support\Facades\Schema::hasTable('shift_templates')) {
+            \App\Models\ShiftTemplate::ensureDefaults();
+            $shiftTemplates = \App\Models\ShiftTemplate::forShop($selectedShopId)->orderBy('urutan')->orderBy('id')->get();
+        }
+
         return view('shift_schedules.index', compact(
             'shops',
             'selectedShop',
             'isShift',
             'shiftConfig',
+            'shiftTemplates',
             'operators',
             'schedules',
             'matrixMap',
@@ -153,12 +160,21 @@ class ShiftScheduleController extends Controller
                     continue;
                 }
 
+                $durasiSnapshot = $meta['durasi_jam'] ?? (
+                    ($meta['jam_mulai'] && $meta['jam_selesai'])
+                        ? \App\Models\ShiftTemplate::calculateDurationHours($meta['jam_mulai'], $meta['jam_selesai'])
+                        : null
+                );
+
                 if ($existing) {
                     $updateData = [
-                        'kode_shift' => $code,
-                        'shift_ke' => $meta['shift_ke'],
-                        'jam_mulai' => $meta['jam_mulai'],
-                        'jam_selesai' => $meta['jam_selesai'],
+                        'shift_template_id'  => $meta['template_id'] ?? $existing->shift_template_id,
+                        'kode_shift'         => $code,
+                        'shift_ke'           => $meta['shift_ke'],
+                        'jam_mulai'          => $meta['jam_mulai'],
+                        'jam_selesai'        => $meta['jam_selesai'],
+                        'durasi_jam'         => $durasiSnapshot,
+                        'grace_period_menit' => (int) ($meta['grace_period_menit'] ?? $existing->grace_period_menit ?? 0),
                     ];
                     if (!$existing->presensi_status && !$existing->foto_bukti) {
                         $updateData['status'] = $meta['status'];
@@ -166,14 +182,17 @@ class ShiftScheduleController extends Controller
                     $existing->update($updateData);
                 } else {
                     ShiftSchedule::create([
-                        'shop_id' => $shopId,
-                        'operator_id' => $operator->id,
-                        'tanggal' => $dateStr,
-                        'kode_shift' => $code,
-                        'shift_ke' => $meta['shift_ke'],
-                        'jam_mulai' => $meta['jam_mulai'],
-                        'jam_selesai' => $meta['jam_selesai'],
-                        'status' => $meta['status'],
+                        'shop_id'            => $shopId,
+                        'shift_template_id'  => $meta['template_id'] ?? null,
+                        'operator_id'        => $operator->id,
+                        'tanggal'            => $dateStr,
+                        'kode_shift'         => $code,
+                        'shift_ke'           => $meta['shift_ke'],
+                        'jam_mulai'          => $meta['jam_mulai'],
+                        'jam_selesai'        => $meta['jam_selesai'],
+                        'durasi_jam'         => $durasiSnapshot,
+                        'grace_period_menit' => (int) ($meta['grace_period_menit'] ?? 0),
+                        'status'             => $meta['status'],
                     ]);
                 }
                 $savedCount++;
@@ -197,24 +216,43 @@ class ShiftScheduleController extends Controller
         $shiftConfig = $shop->getShiftConfig();
 
         if ($isShift) {
-            // Cabang bershift (Gumelar & Sumingkir)
-            $allowedShifts = array_keys($shiftConfig['shifts'] ?? [1 => [], 2 => []]);
+            // Cabang bershift (mendukung Master Shift dinamis / custom jam)
             $validated = $request->validate([
-                'shop_id'     => 'required|exists:shops,id',
-                'operator_id' => 'required|exists:operators,id',
-                'tanggal'     => 'required|date',
-                'shift_ke'    => ['required', 'integer', \Illuminate\Validation\Rule::in($allowedShifts)],
-                'status'      => 'nullable|in:dijadwalkan,hadir,alpha,izin,sakit,libur',
-                'keterangan'  => 'nullable|string|max:255',
-            ], [
-                'shift_ke.in' => 'Pilihan shift tidak valid untuk cabang ini (Hanya tersedia Shift 1, Shift 2, dan Long Shift).',
+                'shop_id'           => 'required|exists:shops,id',
+                'operator_id'       => 'required|exists:operators,id',
+                'tanggal'           => 'required|date',
+                'shift_template_id' => 'nullable|exists:shift_templates,id',
+                'shift_ke'          => 'nullable|integer|min:1|max:20',
+                'jam_mulai'         => 'nullable|date_format:H:i',
+                'jam_selesai'       => 'nullable|date_format:H:i',
+                'status'            => 'nullable|in:dijadwalkan,hadir,alpha,izin,sakit,libur,training',
+                'keterangan'        => 'nullable|string|max:255',
             ]);
 
-            $shiftKe    = (int) $validated['shift_ke'];
+            $tpl = !empty($validated['shift_template_id'])
+                ? \App\Models\ShiftTemplate::find($validated['shift_template_id'])
+                : null;
+
+            $shiftKe = (int) ($tpl?->shift_ke ?? $validated['shift_ke'] ?? 1);
             $configItem = $shiftConfig['shifts'][$shiftKe] ?? null;
-            $jamMulai   = $configItem['jam_mulai'] ?? null;
-            $jamSelesai = $configItem['jam_selesai'] ?? null;
-            $status     = $validated['status'] ?? 'dijadwalkan';
+
+            if (!$tpl && \Illuminate\Support\Facades\Schema::hasTable('shift_templates')) {
+                $tpl = \App\Models\ShiftTemplate::active()
+                    ->forShop((int) $shop->id)
+                    ->where('shift_ke', $shiftKe)
+                    ->whereRaw("UPPER(kode) <> 'T'")
+                    ->orderBy('urutan')
+                    ->first();
+            }
+
+            $kodeShift  = $tpl ? strtoupper($tpl->kode) : ($configItem['kode'] ?? ($shiftKe === 3 ? 'L' : ($shiftKe === 2 ? 'S' : ($shiftKe === 4 ? 'S4' : ($shiftKe === 5 ? 'S5' : 'P')))));
+            $jamMulai   = !empty($validated['jam_mulai']) ? ($validated['jam_mulai'] . ':00') : ($tpl?->jam_mulai ?? $configItem['jam_mulai'] ?? null);
+            $jamSelesai = !empty($validated['jam_selesai']) ? ($validated['jam_selesai'] . ':00') : ($tpl?->jam_selesai ?? $configItem['jam_selesai'] ?? null);
+            $durasiJam  = ($jamMulai && $jamSelesai)
+                ? \App\Models\ShiftTemplate::calculateDurationHours($jamMulai, $jamSelesai)
+                : ($tpl?->durasi_jam ?? $configItem['durasi_jam'] ?? 8.0);
+            $graceMenit = (int) ($tpl?->grace_period_menit ?? $configItem['grace_period_menit'] ?? 0);
+            $status     = $validated['status'] ?? ($kodeShift === 'T' ? 'training' : 'dijadwalkan');
 
             // Cek apakah slot sudah ada
             $existing = ShiftSchedule::where('operator_id', $validated['operator_id'])
@@ -224,23 +262,31 @@ class ShiftScheduleController extends Controller
 
             if ($existing) {
                 $existing->update([
-                    'status'      => $status,
-                    'jam_mulai'   => $jamMulai,
-                    'jam_selesai' => $jamSelesai,
-                    'keterangan'  => $validated['keterangan'] ?? $existing->keterangan,
+                    'shift_template_id'  => $tpl?->id ?? $existing->shift_template_id,
+                    'kode_shift'         => $kodeShift,
+                    'status'             => $status,
+                    'jam_mulai'          => $jamMulai,
+                    'jam_selesai'        => $jamSelesai,
+                    'durasi_jam'         => $durasiJam,
+                    'grace_period_menit' => $graceMenit,
+                    'keterangan'         => $validated['keterangan'] ?? $existing->keterangan,
                 ]);
-                return back()->with('success', "Jadwal Shift {$shiftKe} untuk tanggal " . Carbon::parse($validated['tanggal'])->translatedFormat('d M Y') . " berhasil diperbarui.");
+                return back()->with('success', "Jadwal {$kodeShift} untuk tanggal " . Carbon::parse($validated['tanggal'])->translatedFormat('d M Y') . " berhasil diperbarui.");
             }
 
             ShiftSchedule::create([
-                'shop_id'     => $validated['shop_id'],
-                'operator_id' => $validated['operator_id'],
-                'tanggal'     => $validated['tanggal'],
-                'shift_ke'    => $shiftKe,
-                'jam_mulai'   => $jamMulai,
-                'jam_selesai' => $jamSelesai,
-                'status'      => $status,
-                'keterangan'  => $validated['keterangan'] ?? null,
+                'shop_id'            => $validated['shop_id'],
+                'shift_template_id'  => $tpl?->id,
+                'operator_id'        => $validated['operator_id'],
+                'tanggal'            => $validated['tanggal'],
+                'kode_shift'         => $kodeShift,
+                'shift_ke'           => $shiftKe,
+                'jam_mulai'          => $jamMulai,
+                'jam_selesai'        => $jamSelesai,
+                'durasi_jam'         => $durasiJam,
+                'grace_period_menit' => $graceMenit,
+                'status'             => $status,
+                'keterangan'         => $validated['keterangan'] ?? null,
             ]);
 
             return back()->with('success', 'Jadwal shift berhasil ditambahkan.');
@@ -311,12 +357,10 @@ class ShiftScheduleController extends Controller
             'shop_id'      => 'required|exists:shops,id',
             'operator_id'  => 'required|exists:operators,id',
             'bulan'        => 'required|date_format:Y-m',
-            'shift_ke'     => ['nullable', 'integer', \Illuminate\Validation\Rule::in($allowedShifts)],
+            'shift_ke'     => ['nullable', 'integer', 'min:1', 'max:20'],
             'pola'         => 'nullable|string|in:fixed,2p_2s_1l,full_pagi,full_siang,full_long',
             'hari_libur'   => 'nullable|array',
             'hari_libur.*' => 'date',
-        ], [
-            'shift_ke.in' => 'Nomor shift tidak valid untuk cabang ini.',
         ]);
 
         [$year, $month] = explode('-', $validated['bulan']);
@@ -367,15 +411,22 @@ class ShiftScheduleController extends Controller
                 $configItem = $shiftConfig['shifts'][$shiftToAssign] ?? null;
                 $jamMulai   = $configItem['jam_mulai'] ?? null;
                 $jamSelesai = $configItem['jam_selesai'] ?? null;
+                $durasiJam  = ($jamMulai && $jamSelesai)
+                    ? \App\Models\ShiftTemplate::calculateDurationHours($jamMulai, $jamSelesai)
+                    : ($configItem['durasi_jam'] ?? null);
 
                 ShiftSchedule::create([
-                    'shop_id'     => $validated['shop_id'],
-                    'operator_id' => $validated['operator_id'],
-                    'tanggal'     => $date,
-                    'shift_ke'    => $shiftToAssign,
-                    'jam_mulai'   => $jamMulai,
-                    'jam_selesai' => $jamSelesai,
-                    'status'      => 'dijadwalkan',
+                    'shop_id'            => $validated['shop_id'],
+                    'shift_template_id'  => $configItem['template_id'] ?? null,
+                    'operator_id'        => $validated['operator_id'],
+                    'tanggal'            => $date,
+                    'kode_shift'         => $configItem['kode'] ?? null,
+                    'shift_ke'           => $shiftToAssign,
+                    'jam_mulai'          => $jamMulai,
+                    'jam_selesai'        => $jamSelesai,
+                    'durasi_jam'         => $durasiJam,
+                    'grace_period_menit' => (int) ($configItem['grace_period_menit'] ?? 0),
+                    'status'             => 'dijadwalkan',
                 ]);
                 $created++;
             } else {
@@ -387,20 +438,92 @@ class ShiftScheduleController extends Controller
     }
 
     /**
-     * Update status shift (izin/sakit/alpha) atau keterangan.
+     * Update status shift atau input/verifikasi absen manual oleh Superadmin/Admin Cabang.
      */
     public function update(Request $request, ShiftSchedule $shiftSchedule)
     {
         $this->abortIfInvestor('Investor hanya memiliki akses lihat (read-only) pada jadwal shift.');
+        if (Auth::user()->role === 'operator') {
+            abort(403, 'Hanya Super Admin atau Admin Cabang yang dapat mengubah jadwal/absen manual.');
+        }
+        if (Auth::user()->role === 'admin') {
+            $this->ensureAdminOwnsShop((int) $shiftSchedule->shop_id);
+        }
         self::ensureShiftScheduleSchema();
+
+        $isManualAdmin = $request->boolean('is_manual_admin');
         $validated = $request->validate([
-            'status'     => 'required|in:dijadwalkan,hadir,alpha,izin,sakit,libur',
-            'keterangan' => 'nullable|string|max:255',
+            'status'           => 'required|in:dijadwalkan,hadir,alpha,izin,sakit,libur,training',
+            'keterangan'       => $isManualAdmin ? 'required|string|max:255' : 'nullable|string|max:255',
+            'jam_masuk_manual' => 'nullable|date_format:H:i',
+            'foto_bukti'       => 'nullable|image|mimes:jpeg,png,jpg|max:4096',
+        ], [
+            'keterangan.required' => 'Alasan / catatan wajib diisi saat melakukan absen manual Admin.',
         ]);
 
-        $shiftSchedule->update($validated);
+        $payload = [
+            'status'     => $validated['status'],
+            'keterangan' => $validated['keterangan'] ?? null,
+        ];
 
-        return back()->with('success', 'Status jadwal berhasil diperbarui.');
+        if ($isManualAdmin) {
+            $payload['presensi_status'] = $validated['status'];
+            $payload['presensi_catatan'] = $validated['keterangan'];
+
+            if (!empty($validated['jam_masuk_manual'])) {
+                $dateStr = $shiftSchedule->tanggal ? $shiftSchedule->tanggal->format('Y-m-d') : now()->format('Y-m-d');
+                $payload['presensi_at'] = Carbon::createFromFormat('Y-m-d H:i', "{$dateStr} {$validated['jam_masuk_manual']}", 'Asia/Jakarta')->utc();
+            } elseif (!$shiftSchedule->presensi_at && in_array($validated['status'], ['hadir', 'training', 'izin'], true)) {
+                $payload['presensi_at'] = now();
+            }
+
+            if ($request->hasFile('foto_bukti')) {
+                if ($shiftSchedule->foto_bukti) {
+                    \Illuminate\Support\Facades\Storage::disk('public')->delete($shiftSchedule->foto_bukti);
+                }
+                $payload['foto_bukti'] = $request->file('foto_bukti')->store('presensi_bukti', 'public');
+            }
+
+            if (Schema::hasColumn('shift_schedules', 'is_manual_admin')) {
+                $payload['is_manual_admin'] = true;
+                $payload['manual_input_by'] = Auth::id();
+                $payload['manual_input_at'] = now();
+            }
+            if (Schema::hasColumn('shift_schedules', 'location_validation_status') && empty($shiftSchedule->location_validation_status)) {
+                $payload['location_validation_status'] = 'manual_admin_override';
+            }
+
+            if (Schema::hasColumn('shift_schedules', 'late_minutes')) {
+                $actualAt = isset($payload['presensi_at'])
+                    ? Carbon::parse($payload['presensi_at'])
+                    : $shiftSchedule->presensi_at;
+                if ($actualAt && $shiftSchedule->jam_mulai && in_array($validated['status'], ['hadir', 'training'], true)) {
+                    $payload['late_minutes'] = \App\Models\ShiftTemplate::computeLateMinutes(
+                        $shiftSchedule->tanggal ? $shiftSchedule->tanggal->format('Y-m-d') : now()->format('Y-m-d'),
+                        $shiftSchedule->jam_mulai,
+                        $actualAt,
+                        (int) ($shiftSchedule->grace_period_menit ?? 0),
+                        $shiftSchedule->jam_selesai
+                    );
+                } else {
+                    $payload['late_minutes'] = 0;
+                }
+            }
+        }
+
+        $shiftSchedule->update($payload);
+
+        if ($isManualAdmin && class_exists(\App\Models\AuditLog::class) && Schema::hasTable('audit_logs')) {
+            \App\Models\AuditLog::log(
+                action: 'MANUAL_ADMIN_PRESENSI',
+                modelType: 'ShiftSchedule',
+                modelId: $shiftSchedule->id,
+                description: "Absen manual admin ({$validated['status']}) untuk operator #{$shiftSchedule->operator_id}: {$validated['keterangan']}",
+                shopId: (int) $shiftSchedule->shop_id
+            );
+        }
+
+        return back()->with('success', $isManualAdmin ? 'Absen manual Admin berhasil disimpan.' : 'Status jadwal berhasil diperbarui.');
     }
 
     /**
@@ -603,19 +726,58 @@ class ShiftScheduleController extends Controller
         try {
             $driver = DB::getDriverName();
 
+            if (!Schema::hasTable('shift_templates')) {
+                Schema::create('shift_templates', function ($table) {
+                    $table->id();
+                    $table->unsignedBigInteger('shop_id')->nullable();
+                    $table->unsignedTinyInteger('shift_ke')->nullable();
+                    $table->string('kode', 20);
+                    $table->string('nama', 100);
+                    $table->time('jam_mulai');
+                    $table->time('jam_selesai');
+                    $table->decimal('durasi_jam', 5, 2);
+                    $table->unsignedSmallInteger('grace_period_menit')->default(0);
+                    $table->string('warna', 30)->default('#15803d');
+                    $table->unsignedSmallInteger('urutan')->default(1);
+                    $table->boolean('is_active')->default(true);
+                    $table->timestamps();
+                });
+            }
+
+            \App\Models\ShiftTemplate::ensureDefaults();
+
             if (Schema::hasTable('shift_schedules')) {
                 $schedCols = array_flip(Schema::getColumnListing('shift_schedules'));
-                $neededCols = ['jam_mulai', 'jam_selesai', 'kode_shift', 'presensi_status', 'foto_bukti', 'presensi_at', 'presensi_lat', 'presensi_lng', 'presensi_distance_m', 'presensi_catatan'];
+                $neededCols = [
+                    'shift_template_id', 'jam_mulai', 'jam_selesai', 'durasi_jam', 'grace_period_menit',
+                    'kode_shift', 'presensi_status',
+                    'foto_bukti', 'presensi_at', 'late_minutes', 'presensi_lat', 'presensi_lng',
+                    'presensi_distance_m', 'presensi_catatan',
+                    'gps_accuracy', 'gps_sample_count', 'gps_captured_at', 'location_validation_status',
+                    'is_manual_admin', 'manual_input_by', 'manual_input_at',
+                ];
                 if (count(array_diff($neededCols, array_keys($schedCols))) > 0) {
                     Schema::table('shift_schedules', function ($table) use ($schedCols) {
+                        if (!isset($schedCols['shift_template_id'])) {
+                            $table->unsignedBigInteger('shift_template_id')->nullable();
+                        }
                         if (!isset($schedCols['jam_mulai'])) {
                             $table->time('jam_mulai')->nullable()->after('shift_ke');
                         }
                         if (!isset($schedCols['jam_selesai'])) {
                             $table->time('jam_selesai')->nullable()->after('jam_mulai');
                         }
+                        if (!isset($schedCols['durasi_jam'])) {
+                            $table->decimal('durasi_jam', 5, 2)->nullable();
+                        }
+                        if (!isset($schedCols['grace_period_menit'])) {
+                            $table->unsignedSmallInteger('grace_period_menit')->default(0);
+                        }
                         if (!isset($schedCols['kode_shift'])) {
-                            $table->string('kode_shift', 5)->nullable();
+                            $table->string('kode_shift', 20)->nullable();
+                        }
+                        if (!isset($schedCols['late_minutes'])) {
+                            $table->unsignedInteger('late_minutes')->default(0);
                         }
                         if (!isset($schedCols['presensi_status'])) {
                             $table->string('presensi_status', 30)->nullable();
@@ -637,6 +799,27 @@ class ShiftScheduleController extends Controller
                         }
                         if (!isset($schedCols['presensi_catatan'])) {
                             $table->text('presensi_catatan')->nullable();
+                        }
+                        if (!isset($schedCols['gps_accuracy'])) {
+                            $table->decimal('gps_accuracy', 8, 2)->nullable();
+                        }
+                        if (!isset($schedCols['gps_sample_count'])) {
+                            $table->unsignedSmallInteger('gps_sample_count')->nullable();
+                        }
+                        if (!isset($schedCols['gps_captured_at'])) {
+                            $table->timestamp('gps_captured_at')->nullable();
+                        }
+                        if (!isset($schedCols['location_validation_status'])) {
+                            $table->string('location_validation_status', 40)->nullable();
+                        }
+                        if (!isset($schedCols['is_manual_admin'])) {
+                            $table->boolean('is_manual_admin')->default(false);
+                        }
+                        if (!isset($schedCols['manual_input_by'])) {
+                            $table->unsignedBigInteger('manual_input_by')->nullable();
+                        }
+                        if (!isset($schedCols['manual_input_at'])) {
+                            $table->timestamp('manual_input_at')->nullable();
                         }
                     });
                 }

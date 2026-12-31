@@ -227,6 +227,9 @@
       @csrf
       <input type="hidden" name="latitude" id="op-gps-lat" value="{{ old('latitude') }}">
       <input type="hidden" name="longitude" id="op-gps-lng" value="{{ old('longitude') }}">
+      <input type="hidden" name="accuracy" id="op-gps-acc" value="{{ old('accuracy') }}">
+      <input type="hidden" name="samples" id="op-gps-samples" value="{{ old('samples', 0) }}">
+      <input type="hidden" name="timestamp" id="op-gps-ts" value="{{ old('timestamp') }}">
 
       <div class="row">
         <div class="col-md-4 mb-3">
@@ -257,12 +260,43 @@
           <input type="text" name="catatan" class="form-control" value="{{ old('catatan') }}" placeholder="Contoh: Shift pagi siap bertugas / surat izin sakit" style="min-height: 44px; border-radius: 8px;">
         </div>
         <div class="col-md-5 mb-3">
-          <div id="op-gps-box" class="p-2 px-3 rounded border" style="background: #f8fafc; font-size: 12px;">
-            <div class="d-flex align-items-center justify-content-between">
-              <strong id="op-gps-status"><i class="fas fa-spinner fa-spin mr-1"></i> Mengambil lokasi GPS...</strong>
-              <button type="button" class="btn btn-xs btn-outline-primary py-0 px-2" onclick="refreshOperatorGps()">Refresh GPS</button>
+          <div id="op-gps-box" class="p-3 rounded border" style="background: #f8fafc; font-size: 12px; border-color: #cbd5e1 !important;">
+            <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 6px;">
+              <strong id="op-gps-status"><i class="fas fa-spinner fa-spin mr-1 text-primary"></i> Mengambil lokasi GPS Anda...</strong>
+              <button type="button" id="op-btn-retry-gps" class="btn btn-xs btn-outline-primary font-weight-bold py-1 px-2" onclick="refreshOperatorGps()">
+                <i class="fas fa-sync-alt mr-1"></i> Ulangi GPS
+              </button>
             </div>
-            <div id="op-gps-detail" class="text-muted mt-1">Pastikan izin lokasi (GPS) aktif di browser.</div>
+            <div class="progress mt-2" style="height: 6px; border-radius: 999px; background: #e2e8f0;">
+              <div id="op-gps-progress" class="progress-bar bg-primary" role="progressbar" style="width: 0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+            </div>
+            <div class="d-flex flex-wrap align-items-center justify-content-between mt-2" style="gap: 6px; font-size: 11.5px;">
+              <span>Sampel Valid: <strong id="op-gps-sample-count">0 / {{ (int) config('presensi.min_samples', 3) }}</strong></span>
+              <span>Akurasi: <strong id="op-gps-acc-badge" class="badge badge-secondary">-</strong></span>
+              <span>Jarak: <strong id="op-gps-distance">-</strong> / {{ $shopRad }} m</span>
+            </div>
+            <div id="op-gps-detail" class="text-muted mt-1" style="font-size: 11.5px;">Pastikan GPS &amp; Akurasi Tinggi aktif di perangkat (Android/iPhone).</div>
+            <div id="op-gps-fallback-note" class="mt-1 text-warning d-none" style="font-size: 11px; line-height: 1.35;">
+              <i class="fas fa-info-circle mr-1"></i> Jika sinyal GPS sulit stabil di dalam ruangan, bergeraklah ke area terbuka atau hubungi Admin untuk verifikasi manual jadwal.
+            </div>
+            @php
+              $showGpsDebug = request()->boolean('debug_gps') || in_array(Auth::user()->role, ['super-admin', 'super_admin', 'superadmin', 'admin'], true);
+            @endphp
+            @if($showGpsDebug)
+              <div id="op-gps-diagnostic" class="mt-2 pt-2 border-top" style="font-size: 11px; color: #334155;">
+                <div class="font-weight-bold text-primary mb-1"><i class="fas fa-stethoscope mr-1"></i> Diagnostik GPS (Admin / Developer)</div>
+                <div class="row no-gutters" style="row-gap: 2px;">
+                  <div class="col-6">Lat User: <code id="diag-user-lat">-</code></div>
+                  <div class="col-6">Lng User: <code id="diag-user-lng">-</code></div>
+                  <div class="col-6">Lat Toko: <code>{{ $shopLat !== null ? number_format((float) $shopLat, 7, '.', '') : '-' }}</code></div>
+                  <div class="col-6">Lng Toko: <code>{{ $shopLng !== null ? number_format((float) $shopLng, 7, '.', '') : '-' }}</code></div>
+                  <div class="col-6">Akurasi: <code id="diag-acc">-</code></div>
+                  <div class="col-6">Jarak Lurus: <code id="diag-dist">-</code></div>
+                  <div class="col-6">Sampel Valid: <code id="diag-samples">0 / {{ (int) config('presensi.min_samples', 3) }}</code></div>
+                  <div class="col-6">Waktu Sampel: <code id="diag-time">-</code></div>
+                </div>
+              </div>
+            @endif
           </div>
         </div>
       </div>
@@ -360,10 +394,25 @@
   const shopLat = @json($shopLat);
   const shopLng = @json($shopLng);
   const shopRad = @json($shopRad);
-  let lastDist = null;
+
+  const GPS_CFG = {
+    enableHighAccuracy: true,
+    timeout: 15000,
+    maximumAge: 0,
+    targetAccuracyM: @json((int) config('presensi.target_accuracy_m', 20)),
+    maxAccuracyM: @json((int) config('presensi.max_accuracy_m', 30)),
+    minSamples: @json((int) config('presensi.min_samples', 3)),
+    maxSampleAgeMs: @json((int) config('presensi.max_sample_age_ms', 10000)),
+    maxSpreadM: @json((int) config('presensi.max_spread_m', 25))
+  };
+
   let gpsWatchId = null;
-  let bestAccuracy = Infinity;
-  let bestFix = null;
+  let acquisitionTimeoutId = null;
+  let acquisitionStartedAt = 0;
+  let validSamples = [];
+  let consecutiveJumps = 0;
+  let lockedFix = null; // { lat, lng, accuracy, samples, timestamp, distance }
+  let lastRawReading = null;
 
   function haversineMeters(lat1, lon1, lat2, lon2) {
     const R = 6371000;
@@ -376,80 +425,320 @@
     return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
   }
 
+  function median(values) {
+    if (!values.length) return 0;
+    const sorted = [...values].sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  }
+
+  function classifyAccuracy(acc) {
+    if (!Number.isFinite(acc) || acc <= 0) return { label: 'Tidak Valid', cls: 'badge-danger' };
+    if (acc <= 10) return { label: 'Excellent (±' + Math.round(acc) + ' m)', cls: 'badge-success' };
+    if (acc <= 20) return { label: 'Good (±' + Math.round(acc) + ' m)', cls: 'badge-success' };
+    if (acc <= 30) return { label: 'Moderate (±' + Math.round(acc) + ' m)', cls: 'badge-warning' };
+    if (acc <= 50) return { label: 'Poor (±' + Math.round(acc) + ' m)', cls: 'badge-danger' };
+    return { label: 'Very Poor (±' + Math.round(acc) + ' m)', cls: 'badge-danger' };
+  }
+
+  function stopWatch() {
+    if (acquisitionTimeoutId !== null) {
+      clearTimeout(acquisitionTimeoutId);
+      acquisitionTimeoutId = null;
+    }
+    if (gpsWatchId !== null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(gpsWatchId);
+      gpsWatchId = null;
+    }
+  }
+
+  function updateDiagnostic(lat, lng, acc, dist, samplesCount, ts) {
+    const elLat = document.getElementById('diag-user-lat');
+    if (!elLat) return;
+    elLat.textContent = Number.isFinite(lat) ? lat.toFixed(7) : '-';
+    document.getElementById('diag-user-lng').textContent = Number.isFinite(lng) ? lng.toFixed(7) : '-';
+    document.getElementById('diag-acc').textContent = Number.isFinite(acc) ? ('±' + Math.round(acc) + ' m') : '-';
+    document.getElementById('diag-dist').textContent = (dist !== null && Number.isFinite(dist)) ? (dist + ' m') : '-';
+    document.getElementById('diag-samples').textContent = samplesCount + ' / ' + GPS_CFG.minSamples;
+    document.getElementById('diag-time').textContent = ts ? new Date(ts).toLocaleTimeString('id-ID') : '-';
+  }
+
   function updateRadiusGuard() {
     const statusSel = document.getElementById('op-presensi-status');
     const submitBtn = document.getElementById('op-btn-submit-presensi');
     const needRadius = statusSel && (statusSel.value === 'hadir' || statusSel.value === 'lembur');
     if (!submitBtn) return;
-    if (needRadius && shopHasCoords && lastDist !== null && lastDist > shopRad) {
-      submitBtn.disabled = true;
-      submitBtn.title = 'Anda berada di luar radius ' + shopRad + ' meter dari Pertashop.';
+
+    if (!lockedFix) {
+      // Jangan izinkan kirim presensi sebelum akuisisi GPS selesai (untuk hadir/lembur, atau jika belum ada koordinat sama sekali)
+      if (needRadius || !lastRawReading) {
+        submitBtn.disabled = true;
+        submitBtn.title = 'Menunggu pengambilan sampel GPS yang stabil (' + validSamples.length + '/' + GPS_CFG.minSamples + ').';
+        return;
+      }
+      // Untuk izin/training, izinkan fallback ke bacaan terakhir jika GPS sudah terbaca
+      submitBtn.disabled = false;
+      submitBtn.title = '';
+      return;
+    }
+
+    if (needRadius && shopHasCoords) {
+      const withinConservative = (lockedFix.distance + lockedFix.accuracy) <= shopRad;
+      submitBtn.disabled = !withinConservative;
+      submitBtn.title = withinConservative
+        ? ''
+        : 'Lokasi di luar radius ' + shopRad + ' m atau akurasi belum memenuhi batas aman.';
     } else {
       submitBtn.disabled = false;
       submitBtn.title = '';
     }
   }
 
-  function applyGpsPosition(lat, lng, accuracy) {
+  function renderTelemetry(acc, dist, isLocked) {
+    const sampleEl = document.getElementById('op-gps-sample-count');
+    const progEl = document.getElementById('op-gps-progress');
+    const accBadgeEl = document.getElementById('op-gps-acc-badge');
+    const distEl = document.getElementById('op-gps-distance');
+
+    const count = Math.min(validSamples.length, GPS_CFG.minSamples);
+    if (sampleEl) sampleEl.textContent = count + ' / ' + GPS_CFG.minSamples;
+    if (progEl) {
+      const pct = GPS_CFG.minSamples > 0 ? Math.round((count / GPS_CFG.minSamples) * 100) : 0;
+      progEl.style.width = Math.min(100, pct) + '%';
+      progEl.className = 'progress-bar ' + (isLocked ? 'bg-success' : 'bg-primary');
+    }
+    if (accBadgeEl) {
+      const cls = classifyAccuracy(acc);
+      accBadgeEl.className = 'badge ' + cls.cls;
+      accBadgeEl.textContent = cls.label;
+    }
+    if (distEl) {
+      distEl.textContent = (dist !== null && Number.isFinite(dist)) ? (dist + ' m') : '-';
+    }
+  }
+
+  function syncHiddenInputs(fix) {
+    document.getElementById('op-gps-lat').value = fix.lat.toFixed(7);
+    document.getElementById('op-gps-lng').value = fix.lng.toFixed(7);
+    document.getElementById('op-gps-acc').value = fix.accuracy.toFixed(2);
+    document.getElementById('op-gps-samples').value = String(fix.samples);
+    document.getElementById('op-gps-ts').value = String(fix.timestamp);
+  }
+
+  function finalizeLockedFix() {
+    const medLat = median(validSamples.map(s => s.lat));
+    const medLng = median(validSamples.map(s => s.lng));
+    const medAcc = median(validSamples.map(s => s.accuracy));
+    const latestTs = Math.max(...validSamples.map(s => s.timestamp));
+
+    // Evaluasi sebaran koordinat terhadap median (<= maxSpreadM)
+    const maxSpread = Math.max(...validSamples.map(s => haversineMeters(s.lat, s.lng, medLat, medLng)));
+    if (maxSpread > GPS_CFG.maxSpreadM) {
+      // Buang sampel terjauh dan lanjutkan akuisisi
+      validSamples.sort((a, b) => haversineMeters(a.lat, a.lng, medLat, medLng) - haversineMeters(b.lat, b.lng, medLat, medLng));
+      validSamples.pop();
+      document.getElementById('op-gps-status').innerHTML = '<i class="fas fa-spinner fa-spin mr-1 text-warning"></i> Menstabilkan koordinat GPS...';
+      document.getElementById('op-gps-detail').textContent = 'Terdeteksi lonjakan koordinat (' + maxSpread + ' m). Mengambil sampel ulang agar akurat...';
+      renderTelemetry(medAcc, null, false);
+      return false;
+    }
+
+    const dist = shopHasCoords ? haversineMeters(medLat, medLng, Number(shopLat), Number(shopLng)) : null;
+    lockedFix = {
+      lat: medLat,
+      lng: medLng,
+      accuracy: medAcc,
+      samples: validSamples.length,
+      timestamp: latestTs,
+      distance: dist
+    };
+
+    syncHiddenInputs(lockedFix);
+    stopWatch();
+    renderTelemetry(medAcc, dist, true);
+    updateDiagnostic(medLat, medLng, medAcc, dist, validSamples.length, latestTs);
+
     const statusEl = document.getElementById('op-gps-status');
     const detailEl = document.getElementById('op-gps-detail');
-    document.getElementById('op-gps-lat').value = lat.toFixed(7);
-    document.getElementById('op-gps-lng').value = lng.toFixed(7);
-
-    const accRounded = Number.isFinite(accuracy) ? Math.round(accuracy) : null;
-    const accText = accRounded !== null ? (' | Akurasi GPS: ±' + accRounded + ' m') : '';
+    const fallbackEl = document.getElementById('op-gps-fallback-note');
+    const accRounded = Math.round(medAcc);
 
     if (shopHasCoords) {
-      lastDist = haversineMeters(lat, lng, Number(shopLat), Number(shopLng));
-      const ok = lastDist <= shopRad;
-      statusEl.innerHTML = ok
-        ? '<span class="text-success"><i class="fas fa-check-circle mr-1"></i> Dalam Radius (' + lastDist + ' m)</span>'
-        : '<span class="text-danger"><i class="fas fa-times-circle mr-1"></i> Di Luar Radius (' + lastDist + ' m &gt; ' + shopRad + ' m)' + (accRounded && accRounded > 50 ? ' — Mengunci GPS...' : '') + '</span>';
-      detailEl.textContent = 'Koordinat Anda: ' + lat.toFixed(6) + ', ' + lng.toFixed(6) + accText;
+      const withinCenter = dist <= shopRad;
+      const withinConservative = (dist + medAcc) <= shopRad;
+      if (withinConservative) {
+        statusEl.innerHTML = '<span class="text-success"><i class="fas fa-check-circle mr-1"></i> Lokasi berhasil dikunci &mdash; Di dalam area presensi (' + dist + ' m)</span>';
+        detailEl.textContent = 'Koordinat stabil (' + medLat.toFixed(6) + ', ' + medLng.toFixed(6) + ') dengan akurasi ±' + accRounded + ' m.';
+        fallbackEl?.classList.add('d-none');
+      } else if (withinCenter) {
+        statusEl.innerHTML = '<span class="text-warning"><i class="fas fa-exclamation-triangle mr-1"></i> Dekat batas radius &mdash; perlu akurasi lebih baik</span>';
+        detailEl.textContent = 'Jarak ' + dist + ' m + ketidakpastian ±' + accRounded + ' m melebihi ' + shopRad + ' m. Tekan Ulangi GPS di area terbuka.';
+        fallbackEl?.classList.remove('d-none');
+      } else {
+        statusEl.innerHTML = '<span class="text-danger"><i class="fas fa-times-circle mr-1"></i> Anda berada di luar area presensi (' + dist + ' m &gt; ' + shopRad + ' m)</span>';
+        detailEl.textContent = 'Koordinat: ' + medLat.toFixed(6) + ', ' + medLng.toFixed(6) + ' (akurasi ±' + accRounded + ' m). Mendekat ke Pertashop lalu tekan Ulangi GPS.';
+        fallbackEl?.classList.remove('d-none');
+      }
     } else {
-      statusEl.innerHTML = '<span class="text-warning"><i class="fas fa-exclamation-triangle mr-1"></i> GPS Terbaca (Titik Pertashop belum diset)</span>';
-      detailEl.textContent = 'Koordinat Anda: ' + lat.toFixed(6) + ', ' + lng.toFixed(6) + accText;
+      statusEl.innerHTML = '<span class="text-warning"><i class="fas fa-exclamation-triangle mr-1"></i> Lokasi berhasil dikunci (Titik Pertashop belum diset)</span>';
+      detailEl.textContent = 'Koordinat: ' + medLat.toFixed(6) + ', ' + medLng.toFixed(6) + ' (akurasi ±' + accRounded + ' m).';
     }
+
     updateRadiusGuard();
+    return true;
   }
 
   window.refreshOperatorGps = function() {
     const statusEl = document.getElementById('op-gps-status');
     const detailEl = document.getElementById('op-gps-detail');
+    const fallbackEl = document.getElementById('op-gps-fallback-note');
+
     if (!navigator.geolocation) {
-      statusEl.innerHTML = '<span class="text-danger">Browser tidak mendukung GPS</span>';
+      statusEl.innerHTML = '<span class="text-danger"><i class="fas fa-times-circle mr-1"></i> Browser tidak mendukung GPS</span>';
+      detailEl.textContent = 'Gunakan browser Chrome (Android) atau Safari (iPhone) melalui HTTPS.';
+      updateRadiusGuard();
       return;
     }
 
-    if (gpsWatchId !== null) {
-      navigator.geolocation.clearWatch(gpsWatchId);
-      gpsWatchId = null;
-    }
-    bestAccuracy = Infinity;
-    bestFix = null;
+    stopWatch();
+    validSamples = [];
+    consecutiveJumps = 0;
+    lockedFix = null;
+    lastRawReading = null;
+    acquisitionStartedAt = Date.now();
+    updateDiagnostic(NaN, NaN, NaN, null, 0, null);
+    document.getElementById('op-gps-lat').value = '';
+    document.getElementById('op-gps-lng').value = '';
+    document.getElementById('op-gps-acc').value = '';
+    document.getElementById('op-gps-samples').value = '0';
+    document.getElementById('op-gps-ts').value = '';
 
-    statusEl.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Mengunci lokasi GPS real-time...';
-    detailEl.textContent = 'Pastikan GPS/Lokasi perangkat aktif. Sistem otomatis memilih sinyal paling akurat.';
+    renderTelemetry(NaN, null, false);
+    fallbackEl?.classList.add('d-none');
+    statusEl.innerHTML = '<i class="fas fa-spinner fa-spin mr-1 text-primary"></i> Mengambil lokasi GPS Anda...';
+    detailEl.textContent = 'Mengumpulkan ' + GPS_CFG.minSamples + ' sampel GPS akurat (target ≤ ' + GPS_CFG.targetAccuracyM + ' m, maks ' + GPS_CFG.maxAccuracyM + ' m)...';
+    updateRadiusGuard();
+
+    // Batas waktu keseluruhan akuisisi (30 detik) agar tidak berputar selamanya jika sinyal buruk terus masuk
+    acquisitionTimeoutId = setTimeout(function() {
+      if (!lockedFix) {
+        stopWatch();
+        statusEl.innerHTML = '<span class="text-danger"><i class="fas fa-clock mr-1"></i> Tidak dapat memperoleh lokasi yang stabil (batas waktu 15 detik). Silakan ulangi.</span>';
+        detailEl.textContent = lastRawReading
+          ? ('Akurasi terakhir ±' + Math.round(lastRawReading.accuracy) + ' m (batas maks ' + GPS_CFG.maxAccuracyM + ' m). Berpindah ke area terbuka lalu tekan Ulangi GPS.')
+          : 'Pastikan GPS & Akurasi Tinggi aktif lalu tekan Ulangi GPS.';
+        fallbackEl?.classList.remove('d-none');
+        updateRadiusGuard();
+      }
+    }, GPS_CFG.timeout);
 
     gpsWatchId = navigator.geolocation.watchPosition(function(pos) {
       const lat = pos.coords.latitude;
       const lng = pos.coords.longitude;
-      const acc = typeof pos.coords.accuracy === 'number' ? pos.coords.accuracy : 9999;
+      const acc = typeof pos.coords.accuracy === 'number' ? pos.coords.accuracy : NaN;
+      const ts = typeof pos.timestamp === 'number' && pos.timestamp > 0 ? pos.timestamp : Date.now();
+      const now = Date.now();
 
-      // Update jika akurasi lebih baik, atau sudah akurat (<= 30m) dan bergerak/terbaru
-      if (!bestFix || acc <= bestAccuracy || acc <= 30) {
-        bestAccuracy = Math.min(bestAccuracy, acc);
-        bestFix = { lat, lng, acc };
-        applyGpsPosition(lat, lng, acc);
+      // 1. Tolak koordinat tidak valid
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180 || (Math.abs(lat) < 0.0001 && Math.abs(lng) < 0.0001)) {
+        return;
       }
+      // 2. Tolak akurasi nol / tidak valid
+      if (!Number.isFinite(acc) || acc <= 0) {
+        return;
+      }
+      // 3. Tolak bacaan usang (cached/stale)
+      if ((now - ts) > GPS_CFG.maxSampleAgeMs || ts < (acquisitionStartedAt - 5000)) {
+        return;
+      }
+
+      lastRawReading = { lat, lng, accuracy: acc, timestamp: ts };
+      const rawDist = shopHasCoords ? haversineMeters(lat, lng, Number(shopLat), Number(shopLng)) : null;
+      updateDiagnostic(lat, lng, acc, rawDist, validSamples.length, ts);
+      // Untuk izin/training fallback jika perlu
+      if (!lockedFix) {
+        document.getElementById('op-gps-lat').value = lat.toFixed(7);
+        document.getElementById('op-gps-lng').value = lng.toFixed(7);
+        document.getElementById('op-gps-acc').value = acc.toFixed(2);
+        document.getElementById('op-gps-samples').value = String(Math.max(1, validSamples.length));
+        document.getElementById('op-gps-ts').value = String(ts);
+      }
+
+      // 4. Filter bacaan yang akurasinya melebihi ambang batas
+      if (acc > GPS_CFG.maxAccuracyM) {
+        statusEl.innerHTML = '<i class="fas fa-satellite-dish mr-1 text-warning"></i> Sinyal GPS belum cukup akurat (±' + Math.round(acc) + ' m)...';
+        detailEl.textContent = 'Menunggu sinyal ≤ ' + GPS_CFG.maxAccuracyM + ' m. Pastikan lokasi presisi/GPS aktif.';
+        renderTelemetry(acc, rawDist, false);
+        fallbackEl?.classList.remove('d-none');
+        updateRadiusGuard();
+        return;
+      }
+
+      // 5. Deteksi lonjakan ekstrem dibanding sampel valid sebelumnya
+      if (validSamples.length > 0) {
+        const prev = validSamples[validSamples.length - 1];
+        const jumpDist = haversineMeters(prev.lat, prev.lng, lat, lng);
+        if (jumpDist > GPS_CFG.maxSpreadM) {
+          consecutiveJumps++;
+          // Reset jika bacaan baru lebih akurat ATAU sudah terjadi 2 lonjakan beruntun agar tidak terkunci di sampel awal yang salah
+          if (acc < prev.accuracy || consecutiveJumps >= 2) {
+            validSamples = [{ lat, lng, accuracy: acc, timestamp: ts }];
+            consecutiveJumps = 0;
+          }
+          statusEl.innerHTML = '<i class="fas fa-spinner fa-spin mr-1 text-warning"></i> Menstabilkan koordinat GPS...';
+          detailEl.textContent = 'Menyaring lonjakan sinyal (' + jumpDist + ' m). Mengumpulkan sampel stabil...';
+          renderTelemetry(acc, rawDist, false);
+          return;
+        }
+      }
+
+      consecutiveJumps = 0;
+      validSamples.push({ lat, lng, accuracy: acc, timestamp: ts });
+      renderTelemetry(acc, rawDist, false);
+
+      if (validSamples.length < GPS_CFG.minSamples) {
+        statusEl.innerHTML = '<i class="fas fa-spinner fa-spin mr-1 text-primary"></i> Menstabilkan koordinat GPS (' + validSamples.length + '/' + GPS_CFG.minSamples + ')...';
+        detailEl.textContent = 'Akurasi terbaca ±' + Math.round(acc) + ' m. Tetap di posisi Anda sebentar...';
+        updateRadiusGuard();
+        return;
+      }
+
+      finalizeLockedFix();
     }, function(err) {
-      if (!bestFix) {
-        statusEl.innerHTML = '<span class="text-danger"><i class="fas fa-exclamation-circle mr-1"></i> GPS Gagal: ' + err.message + '</span>';
-        detailEl.textContent = 'Aktifkan izin lokasi & GPS Akurasi Tinggi di perangkat lalu klik Refresh GPS.';
+      stopWatch();
+      let msg = 'Tidak dapat memperoleh lokasi yang stabil. Silakan ulangi.';
+      let hint = 'Pastikan izin lokasi & GPS Akurasi Tinggi aktif lalu tekan Ulangi GPS.';
+      if (err && err.code === 1) {
+        msg = 'Izin lokasi diperlukan.';
+        hint = 'Izinkan akses Lokasi (Presisi / While Using App) di pengaturan browser Anda lalu tekan Ulangi GPS.';
+      } else if (err && err.code === 2) {
+        msg = 'Aktifkan layanan lokasi perangkat Anda.';
+        hint = 'Nyalakan GPS / Layanan Lokasi di HP Anda lalu tekan Ulangi GPS.';
+      } else if (err && err.code === 3) {
+        msg = 'Tidak dapat memperoleh lokasi yang stabil (timeout). Silakan ulangi.';
+        hint = 'Coba berpindah ke area lebih terbuka lalu tekan Ulangi GPS.';
       }
-    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+      statusEl.innerHTML = '<span class="text-danger"><i class="fas fa-exclamation-circle mr-1"></i> ' + msg + '</span>';
+      detailEl.textContent = hint;
+      fallbackEl?.classList.remove('d-none');
+      updateRadiusGuard();
+    }, {
+      enableHighAccuracy: GPS_CFG.enableHighAccuracy,
+      timeout: GPS_CFG.timeout,
+      maximumAge: GPS_CFG.maximumAge
+    });
   };
 
+  window.addEventListener('beforeunload', stopWatch);
+  document.getElementById('form-operator-presensi')?.addEventListener('submit', function(e) {
+    const statusSel = document.getElementById('op-presensi-status');
+    const needRadius = statusSel && (statusSel.value === 'hadir' || statusSel.value === 'lembur');
+    if (needRadius && lockedFix && (Date.now() - lockedFix.timestamp) > 90000) {
+      e.preventDefault();
+      alert('Data lokasi GPS sudah lebih dari 90 detik. Sistem akan mengambil ulang lokasi terbaru — silakan tunggu beberapa detik lalu kirim kembali.');
+      window.refreshOperatorGps();
+    }
+  });
   document.getElementById('op-presensi-status')?.addEventListener('change', updateRadiusGuard);
   document.getElementById('op-foto-bukti')?.addEventListener('change', function(e) {
     const f = e.target.files && e.target.files[0];

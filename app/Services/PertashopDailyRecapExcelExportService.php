@@ -94,7 +94,7 @@ class PertashopDailyRecapExcelExportService
             'R5' => 'CM', 'S5' => 'Volume (ℓ)',
             'Y5' => 'Ongkos Bongkar', 'Z5' => 'Biaya Transfer', 'AA5' => 'Fotocopy & ATK',
             'AB5' => 'Listrik', 'AC5' => 'Air Bersih', 'AD5' => 'Cashback', 'AE5' => 'Internet', 'AF5' => 'Lain-lain',
-            'AL5' => 'BRI', 'AM5' => 'QRIS BRI', 'AN5' => 'TRANSFER BY OPERATOR',
+            'AL5' => 'TRANSFER BY ADMIN', 'AM5' => 'QRIS', 'AN5' => 'TRANSFER BY OPERATOR',
             'AT5' => 'Status', 'AU5' => 'Liter',
             'AW5' => 'Operator 1', 'AX5' => 'Operator 2',
         ];
@@ -176,19 +176,19 @@ class PertashopDailyRecapExcelExportService
             $sheet->getStyle("V{$currentRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
             $sheet->getStyle("AT{$currentRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
-            // Volume (3 desimal)
-            $sheet->getStyle("D{$currentRow}:F{$currentRow}")->getNumberFormat()->setFormatCode('#,##0.000;[Red]-#,##0.000');
-            $sheet->getStyle("H{$currentRow}")->getNumberFormat()->setFormatCode('#,##0.000;[Red]-#,##0.000');
-            $sheet->getStyle("J{$currentRow}")->getNumberFormat()->setFormatCode('#,##0.000;[Red]-#,##0.000');
-            $sheet->getStyle("L{$currentRow}")->getNumberFormat()->setFormatCode('#,##0.000;[Red]-#,##0.000');
-            $sheet->getStyle("N{$currentRow}:Q{$currentRow}")->getNumberFormat()->setFormatCode('#,##0.000;[Red]-#,##0.000');
-            $sheet->getStyle("S{$currentRow}:T{$currentRow}")->getNumberFormat()->setFormatCode('#,##0.000;[Red]-#,##0.000');
-            $sheet->getStyle("W{$currentRow}")->getNumberFormat()->setFormatCode('#,##0.000;[Red]-#,##0.000');
-            $sheet->getStyle("AS{$currentRow}")->getNumberFormat()->setFormatCode('#,##0.000;[Red]-#,##0.000');
-            $sheet->getStyle("AU{$currentRow}:AV{$currentRow}")->getNumberFormat()->setFormatCode('#,##0.000;[Red]-#,##0.000');
+            // Volume (maks 3 desimal)
+            $sheet->getStyle("D{$currentRow}:F{$currentRow}")->getNumberFormat()->setFormatCode('#,##0.###;[Red]-#,##0.###');
+            $sheet->getStyle("H{$currentRow}")->getNumberFormat()->setFormatCode('#,##0.###;[Red]-#,##0.###');
+            $sheet->getStyle("J{$currentRow}")->getNumberFormat()->setFormatCode('#,##0.###;[Red]-#,##0.###');
+            $sheet->getStyle("L{$currentRow}")->getNumberFormat()->setFormatCode('#,##0.###;[Red]-#,##0.###');
+            $sheet->getStyle("N{$currentRow}:Q{$currentRow}")->getNumberFormat()->setFormatCode('#,##0.###;[Red]-#,##0.###');
+            $sheet->getStyle("S{$currentRow}:T{$currentRow}")->getNumberFormat()->setFormatCode('#,##0.###;[Red]-#,##0.###');
+            $sheet->getStyle("W{$currentRow}")->getNumberFormat()->setFormatCode('#,##0.###;[Red]-#,##0.###');
+            $sheet->getStyle("AS{$currentRow}")->getNumberFormat()->setFormatCode('#,##0.###;[Red]-#,##0.###');
+            $sheet->getStyle("AU{$currentRow}:AV{$currentRow}")->getNumberFormat()->setFormatCode('#,##0.###;[Red]-#,##0.###');
 
-            // CM (2 desimal)
-            $sheet->getStyle("R{$currentRow}")->getNumberFormat()->setFormatCode('0.00');
+            // CM (maks 3 desimal)
+            $sheet->getStyle("R{$currentRow}")->getNumberFormat()->setFormatCode('0.###');
 
             // Rupiah (integer / tanpa desimal)
             $rupiahCols = ['G', 'I', 'K', 'M', 'U', 'X', 'Y', 'Z', 'AA', 'AB', 'AC', 'AD', 'AE', 'AF', 'AG', 'AJ', 'AL', 'AM', 'AN', 'AO', 'AP', 'AW', 'AX', 'AY'];
@@ -263,13 +263,13 @@ class PertashopDailyRecapExcelExportService
         $sheet->getStyle("A{$totalRow}:AY{$totalRow}")->applyFromArray($totalStyle);
 
         // Formats for Total Row
-        $sheet->getStyle("F{$totalRow}")->getNumberFormat()->setFormatCode('#,##0.000;[Red]-#,##0.000');
-        $sheet->getStyle("H{$totalRow}")->getNumberFormat()->setFormatCode('#,##0.000;[Red]-#,##0.000');
-        $sheet->getStyle("J{$totalRow}")->getNumberFormat()->setFormatCode('#,##0.000;[Red]-#,##0.000');
-        $sheet->getStyle("L{$totalRow}")->getNumberFormat()->setFormatCode('#,##0.000;[Red]-#,##0.000');
-        $sheet->getStyle("O{$totalRow}:P{$totalRow}")->getNumberFormat()->setFormatCode('#,##0.000;[Red]-#,##0.000');
-        $sheet->getStyle("T{$totalRow}")->getNumberFormat()->setFormatCode('#,##0.000;[Red]-#,##0.000');
-        $sheet->getStyle("AU{$totalRow}:AV{$totalRow}")->getNumberFormat()->setFormatCode('#,##0.000;[Red]-#,##0.000');
+        $sheet->getStyle("F{$totalRow}")->getNumberFormat()->setFormatCode('#,##0.###;[Red]-#,##0.###');
+        $sheet->getStyle("H{$totalRow}")->getNumberFormat()->setFormatCode('#,##0.###;[Red]-#,##0.###');
+        $sheet->getStyle("J{$totalRow}")->getNumberFormat()->setFormatCode('#,##0.###;[Red]-#,##0.###');
+        $sheet->getStyle("L{$totalRow}")->getNumberFormat()->setFormatCode('#,##0.###;[Red]-#,##0.###');
+        $sheet->getStyle("O{$totalRow}:P{$totalRow}")->getNumberFormat()->setFormatCode('#,##0.###;[Red]-#,##0.###');
+        $sheet->getStyle("T{$totalRow}")->getNumberFormat()->setFormatCode('#,##0.###;[Red]-#,##0.###');
+        $sheet->getStyle("AU{$totalRow}:AV{$totalRow}")->getNumberFormat()->setFormatCode('#,##0.###;[Red]-#,##0.###');
 
         foreach (['G', 'I', 'K', 'M', 'U', 'X', 'Y', 'Z', 'AA', 'AB', 'AC', 'AD', 'AE', 'AF', 'AG', 'AJ', 'AL', 'AM', 'AN', 'AO', 'AP', 'AW', 'AY'] as $c) {
             $sheet->getStyle("{$c}{$totalRow}")->getNumberFormat()->setFormatCode('"Rp "#,##0;[Red]"Rp "-#,##0');
@@ -318,7 +318,7 @@ class PertashopDailyRecapExcelExportService
             $sheet->setCellValue("AR{$opRow}", 'Gaji ' . $opSal['operator_name']);
             $sheet->setCellValue("AV{$opRow}", $opSal['total_av']);
             $sheet->setCellValue("AW{$opRow}", $opSal['gaji']);
-            $sheet->getStyle("AV{$opRow}")->getNumberFormat()->setFormatCode('#,##0.000');
+            $sheet->getStyle("AV{$opRow}")->getNumberFormat()->setFormatCode('#,##0.###');
             $sheet->getStyle("AW{$opRow}")->getNumberFormat()->setFormatCode('"Rp "#,##0.00');
             $opRow++;
         }

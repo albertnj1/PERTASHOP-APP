@@ -20,7 +20,12 @@ class KolektanController extends Controller
         }
 
         if ($request->ajax()) {
-            $data = Kolektan::with('shop')->latest()->get();
+            $query = Kolektan::with('shop')->latest();
+            if (Auth::user()->role === 'admin') {
+                $adminShopIds = $this->getAdminShopIds();
+                $query->whereIn('shop_id', !empty($adminShopIds) ? $adminShopIds : [-1]);
+            }
+            $data = $query->get();
             return DataTables::of($data)
                 ->addIndexColumn()
                 ->addColumn('action', function ($row) {
@@ -43,7 +48,7 @@ class KolektanController extends Controller
         if (Auth::user()->role !== 'admin' && Auth::user()->role !== 'super-admin') {
             return redirect()->route('dashboard')->with('error', 'Anda tidak memiliki akses ke halaman ini.');
         }
-        $shops = Shop::all();
+        $shops = $this->getRoleScopedShops();
         return view('kolektan.create', compact('shops'));
     }
 
@@ -68,6 +73,10 @@ class KolektanController extends Controller
             'pin.max' => 'PIN harus 6 digit.',
         ]);
 
+        if (Auth::user()->role === 'admin') {
+            $this->ensureAdminOwnsShop((int) $validated['shop_id'], 'Admin Cabang hanya dapat menambah kolektan untuk Pertashop yang dikelolanya.');
+        }
+
         Kolektan::create($validated);
         return redirect()->route('kolektans.index')->with('success', 'Data Kolektan berhasil ditambahkan.');
     }
@@ -85,7 +94,10 @@ class KolektanController extends Controller
         if (Auth::user()->role !== 'admin' && Auth::user()->role !== 'super-admin') {
             return redirect()->route('dashboard')->with('error', 'Anda tidak memiliki akses ke halaman ini.');
         }
-        $shops = Shop::all();
+        if (Auth::user()->role === 'admin') {
+            $this->ensureAdminOwnsShop((int) $kolektan->shop_id, 'Anda tidak memiliki akses ke data kolektan cabang lain.');
+        }
+        $shops = $this->getRoleScopedShops();
         return view('kolektan.edit', compact('kolektan', 'shops'));
     }
 
@@ -110,6 +122,11 @@ class KolektanController extends Controller
             'pin.max' => 'PIN harus 6 digit.',
         ]);
 
+        if (Auth::user()->role === 'admin') {
+            $this->ensureAdminOwnsShop((int) $kolektan->shop_id, 'Anda tidak memiliki akses ke data kolektan cabang lain.');
+            $this->ensureAdminOwnsShop((int) $validated['shop_id'], 'Admin Cabang hanya dapat memindahkan kolektan ke Pertashop yang dikelolanya.');
+        }
+
         $kolektan->update($validated);
         return redirect()->route('kolektans.index')->with('success', 'Data Kolektan berhasil diubah.');
     }
@@ -117,12 +134,22 @@ class KolektanController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Kolektan $kolektan)
+    public function destroy(Request $request, Kolektan $kolektan)
     {
         if (Auth::user()->role !== 'admin' && Auth::user()->role !== 'super-admin') {
-            return response()->json(['message' => 'Anda tidak memiliki akses.'], 403);
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['message' => 'Anda tidak memiliki akses.'], 403);
+            }
+            abort(403, 'Anda tidak memiliki akses.');
+        }
+        if (Auth::user()->role === 'admin') {
+            $this->ensureAdminOwnsShop((int) $kolektan->shop_id, 'Anda tidak memiliki akses ke data kolektan cabang lain.');
         }
         $kolektan->delete();
-        return response()->json(['message' => 'Data Kolektan berhasil dihapus.']);
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json(['message' => 'Data Kolektan berhasil dihapus.']);
+        }
+
+        return redirect()->route('kolektans.index')->with('success', 'Data Kolektan berhasil dihapus.');
     }
 }

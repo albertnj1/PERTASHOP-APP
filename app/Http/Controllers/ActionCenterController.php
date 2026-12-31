@@ -24,6 +24,7 @@ class ActionCenterController extends Controller
     {
         $user = Auth::user();
         AuditLog::ensureSchema();
+        DailyReportController::ensureDailyReportSchema();
         $shopId = $this->resolveScopedShopId($request, $user);
 
         $shops = Shop::all();
@@ -63,11 +64,13 @@ class ActionCenterController extends Controller
         ShortfallSettlement::ensureSchema();
         $curMonth = (int) now()->month;
         $curYear = (int) now()->year;
-        $settlements = ShortfallSettlement::where('bulan', $curMonth)
-            ->where('tahun', $curYear)
-            ->when($shopId, fn($q) => $q->where('shop_id', $shopId))
-            ->get()
-            ->keyBy(fn($s) => $s->shop_id . '_' . $s->operator_id);
+        $settlements = Schema::hasTable('shortfall_settlements')
+            ? ShortfallSettlement::where('bulan', $curMonth)
+                ->where('tahun', $curYear)
+                ->when($shopId, fn($q) => $q->where('shop_id', $shopId))
+                ->get()
+                ->keyBy(fn($s) => $s->shop_id . '_' . $s->operator_id)
+            : collect();
 
         $operatorShortfalls = $shortfallReports
             ->filter(fn($dr) => !empty($dr->operator_id))
@@ -105,13 +108,16 @@ class ActionCenterController extends Controller
         $pendingLoans = $loanQuery->latest()->get();
 
         // 4b. Permintaan Edit Stik Akhir (Susulan Hujan)
-        $rainQuery = DailyReport::with(['shop', 'operator.user'])
-            ->where('is_rain_pending_stik', true)
-            ->whereNotNull('rain_edit_requested_at');
-        if ($shopId) {
-            $rainQuery->where('shop_id', $shopId);
+        $rainEditRequests = collect();
+        if (Schema::hasColumn('daily_reports', 'is_rain_pending_stik') && Schema::hasColumn('daily_reports', 'rain_edit_requested_at')) {
+            $rainQuery = DailyReport::with(['shop', 'operator.user'])
+                ->where('is_rain_pending_stik', true)
+                ->whereNotNull('rain_edit_requested_at');
+            if ($shopId) {
+                $rainQuery->where('shop_id', $shopId);
+            }
+            $rainEditRequests = $rainQuery->orderBy('rain_edit_requested_at', 'desc')->get();
         }
-        $rainEditRequests = $rainQuery->orderBy('rain_edit_requested_at', 'desc')->get();
 
         $totalActionItems = $pendingSwaps->count() + $unverifiedReports->count() + $shortfallReports->count() + $pendingLoans->count() + $rainEditRequests->count();
         $initialActivityLogs = $this->buildActivityLogPayload($request, $user, $shopId);
@@ -195,8 +201,7 @@ class ActionCenterController extends Controller
     {
         if ($user->role === 'admin') {
             $adminShopIds = $this->getAdminShopIds();
-            if ($request->filled('shop_id')) {
-                $this->ensureAdminOwnsShop((int) $request->shop_id);
+            if ($request->filled('shop_id') && in_array((int) $request->shop_id, $adminShopIds, true)) {
                 return (int) $request->shop_id;
             }
             return !empty($adminShopIds) ? (int) $adminShopIds[0] : null;
@@ -218,6 +223,20 @@ class ActionCenterController extends Controller
         [$start, $end, $filterMeta] = $this->resolvePeriodBounds($period, $request);
         $actionFilter = strtoupper((string) $request->input('action', 'ALL'));
         $limit = min(max((int) $request->input('limit', 60), 10), 100);
+
+        if (!Schema::hasTable('audit_logs')) {
+            return [
+                'unchanged'         => false,
+                'period'            => $period,
+                'filters'           => array_merge($filterMeta, ['action' => $actionFilter]),
+                'latest_id'         => 0,
+                'total_count'       => 0,
+                'limit'             => $limit,
+                'server_time'       => now()->format('H:i:s'),
+                'items'             => [],
+                'monthly_breakdown' => [],
+            ];
+        }
 
         $baseQuery = AuditLog::query()
             ->whereBetween('created_at', [$start, $end]);

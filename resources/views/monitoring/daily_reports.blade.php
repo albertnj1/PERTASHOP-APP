@@ -318,7 +318,7 @@
                                         {{ number_format($recapData['parameters']['harga_jual'], 0, ',', '.') }}</b> |
                                     Beli <b>Rp
                                         {{ number_format($recapData['parameters']['harga_beli_pertamina'], 2, ',', '.') }}</b> |
-                                    Tangki <b>{{ number_format($recapData['parameters']['koefisien_tangki'], 2, ',', '.') }}
+                                    Tangki <b>{{ formatNumber($recapData['parameters']['koefisien_tangki']) }}
                                         L/cm</b> |
                                     Komisi <b>Rp
                                         {{ number_format($recapData['parameters']['komisi_operator_per_liter'], 0, ',', '.') }}/L</b>
@@ -353,9 +353,9 @@
                                 </div>
                                 <div class="small text-muted mt-1">
                                     Vol: <b><span
-                                            id="cardTotalVolJual">{{ number_format($tot['L_penjualan_aktual_vol'], 3, ',', '.') }}</span>
-                                        ℓ</b>
-                                    <span class="d-none d-sm-inline">(Avg: {{ number_format($avg['F36_avg_liter'], 2, ',', '.') }} ℓ/hari)</span>
+                                            id="cardTotalVolJual">{{ formatNumber($tot['L_penjualan_aktual_vol'], 2) }}</span>
+                                        L</b>
+                                    <span class="d-none d-sm-inline">(Avg: {{ formatNumber($avg['F36_avg_liter'], 2) }} L/hari)</span>
                                 </div>
                             </div>
                         </div>
@@ -377,8 +377,8 @@
                                 <div
                                     class="h5 mb-0 font-weight-bold {{ $tot['T_losses_gain_liter'] < 0 ? 'text-danger' : 'text-success' }}">
                                     <span
-                                        id="cardTotalLossesVol">{{ number_format($tot['T_losses_gain_liter'], 3, ',', '.') }}</span>
-                                    ℓ
+                                        id="cardTotalLossesVol">{{ formatNumber($tot['T_losses_gain_liter'], 2) }}</span>
+                                    L
                                 </div>
                                 <div class="small text-muted mt-1">
                                     HPP: <b>Rp {{ number_format($tot['U_losses_gain_rp'], 0, ',', '.') }}</b>
@@ -529,8 +529,8 @@
                                                 <th>Cashback</th>
                                                 <th>Internet</th>
                                                 <th>Lain-lain</th>
-                                                <th>BRI</th>
-                                                <th>QRIS BRI</th>
+                                                <th>Transfer by Admin</th>
+                                                <th>QRIS</th>
                                                 <th>TRANSFER BY OPERATOR</th>
                                                 <th>Status</th>
                                                 <th>Liter</th>
@@ -576,37 +576,37 @@
                                                         @endif
                                                     </td>
                                                     <td class="text-right">
-                                                        {{ number_format($r['D_totalisator_awal'], 3, ',', '.') }}
+                                                        {{ formatNumber($r['D_totalisator_awal']) }}
                                                     </td>
                                                     <td class="text-right">
-                                                        {{ number_format($r['E_totalisator_akhir'], 3, ',', '.') }}
+                                                        {{ formatNumber($r['E_totalisator_akhir']) }}
                                                     </td>
                                                     <td class="text-right font-weight-bold">
-                                                        {{ number_format($r['F_penjualan_teoritis_vol'], 3, ',', '.') }}
+                                                        {{ formatNumber($r['F_penjualan_teoritis_vol']) }}
                                                     </td>
                                                     <td class="text-right">Rp
                                                         {{ number_format($r['G_penjualan_teoritis_rp'], 0, ',', '.') }}
                                                     </td>
                                                     <td
                                                         class="text-right {{ $r['H_test_pump_vol'] > 0 ? 'text-primary font-weight-bold' : '' }}">
-                                                        {{ number_format($r['H_test_pump_vol'], 3, ',', '.') }}
+                                                        {{ formatNumber($r['H_test_pump_vol']) }}
                                                     </td>
                                                     <td class="text-right">Rp {{ number_format($r['I_test_pump_rp'], 0, ',', '.') }}
                                                     </td>
                                                     <td
                                                         class="text-right {{ $r['J_bbm_keluar_lain_vol'] > 0 ? 'text-info font-weight-bold' : '' }}">
-                                                        {{ number_format($r['J_bbm_keluar_lain_vol'], 3, ',', '.') }}
+                                                        {{ formatNumber($r['J_bbm_keluar_lain_vol']) }}
                                                     </td>
                                                     <td class="text-right">Rp
                                                         {{ number_format($r['K_bbm_keluar_lain_rp'], 0, ',', '.') }}
                                                     </td>
                                                     <td class="text-right font-weight-bold text-success">
-                                                        {{ number_format($r['L_penjualan_aktual_vol'], 3, ',', '.') }}
+                                                        {{ formatNumber($r['L_penjualan_aktual_vol']) }}
                                                     </td>
                                                     <td class="text-right font-weight-bold">Rp
                                                         {{ number_format($r['M_penjualan_aktual_rp'], 0, ',', '.') }}
                                                     </td>
-                                                    <td class="text-right">{{ number_format($r['N_stok_awal'], 3, ',', '.') }}</td>
+                                                    <td class="text-right">{{ formatNumber($r['N_stok_awal']) }}</td>
                                                     <td
                                                         class="text-right {{ $r['O_pembelian_bbm'] > 0 ? 'font-weight-bold text-primary' : '' }}">
                                                         {{ number_format($r['O_pembelian_bbm'], 0, ',', '.') }}
@@ -615,17 +615,17 @@
                                                         class="text-right {{ $r['P_terima_bbm'] > 0 ? 'font-weight-bold text-success' : '' }}">
                                                         {{ number_format($r['P_terima_bbm'], 0, ',', '.') }}
                                                     </td>
-                                                    <td class="text-right">{{ number_format($r['Q_stok_teoritis'], 3, ',', '.') }}
+                                                    <td class="text-right">{{ formatNumber($r['Q_stok_teoritis']) }}
                                                     </td>
                                                     <td class="text-right font-weight-bold">
-                                                        {{ number_format($r['R_stok_aktual_cm'], 2, ',', '.') }}
+                                                        {{ formatNumber($r['R_stok_aktual_cm']) }}
                                                     </td>
                                                     <td class="text-right font-weight-bold">
-                                                        {{ number_format($r['S_stok_aktual_vol'], 3, ',', '.') }}
+                                                        {{ formatNumber($r['S_stok_aktual_vol']) }}
                                                     </td>
                                                     <td
                                                         class="text-right font-weight-bold {{ $r['T_losses_gain_liter'] < 0 ? 'text-val-negative' : ($r['T_losses_gain_liter'] > 0 ? 'text-val-positive' : '') }}">
-                                                        {{ number_format($r['T_losses_gain_liter'], 3, ',', '.') }}
+                                                        {{ formatNumber($r['T_losses_gain_liter']) }}
                                                     </td>
                                                     <td
                                                         class="text-right {{ $r['U_losses_gain_rp'] < 0 ? 'text-val-negative' : '' }}">
@@ -637,7 +637,7 @@
                                                             {{ $r['V_status_losses_gain'] }}
                                                         </span>
                                                     </td>
-                                                    <td class="text-right">{{ number_format($r['W_stok_akhir'], 3, ',', '.') }}</td>
+                                                    <td class="text-right">{{ formatNumber($r['W_stok_akhir']) }}</td>
                                                     <td class="text-right font-weight-bold">Rp
                                                         {{ number_format($r['X_jumlah_actual_penjualan'], 0, ',', '.') }}
                                                     </td>
@@ -685,14 +685,14 @@
                                                     </td>
                                                     <td class="small">{{ $r['AQ_keterangan_tanggal'] }}</td>
                                                     <td class="small">{{ $r['AR_tanggal_gaji'] }}</td>
-                                                    <td class="text-right">{{ number_format($r['AS_omset_kotor'], 3, ',', '.') }}
+                                                    <td class="text-right">{{ formatNumber($r['AS_omset_kotor']) }}
                                                     </td>
                                                     <td class="text-center">{{ $r['AT_status_gaji'] }}</td>
                                                     <td class="text-right">
                                                         {{ number_format($r['AU_losses_gain_gaji'], 3, ',', '.') }}
                                                     </td>
                                                     <td class="text-right font-weight-bold">
-                                                        {{ number_format($r['AV_omset_plus_losses'], 3, ',', '.') }}
+                                                        {{ formatNumber($r['AV_omset_plus_losses']) }}
                                                     </td>
                                                     <td class="text-right">Rp {{ number_format($r['AW_gaji_harian'], 2, ',', '.') }}
                                                     </td>
@@ -725,24 +725,24 @@
                                                 <td colspan="5" class="text-center font-weight-bold sticky-col-3"
                                                     style="background-color: #cbd5e1 !important;">TOTAL</td>
                                                 <td class="text-right">
-                                                    {{ number_format($tot['F_penjualan_teoritis_vol'], 3, ',', '.') }}
+                                                    {{ formatNumber($tot['F_penjualan_teoritis_vol']) }}
                                                 </td>
                                                 <td class="text-right">Rp
                                                     {{ number_format($tot['G_penjualan_teoritis_rp'], 0, ',', '.') }}
                                                 </td>
-                                                <td class="text-right">{{ number_format($tot['H_test_pump_vol'], 3, ',', '.') }}
+                                                <td class="text-right">{{ formatNumber($tot['H_test_pump_vol']) }}
                                                 </td>
                                                 <td class="text-right">Rp
                                                     {{ number_format($tot['I_test_pump_rp'], 0, ',', '.') }}
                                                 </td>
                                                 <td class="text-right">
-                                                    {{ number_format($tot['J_bbm_keluar_lain_vol'], 3, ',', '.') }}
+                                                    {{ formatNumber($tot['J_bbm_keluar_lain_vol']) }}
                                                 </td>
                                                 <td class="text-right">Rp
                                                     {{ number_format($tot['K_bbm_keluar_lain_rp'], 0, ',', '.') }}
                                                 </td>
                                                 <td class="text-right text-success">
-                                                    {{ number_format($tot['L_penjualan_aktual_vol'], 3, ',', '.') }}
+                                                    {{ formatNumber($tot['L_penjualan_aktual_vol']) }}
                                                 </td>
                                                 <td class="text-right">Rp
                                                     {{ number_format($tot['M_penjualan_aktual_rp'], 0, ',', '.') }}
@@ -757,7 +757,7 @@
                                                 <td class="text-center">-</td>
                                                 <td
                                                     class="text-right {{ $tot['T_losses_gain_liter'] < 0 ? 'text-val-negative' : 'text-val-positive' }}">
-                                                    {{ number_format($tot['T_losses_gain_liter'], 3, ',', '.') }}
+                                                    {{ formatNumber($tot['T_losses_gain_liter']) }}
                                                 </td>
                                                 <td
                                                     class="text-right {{ $tot['U_losses_gain_rp'] < 0 ? 'text-val-negative' : '' }}">
@@ -818,7 +818,7 @@
                                                     {{ number_format($tot['AU_losses_gain_gaji'], 3, ',', '.') }}
                                                 </td>
                                                 <td class="text-right">
-                                                    {{ number_format($tot['AV_omset_plus_losses'], 3, ',', '.') }}
+                                                    {{ formatNumber($tot['AV_omset_plus_losses']) }}
                                                 </td>
                                                 <td class="text-right">Rp
                                                     {{ number_format($tot['AW_gaji_harian'], 2, ',', '.') }}
@@ -834,7 +834,7 @@
                                             <tr class="row-extra">
                                                 <td colspan="5" class="sticky-col-3">Rata-rata Penjualan Aktual (>0)</td>
                                                 <td colspan="6" class="text-left font-weight-bold text-primary">
-                                                    {{ number_format($avg['F36_avg_liter'], 3, ',', '.') }} ℓ &nbsp;|&nbsp; Rp
+                                                    {{ formatNumber($avg['F36_avg_liter'], 2) }} L &nbsp;|&nbsp; Rp
                                                     {{ number_format($avg['G36_avg_rupiah'], 0, ',', '.') }}
                                                 </td>
                                                 <td colspan="7" class="text-right font-weight-bold">Total Seluruh Setoran
@@ -869,7 +869,7 @@
                                                         {{ number_format($opSal['rate_komisi'], 0) }}/L):
                                                     </td>
                                                     <td colspan="4" class="text-right font-weight-bold text-primary">
-                                                        {{ number_format($opSal['total_av'], 3, ',', '.') }} ℓ
+                                                        {{ formatNumber($opSal['total_av'], 2) }} L
                                                     </td>
                                                     <td colspan="8" class="text-right font-weight-bold text-success"
                                                         style="font-size: 13px;">
@@ -946,13 +946,13 @@
                                                         <i
                                                             class="fas fa-user-circle text-muted mr-1"></i>{{ $dr->operator?->user?->name ?? 'Operator' }}
                                                     </td>
-                                                    <td class="text-right">{{ number_format($dr->totalisator_awal, 2, ',', '.') }}
+                                                    <td class="text-right">{{ formatNumber($dr->totalisator_awal) }}
                                                     </td>
                                                     <td class="text-right font-weight-bold">
-                                                        {{ number_format($dr->totalisator_akhir, 2, ',', '.') }}
+                                                        {{ formatNumber($dr->totalisator_akhir) }}
                                                     </td>
                                                     <td class="text-right font-weight-bold text-primary">
-                                                        {{ number_format($dr->volume_penjualan_aktual ?? ($dr->totalisator_akhir - $dr->totalisator_awal), 2, ',', '.') }}
+                                                        {{ formatNumber($dr->volume_penjualan_aktual ?? ($dr->totalisator_akhir - $dr->totalisator_awal)) }}
                                                         L
                                                     </td>
                                                     <td class="text-right">
@@ -1056,11 +1056,11 @@
                                             @endif
                                         </td>
                                         <td class="text-right font-weight-bold">
-                                            {{ number_format($item['today_liter_jual'], 2, ',', '.') }} ℓ
+                                            {{ formatNumber($item['today_liter_jual'], 2) }} L
                                             <span class="small text-muted d-block">Rp
                                                 {{ number_format($item['today_rupiah_jual'], 0, ',', '.') }}</span>
                                         </td>
-                                        <td class="text-right">{{ number_format($item['latest_stok_liter'], 2, ',', '.') }} ℓ
+                                        <td class="text-right">{{ formatNumber($item['latest_stok_liter'], 2) }} L
                                         </td>
                                         <td
                                             class="text-right font-weight-bold {{ $item['uang_belum_disetor'] < 0 ? 'text-danger' : 'text-dark' }}">
@@ -1200,10 +1200,10 @@
                 if (elRpJual) elRpJual.innerText = new Intl.NumberFormat('id-ID').format(tot.M_penjualan_aktual_rp);
 
                 const elVolJual = document.getElementById('cardTotalVolJual');
-                if (elVolJual) elVolJual.innerText = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 3 }).format(tot.L_penjualan_aktual_vol);
+                if (elVolJual) elVolJual.innerText = formatNumber(tot.L_penjualan_aktual_vol, 2);
 
                 const elLosses = document.getElementById('cardTotalLossesVol');
-                if (elLosses) elLosses.innerText = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 3 }).format(tot.T_losses_gain_liter);
+                if (elLosses) elLosses.innerText = formatNumber(tot.T_losses_gain_liter, 2);
 
                 const elSetoran = document.getElementById('cardTotalSetoran');
                 if (elSetoran) elSetoran.innerText = new Intl.NumberFormat('id-ID').format(avg.AL36_total_disetor);

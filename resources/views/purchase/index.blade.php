@@ -86,8 +86,9 @@
                             </div>
 
                             <div class="col-md-3 mb-3">
-                                <label for="no_lo"><span class="text-primary font-weight-bold">#</span> No. LO</label>
-                                <input type="text" class="form-control @error('no_lo') is-invalid @enderror" id="no_lo" name="no_lo" value="{{ old('no_lo') }}" placeholder="Masukkan No. LO" required>
+                                <label for="no_lo"><span class="text-primary font-weight-bold">#</span> No. LO <span class="text-muted font-weight-normal">(Opsional)</span></label>
+                                <input type="text" class="form-control @error('no_lo') is-invalid @enderror" id="no_lo" name="no_lo" value="{{ old('no_lo') }}" placeholder="Kosongkan jika LO belum keluar">
+                                <small class="form-text text-muted">Diisi setelah Nomor LO keluar dari Depot Maos.</small>
                                 @error('no_lo')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                             </div>
 

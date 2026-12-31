@@ -17,8 +17,7 @@ class DashboardController extends Controller
         $adminShopIds = Auth::user()->role === 'admin' ? $this->getAdminShopIds() : [];
         if (Auth::user()->role == 'admin') {
             $requestedShopId = $request->input('shop_id');
-            if ($requestedShopId !== null && $requestedShopId !== '') {
-                $this->ensureAdminOwnsShop((int) $requestedShopId);
+            if ($requestedShopId !== null && $requestedShopId !== '' && in_array((int) $requestedShopId, $adminShopIds, true)) {
                 $shop_id = (int) $requestedShopId;
             } elseif (count($adminShopIds) === 1) {
                 $shop_id = (int) $adminShopIds[0];
@@ -465,7 +464,7 @@ class DashboardController extends Controller
 
         $labels = [];
         $datasets = [];
-        $color = ['#3867d6', '#20bf6b', '#fa8231', '#ea2027', '#8854d0'];
+        $color = ['#059669', '#2563eb', '#d97706', '#7c3aed', '#e11d48', '#0891b2', '#4f46e5', '#db2777'];
 
         foreach ($shops as $index => $shop) {
             $buckets = [];

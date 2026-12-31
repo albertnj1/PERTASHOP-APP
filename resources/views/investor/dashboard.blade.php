@@ -48,7 +48,7 @@
     <div class="panel p-3" style="background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0;">
       <div style="font-size: 11px; text-transform: uppercase; color: #475569; font-weight: 700;">Total Penjualan Volume</div>
       <div style="font-size: 24px; font-weight: 800; color: #0f172a; margin-top: 4px; font-variant-numeric: tabular-nums;">
-        {{ number_format($totalVolume, 2, ',', '.') }} L
+        {{ formatNumber($totalVolume) }} L
       </div>
       <div style="font-size: 11.5px; color: #475569; margin-top: 2px;">
         Periode {{ \Carbon\Carbon::parse($selectedMonth . '-01')->format('M Y') }}
@@ -59,8 +59,8 @@
   <div class="col-md-3 mb-3 mb-md-0">
     <div class="panel p-3" style="background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0;">
       <div style="font-size: 11px; text-transform: uppercase; color: #475569; font-weight: 700;">Total Omset (Revenue)</div>
-      <div style="font-size: 24px; font-weight: 800; color: #047857; margin-top: 4px; font-variant-numeric: tabular-nums;">
-        Rp {{ number_format($totalRevenue, 0, ',', '.') }}
+      <div style="font-size: 24px; font-weight: 800; color: #047857; margin-top: 4px; font-variant-numeric: tabular-nums;" title="Rp {{ number_format($totalRevenue, 0, ',', '.') }}">
+        {{ format_rupiah_short($totalRevenue) }}
       </div>
       <div style="font-size: 11.5px; color: #475569; margin-top: 2px;">
         Total Penerimaan Kotor
@@ -73,11 +73,11 @@
       <div style="font-size: 11px; text-transform: uppercase; color: #475569; font-weight: 700;">
         Gaji Berjalan ({{ !empty($allFinalPayroll) ? 'Final' : 'Real-Time' }})
       </div>
-      <div style="font-size: 24px; font-weight: 800; color: #b45309; margin-top: 4px; font-variant-numeric: tabular-nums;">
-        Rp {{ number_format($totalPayrollKotor ?? $totalPayrollTHP, 0, ',', '.') }}
+      <div style="font-size: 24px; font-weight: 800; color: #b45309; margin-top: 4px; font-variant-numeric: tabular-nums;" title="Rp {{ number_format($totalPayrollKotor ?? $totalPayrollTHP, 0, ',', '.') }}">
+        {{ format_rupiah_short($totalPayrollKotor ?? $totalPayrollTHP) }}
       </div>
       <div style="font-size: 11.5px; color: #475569; margin-top: 2px;">
-        THP Operator: Rp {{ number_format($totalPayrollTHP, 0, ',', '.') }}
+        THP Operator: {{ format_rupiah_short($totalPayrollTHP) }}
       </div>
     </div>
   </div>
@@ -85,8 +85,8 @@
   <div class="col-md-3">
     <div class="panel p-3" style="background: #14261b; border-radius: 12px; border: 1px solid #14261b; color: #ffffff;">
       <div style="font-size: 11px; text-transform: uppercase; color: rgba(255,255,255,0.85); font-weight: 700;">Laba Berjalan Perusahaan</div>
-      <div style="font-size: 24px; font-weight: 800; color: #ffffff; margin-top: 4px; font-variant-numeric: tabular-nums;">
-        Rp {{ number_format($estNettProfit, 0, ',', '.') }}
+      <div style="font-size: 24px; font-weight: 800; color: #ffffff; margin-top: 4px; font-variant-numeric: tabular-nums;" title="{{ ($estNettProfit < 0 ? '-' : '') . 'Rp ' . number_format(abs($estNettProfit), 0, ',', '.') }}">
+        {{ format_rupiah_short($estNettProfit) }}
       </div>
       <div style="font-size: 11.5px; color: rgba(255,255,255,0.85); margin-top: 2px;">
         Laba Kotor &minus; Biaya Ops &minus; Gaji Berjalan
@@ -142,7 +142,7 @@
             <i class="fas fa-store text-muted mr-1" aria-hidden="true"></i> {{ $s->nama }} ({{ $s->kode }})
           </td>
           <td class="text-right" style="font-weight: 600; color: #0f172a;">
-            {{ number_format($vol, 2, ',', '.') }} L
+            {{ formatNumber($vol) }} L
           </td>
           <td class="text-right" style="font-weight: 700; color: #047857;">
             Rp {{ number_format($rev, 0, ',', '.') }}
@@ -166,6 +166,63 @@
     </table>
   </div>
 </div>
+
+{{-- 4. STATUS PENYELESAIAN KURANG SETORAN OPERATOR --}}
+@if(!empty($operatorShortfalls))
+<div class="panel mb-4" style="background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden;">
+  <div class="panel-head" style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
+    <div class="panel-title" style="font-size: 14px; font-weight: 700; color: #0f172a;">
+      <i class="fas fa-balance-scale mr-2 text-danger" aria-hidden="true"></i> Status Penyelesaian Kurang Setoran Operator
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0" style="font-size: 12.5px;">
+      <thead style="background: #f1f5f9;">
+        <tr>
+          <th>Operator</th>
+          <th>Pertashop</th>
+          <th class="text-right">Total Kurang Setoran</th>
+          <th>Skema Penanganan</th>
+          <th class="text-right">Potongan Bulan Ini</th>
+          <th>Estimasi Lunas</th>
+          <th>Keterangan</th>
+        </tr>
+      </thead>
+      <tbody>
+        @foreach($operatorShortfalls as $sf)
+          <tr>
+            <td class="font-weight-bold text-dark">{{ $sf['operator_nama'] }}</td>
+            <td>{{ $sf['shop_nama'] }}</td>
+            <td class="text-right font-weight-bold text-danger">Rp {{ number_format($sf['total_kurang'], 0, ',', '.') }}</td>
+            <td>
+              @if($sf['metode'] === 'cicil_gaji')
+                <span class="badge badge-primary px-2 py-1">Dicicil Rp {{ number_format($sf['nominal_cicilan'], 0, ',', '.') }}/bln</span>
+              @elseif($sf['metode'] === 'potong_langsung')
+                <span class="badge badge-danger px-2 py-1">Potong Gaji Langsung</span>
+              @elseif($sf['metode'] === 'lainnya')
+                <span class="badge badge-secondary px-2 py-1">Lainnya (Di Luar Gaji)</span>
+              @else
+                <span class="badge badge-warning text-dark px-2 py-1">Menunggu Keputusan Admin</span>
+              @endif
+            </td>
+            <td class="text-right font-weight-bold">Rp {{ number_format($sf['potongan_gaji'], 0, ',', '.') }}</td>
+            <td>
+              @if($sf['metode'] === 'cicil_gaji' && $sf['estimasi_bulan'] > 0)
+                <strong class="text-primary">{{ $sf['estimasi_bulan'] }} bulan</strong>
+              @elseif($sf['metode'] === 'potong_langsung')
+                <strong class="text-danger">1 bulan (langsung)</strong>
+              @else
+                <span class="text-muted">-</span>
+              @endif
+            </td>
+            <td class="text-muted">{{ $sf['catatan'] ?: '-' }}</td>
+          </tr>
+        @endforeach
+      </tbody>
+    </table>
+  </div>
+</div>
+@endif
 
 @include('partials.investor_backdate_viewer', ['shops' => $shops])
 @endsection

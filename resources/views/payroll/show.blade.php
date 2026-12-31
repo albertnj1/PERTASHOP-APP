@@ -117,7 +117,7 @@
         <div class="card summary-card">
           <div class="card-body py-2">
             <div class="section-label">Total Volume Bulan Ini</div>
-            <div class="font-weight-bold">{{ number_format($payroll->total_penjualan_liter, 2, ',', '.') }} Liter</div>
+            <div class="font-weight-bold">{{ formatNumber($payroll->total_penjualan_liter) }} Liter</div>
             <div class="small text-muted">{{ $payroll->details->count() }} operator aktif</div>
           </div>
         </div>
@@ -167,7 +167,7 @@
                 <strong>{{ $detail->operator->user?->name ?? '-' }}</strong>
               </td>
               <td class="text-center">{{ $detail->total_hari_kerja }}</td>
-              <td class="text-right">{{ number_format($detail->liter_bagian, 2, ',', '.') }} L</td>
+              <td class="text-right">{{ formatNumber($detail->liter_bagian) }} L</td>
 
               {{-- Gaji Pokok (readonly) --}}
               <td class="text-right">
@@ -392,7 +392,7 @@
               </td>
               <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
               <td class="text-right font-weight-bold" style="background:#f0fff4;">
-                Rp {{ number_format($payroll->details->sum('take_home_pay'), 2, ',', '.') }}
+                Rp {{ number_format($payroll->details->sum('take_home_pay', 2, ',', '.')) }}
               </td>
             </tr>
           </tfoot>
@@ -426,10 +426,10 @@
               <tr>
                 <td>{{ $split->tanggal->format('d M') }}</td>
                 <td>{{ $split->operator->user?->name ?? '-' }}</td>
-                <td class="text-right">{{ number_format($split->volume_penjualan_aktual, 3, ',', '.') }}</td>
-                <td class="text-right">{{ number_format($split->volume_dihitung, 3, ',', '.') }}</td>
-                <td class="text-right"><strong>{{ number_format($split->liter_bagian, 3, ',', '.') }}</strong></td>
-                <td class="text-center">{{ number_format($split->proporsi * 100, 1) }}%</td>
+                <td class="text-right">{{ formatNumber($split->volume_penjualan_aktual) }}</td>
+                <td class="text-right">{{ formatNumber($split->volume_dihitung) }}</td>
+                <td class="text-right"><strong>{{ formatNumber($split->liter_bagian) }}</strong></td>
+                <td class="text-center">{{ formatNumber($split->proporsi * 100) }}%</td>
                 <td>
                   @if($split->sumber === 'manual')
                     <span class="badge badge-warning">Manual</span>

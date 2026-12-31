@@ -28,7 +28,8 @@ class ShopController extends Controller
 
         $shopsQuery = Shop::with(['investors.user', 'operators.user', 'corporation']);
         if (Auth::user()->role === 'admin') {
-            $shopsQuery->where('id', Auth::user()->admin?->shop_id ?? -1);
+            $adminShopIds = $this->getAdminShopIds();
+            $shopsQuery->whereIn('id', !empty($adminShopIds) ? $adminShopIds : [-1]);
         }
         $shops = $shopsQuery->get();
 
@@ -61,7 +62,7 @@ class ShopController extends Controller
             return $invTotal > 0 ? $invTotal : ($s->modal_awal ?? 0);
         });
         $totalOperatorsCount = Auth::user()->role === 'admin'
-            ? \App\Models\Operator::where('shop_id', Auth::user()->admin?->shop_id ?? -1)->count()
+            ? \App\Models\Operator::whereIn('shop_id', $this->getAdminShopIds() ?: [-1])->count()
             : \App\Models\Operator::count();
 
         return view('shop.index', compact('shops', 'totalShopsCount', 'totalInvestasiAll', 'totalOperatorsCount'));
@@ -112,7 +113,7 @@ class ShopController extends Controller
     {
         self::ensureShopSchema();
         $this->abortIfInvestor();
-        if (Auth::user()->role === 'admin' && (int) $shop->id !== (int) Auth::user()->admin?->shop_id) {
+        if (Auth::user()->role === 'admin' && !in_array((int) $shop->id, $this->getAdminShopIds(), true)) {
             abort(403, 'Anda hanya dapat mengakses Pertashop yang Anda kelola.');
         }
         $corporations = Corporation::all();
@@ -126,7 +127,7 @@ class ShopController extends Controller
     {
         self::ensureShopSchema();
         $this->abortIfInvestor();
-        if (Auth::user()->role === 'admin' && (int) $shop->id !== (int) Auth::user()->admin?->shop_id) {
+        if (Auth::user()->role === 'admin' && !in_array((int) $shop->id, $this->getAdminShopIds(), true)) {
             abort(403, 'Anda hanya dapat mengubah Pertashop yang Anda kelola.');
         }
         $shop->update($this->validateShopInput($request));
@@ -140,6 +141,8 @@ class ShopController extends Controller
         $validated = $request->validate([
             'nama' => 'required',
             'kode' => 'required',
+            'ship_to_number' => 'nullable|string|max:50',
+            'sold_to_number' => 'nullable|string|max:50',
             'alamat' => 'required',
             'stik_awal' => 'required',
             'totalisator_awal' => 'required',
@@ -192,11 +195,15 @@ class ShopController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Shop $shop)
+    public function destroy(Request $request, Shop $shop)
     {
         $this->abortIfInvestor();
         $shop->delete();
-        return response()->json(['message' => 'Data berhasil dihapus.']);
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json(['message' => 'Data berhasil dihapus.']);
+        }
+
+        return redirect()->route('shops.index')->with('success', 'Data berhasil dihapus.');
     }
 
     public function investor(Request $request, Shop $shop)
@@ -312,6 +319,12 @@ class ShopController extends Controller
                 Schema::table('shops', function ($table) {
                     if (!Schema::hasColumn('shops', 'is_shift_based')) {
                         $table->boolean('is_shift_based')->nullable()->after('skala');
+                    }
+                    if (!Schema::hasColumn('shops', 'ship_to_number')) {
+                        $table->string('ship_to_number', 50)->nullable()->after('kode');
+                    }
+                    if (!Schema::hasColumn('shops', 'sold_to_number')) {
+                        $table->string('sold_to_number', 50)->nullable()->after('ship_to_number');
                     }
                     if (!Schema::hasColumn('shops', 'latitude')) {
                         $table->decimal('latitude', 10, 7)->nullable();

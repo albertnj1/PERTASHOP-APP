@@ -34,13 +34,52 @@
 @endpush
 
 @section('content')
-    <div class="d-flex align-items-center justify-content-between mb-4">
+    @php $opShop = Auth::user()->operator?->shop; @endphp
+    <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap" style="gap: 10px;">
         <div>
-            <h1 class="page-title mb-1">{{ Auth::user()->operator?->shop?->nama ?? 'Dashboard Operator' }}</h1>
+            <h1 class="page-title mb-1">{{ $opShop?->nama ?? 'Dashboard Operator' }}</h1>
             <p class="text-muted mb-0" style="font-size: 13px;">Kode Outlet:
-                {{ Auth::user()->operator?->shop?->kode ?? '-' }}</p>
+                <strong>{{ $opShop?->kode ?? '-' }}</strong> &bull; {{ $opShop?->company_name ?? '-' }}</p>
         </div>
+        @if($opShop?->google_maps_url)
+            <a href="{{ $opShop->google_maps_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary font-weight-bold" style="border-radius: 10px;">
+                <i class="fas fa-directions mr-1"></i> Arah Google Maps
+            </a>
+        @endif
     </div>
+
+    @if($opShop)
+        <div class="card border-0 shadow-sm mb-4" style="border-radius: 14px; border: 1px solid #e2e8f0 !important;">
+            <div class="card-body py-3 px-4">
+                <div class="row" style="font-size: 12.5px;">
+                    <div class="col-md-3 col-6 mb-2">
+                        <div class="text-muted small">Perusahaan / Badan Usaha</div>
+                        <div class="font-weight-bold text-dark">{{ $opShop->company_name }}</div>
+                    </div>
+                    <div class="col-md-2 col-6 mb-2">
+                        <div class="text-muted small">No. Ship To</div>
+                        <div class="font-weight-bold text-dark">{{ $opShop->ship_to_number ?: '-' }}</div>
+                    </div>
+                    <div class="col-md-2 col-6 mb-2">
+                        <div class="text-muted small">No. Sold To</div>
+                        <div class="font-weight-bold text-dark">{{ $opShop->sold_to_number ?: '-' }}</div>
+                    </div>
+                    <div class="col-md-3 col-6 mb-2">
+                        <div class="text-muted small">Alamat Pertashop</div>
+                        <div class="font-weight-bold text-dark">{{ $opShop->alamat ?: '-' }}</div>
+                    </div>
+                    <div class="col-md-2 col-12 mb-2">
+                        <div class="text-muted small">Titik Koordinat</div>
+                        @if($opShop->latitude !== null && $opShop->longitude !== null)
+                            <div class="font-weight-bold text-dark">{{ number_format($opShop->latitude, 5) }}, {{ number_format($opShop->longitude, 5) }}</div>
+                        @else
+                            <div class="text-muted">Belum diatur</div>
+                        @endif
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
 
     {{-- NOTIFIKASI STATUS LIBUR & PESAN MANAJEMEN HARI INI --}}
     @if(isset($todaySchedule) && $todaySchedule->status === 'libur')
@@ -114,13 +153,12 @@
         </div>
         <div class="metric-card {{ $belum_disetorkan < 0 ? 'neg' : 'pos' }}">
             <div class="metric-label">Belum Disetor</div>
-            <div class="metric-value {{ $belum_disetorkan < 0 ? 'neg' : 'pos' }}">Rp
-                {{ number_format($belum_disetorkan, 0, ',', '.') }}</div>
+            <div class="metric-value {{ $belum_disetorkan < 0 ? 'neg' : 'pos' }}" title="{{ ($belum_disetorkan < 0 ? '-' : '') . 'Rp ' . number_format(abs($belum_disetorkan), 0, ',', '.') }}">{{ format_rupiah_short($belum_disetorkan) }}</div>
             <div class="metric-sub">Tagihan berjalan</div>
         </div>
         <div class="metric-card neutral">
             <div class="metric-label">Kolektan (Bulan Ini)</div>
-            <div class="metric-value">Rp {{ number_format($total_setor_kolektan, 0, ',', '.') }}</div>
+            <div class="metric-value" title="Rp {{ number_format($total_setor_kolektan, 0, ',', '.') }}">{{ format_rupiah_short($total_setor_kolektan) }}</div>
             <div class="metric-sub">Total setoran kolektan</div>
         </div>
     </div>
@@ -134,12 +172,11 @@
                         <span class="status-pill" style="background:#dcfce7; color:#065f46; font-size: 11px;">
                             {{ !empty($estimasi_is_final) ? 'FINAL PAYROLL' : 'LIVE REAL-TIME' }}
                         </span>
-                        <div class="panel-title mt-1">Gaji Berjalan Bulan Ini ({{ $estimasi_hari_kerja ?? 0 }} Hari &bull; {{ number_format($estimasi_liter ?? 0, 1, ',', '.') }} L)</div>
+                        <div class="panel-title mt-1">Gaji Berjalan Bulan Ini ({{ $estimasi_hari_kerja ?? 0 }} Hari &bull; {{ formatNumber($estimasi_liter ?? 0) }} L)</div>
                     </div>
                     <div class="text-right">
                         <div style="font-size: 11px; color: var(--muted);">Gaji Akan Diterima (THP)</div>
-                        <div style="font-size: 20px; font-weight: 800; color: var(--green);">Rp
-                            {{ number_format($estimasi_thp, 0, ',', '.') }}</div>
+                        <div style="font-size: 20px; font-weight: 800; color: var(--green);" title="{{ ($estimasi_thp < 0 ? '-' : '') . 'Rp ' . number_format(abs($estimasi_thp), 0, ',', '.') }}">{{ format_rupiah_short($estimasi_thp) }}</div>
                     </div>
                 </div>
                 <div style="background: var(--page-bg); border-radius: 10px; height: 6px; overflow: hidden;" class="mb-3">
@@ -151,9 +188,28 @@
                     <div><span class="text-muted">Komisi:</span> <strong>Rp {{ number_format($estimasi_gaji_variable ?? 0, 0, ',', '.') }}</strong></div>
                     <div><span class="text-muted">Transport:</span> <strong>Rp {{ number_format($estimasi_transport ?? 0, 0, ',', '.') }}</strong></div>
                     <div><span class="text-muted">Lembur:</span> <strong style="color: var(--green);">Rp {{ number_format($estimasi_lembur ?? 0, 0, ',', '.') }}</strong></div>
-                    <div><span class="text-muted">Kurang Setor:</span> <strong style="color: var(--red);">-Rp {{ number_format($estimasi_kurang_setoran, 0, ',', '.') }}</strong></div>
+                    <div><span class="text-muted">Pot. Kurang Setor:</span> <strong style="color: var(--red);">-Rp {{ number_format($estimasi_kurang_setoran, 0, ',', '.') }}</strong></div>
                     <div><span class="text-muted">Kasbon:</span> <strong style="color: var(--red);">-Rp {{ number_format($estimasi_kasbon ?? 0, 0, ',', '.') }}</strong></div>
                 </div>
+                @if(($shortfall_total ?? 0) > 0)
+                    <div class="mt-2 pt-2 d-flex flex-wrap align-items-center justify-content-between" style="border-top: 1px dashed #e2e8f0; font-size: 11.5px; gap: 6px;">
+                        <span>
+                            <span class="text-muted">Total Kurang Setor:</span>
+                            <strong class="text-danger">Rp {{ number_format($shortfall_total, 0, ',', '.') }}</strong>
+                        </span>
+                        <span>
+                            @if(($shortfall_metode ?? '') === 'cicil_gaji')
+                                <span class="badge badge-primary">Dicicil Rp {{ number_format($shortfall_cicilan ?? 0, 0, ',', '.') }}/bln (Lunas &plusmn;{{ $shortfall_estimasi_bulan ?? 0 }} bln)</span>
+                            @elseif(($shortfall_metode ?? '') === 'potong_langsung')
+                                <span class="badge badge-danger">Potong Gaji Langsung</span>
+                            @elseif(($shortfall_metode ?? '') === 'lainnya')
+                                <span class="badge badge-secondary">Lainnya{{ !empty($shortfall_catatan) ? ': ' . $shortfall_catatan : '' }}</span>
+                            @else
+                                <span class="badge badge-warning text-dark">Menunggu Keputusan Admin</span>
+                            @endif
+                        </span>
+                    </div>
+                @endif
             </div>
         </div>
 
@@ -167,8 +223,7 @@
                     <span class="status-pill" style="background:#dcfce7; color:#15803d;">Aktif</span>
                 </div>
                 <div class="my-2">
-                    <div style="font-size: 24px; font-weight: 800; color: var(--blue);">Rp
-                        {{ number_format($saldo_tabungan, 0, ',', '.') }}</div>
+                    <div style="font-size: 24px; font-weight: 800; color: var(--blue);" title="{{ ($saldo_tabungan < 0 ? '-' : '') . 'Rp ' . number_format(abs($saldo_tabungan), 0, ',', '.') }}">{{ format_rupiah_short($saldo_tabungan) }}</div>
                 </div>
                 <div>
                     <button type="button" class="btn btn-outline-primary btn-sm btn-block font-weight-bold"

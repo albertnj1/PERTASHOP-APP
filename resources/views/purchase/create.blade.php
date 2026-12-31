@@ -74,8 +74,8 @@
                                 </div>
 
                                 <div class="form-group">
-                                    <label for="no_lo">No. LO</label>
-                                    <input type="text" class="form-control @error('no_lo') is-invalid @enderror" id="no_lo" name="no_lo" value="{{ old('no_lo') }}" required>
+                                    <label for="no_lo">No. LO <span class="text-muted font-weight-normal">(Opsional)</span></label>
+                                    <input type="text" class="form-control @error('no_lo') is-invalid @enderror" id="no_lo" name="no_lo" value="{{ old('no_lo') }}" placeholder="Kosongkan jika LO dari Depot Maos belum keluar">
                                 </div>
                                 @endif
 

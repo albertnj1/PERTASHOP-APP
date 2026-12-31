@@ -63,6 +63,28 @@
                         </div>
 
                         <div class="form-group row">
+                            <label for="ship_to_number" class="col-sm-4 col-form-label">No. Ship To</label>
+                            <div class="col-sm-8">
+                                <input type="text" class="form-control @error('ship_to_number') is-invalid @enderror"
+                                    id="ship_to_number" name="ship_to_number" value="{{ old('ship_to_number', $shop->ship_to_number) }}" placeholder="Contoh: 968592">
+                                @error('ship_to_number')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        </div>
+
+                        <div class="form-group row">
+                            <label for="sold_to_number" class="col-sm-4 col-form-label">No. Sold To</label>
+                            <div class="col-sm-8">
+                                <input type="text" class="form-control @error('sold_to_number') is-invalid @enderror"
+                                    id="sold_to_number" name="sold_to_number" value="{{ old('sold_to_number', $shop->sold_to_number) }}" placeholder="Masukkan nomor Sold To Pertamina">
+                                @error('sold_to_number')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        </div>
+
+                        <div class="form-group row">
                             <label for="nama" class="col-sm-4 col-form-label">Nama</label>
                             <div class="col-sm-8">
                                 <input type="text" class="form-control @error('nama') is-invalid @enderror"
@@ -186,82 +208,7 @@
                             </div>
                         </div>
 
-                        <div class="form-group row">
-                            <label class="col-sm-4 col-form-label">Koordinat Lokasi GPS &amp; Radius Absen</label>
-                            <div class="col-sm-8">
-                                <div class="row">
-                                    <div class="col-md-4 mb-2">
-                                        <input type="text" name="latitude" id="shop_latitude" class="form-control @error('latitude') is-invalid @enderror"
-                                            placeholder="Latitude (contoh: -7.392145)" value="{{ old('latitude', $shop->latitude) }}">
-                                    </div>
-                                    <div class="col-md-4 mb-2">
-                                        <input type="text" name="longitude" id="shop_longitude" class="form-control @error('longitude') is-invalid @enderror"
-                                            placeholder="Longitude (contoh: 109.245123)" value="{{ old('longitude', $shop->longitude) }}">
-                                    </div>
-                                    <div class="col-md-4 mb-2">
-                                        <div class="input-group">
-                                            <input type="number" name="radius_absen_meter" class="form-control @error('radius_absen_meter') is-invalid @enderror"
-                                                min="10" max="5000" value="{{ old('radius_absen_meter', $shop->radius_absen_meter ?? 50) }}">
-                                            <div class="input-group-append"><span class="input-group-text">m</span></div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="mb-2">
-                                    <div class="input-group input-group-sm">
-                                        <input type="text" id="shop_gmaps_paste" class="form-control"
-                                            placeholder="Tempel koordinat (-7.451234, 109.245678) atau link Google Maps di sini..."
-                                            oninput="parseGmapsShopCoords(this.value)">
-                                        <div class="input-group-append">
-                                            <a href="https://maps.google.com" target="_blank" class="btn btn-outline-primary">
-                                                <i class="fas fa-map-marked-alt mr-1"></i> Buka Google Maps
-                                            </a>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="d-flex flex-wrap align-items-center" style="gap: 8px;">
-                                    <button type="button" class="btn btn-sm btn-outline-success" onclick="ambilLokasiShop()">
-                                        <i class="fas fa-location-arrow mr-1"></i> Ambil Koordinat Lokasi Saat Ini
-                                    </button>
-                                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="cekTitikGmapsShop()">
-                                        <i class="fas fa-external-link-alt mr-1"></i> Cek Titik di Google Maps
-                                    </button>
-                                    <small class="text-muted">Default radius presensi operator: <strong>50 meter</strong> dari titik Pertashop.</small>
-                                </div>
-                                @error('latitude')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
-                                @error('longitude')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
-                            </div>
-                        </div>
-                        <script>
-                        function parseGmapsShopCoords(raw) {
-                            if (!raw) return;
-                            const m = String(raw).match(/(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/);
-                            if (m) {
-                                document.getElementById('shop_latitude').value = parseFloat(m[1]).toFixed(7);
-                                document.getElementById('shop_longitude').value = parseFloat(m[2]).toFixed(7);
-                            }
-                        }
-                        function cekTitikGmapsShop() {
-                            const lat = document.getElementById('shop_latitude').value.trim();
-                            const lng = document.getElementById('shop_longitude').value.trim();
-                            if (!lat || !lng) {
-                                alert('Isi Latitude dan Longitude terlebih dahulu.');
-                                return;
-                            }
-                            window.open('https://maps.google.com/?q=' + encodeURIComponent(lat + ',' + lng), '_blank');
-                        }
-                        function ambilLokasiShop() {
-                            if (!navigator.geolocation) {
-                                alert('Browser tidak mendukung GPS.');
-                                return;
-                            }
-                            navigator.geolocation.getCurrentPosition(function(pos) {
-                                document.getElementById('shop_latitude').value = pos.coords.latitude.toFixed(7);
-                                document.getElementById('shop_longitude').value = pos.coords.longitude.toFixed(7);
-                            }, function(err) {
-                                alert('Gagal mengambil GPS: ' + err.message);
-                            }, { enableHighAccuracy: true, timeout: 10000 });
-                        }
-                        </script>
+                        @include('shop.partials.geofence_map', ['shop' => $shop])
 
                         {{-- <div class="form-group row">
                             <label for="investors" class="col-sm-4 col-form-label">Investor</label>

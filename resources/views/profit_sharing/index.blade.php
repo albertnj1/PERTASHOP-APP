@@ -6,9 +6,9 @@
     <div class="metrics-card">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
             <div style="display: flex; align-items: center; gap: 12px;">
-                @if (Auth::user()->role == 'admin')
+                @if (Auth::user()->role == 'admin' && $shops->count() <= 1)
                     <h2 class="card-title" style="margin: 0; font-size: 1.2rem;">
-                        {{ trim((Auth::user()->admin?->shop?->kode ?? '') . ' ' . (Auth::user()->admin?->shop?->nama ?? '-')) }}</h2>
+                        {{ trim(($shops->first()?->kode ?? '') . ' ' . ($shops->first()?->nama ?? '-')) }}</h2>
                 @else
                     <select name="shop_id" class="form-control" style="padding: 8px 16px; border-radius: 20px; border: 1px solid rgba(0,0,0,0.1); outline: none; background: #fff; cursor: pointer;">
                         @foreach ($shops as $shop)
@@ -103,7 +103,7 @@
                     className: 'text-right',
                     render: function(data, type) {
                         if (type === 'display') {
-                            return data.toFixed(2) + '%';
+                            return formatNumber(data) + '%';
                         }
                         return data;
                     }
@@ -134,8 +134,6 @@
                     }
                 });
             });
-
-            console.log(columns);
 
             var dataTable = $('#table').DataTable({
                 processing: true,

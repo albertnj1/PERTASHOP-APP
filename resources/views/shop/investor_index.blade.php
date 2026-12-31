@@ -62,7 +62,7 @@
                                                                 <span class="dot mr-1" style="display:inline-block; width:10px; height:10px; border-radius:50%; background-color:{{ $c }};"></span> 
                                                                 {{ $inv->user->name }}
                                                             </span>
-                                                            <span class="badge badge-success px-2 py-1">{{ number_format($inv->pivot->persentase, 2) }}%</span>
+                                                            <span class="badge badge-success px-2 py-1">{{ formatNumber($inv->pivot->persentase) }}%</span>
                                                         </div>
                                                         <div class="d-flex justify-content-between text-muted mt-1" style="font-size: 11px;">
                                                             <span>Nominal:</span>
@@ -103,22 +103,37 @@
                                     <tr>
                                         <th>Kode</th>
                                         <th>Nama Pertashop</th>
+                                        <th>Perusahaan / Badan Usaha</th>
+                                        <th>No. Ship To</th>
+                                        <th>No. Sold To</th>
                                         <th>Alamat</th>
-                                        <th>Badan Usaha</th>
+                                        <th>Koordinat &amp; Arah</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @foreach($shops as $shop)
                                     <tr>
-                                        <td>{{ $shop->kode }}</td>
+                                        <td><span class="badge badge-light border">{{ $shop->kode }}</span></td>
                                         <td><strong>{{ $shop->nama }}</strong></td>
+                                        <td>{{ $shop->company_name }}</td>
+                                        <td>{{ $shop->ship_to_number ?: '-' }}</td>
+                                        <td>{{ $shop->sold_to_number ?: '-' }}</td>
                                         <td>{{ $shop->alamat }}</td>
-                                        <td>{{ $shop->corporation ? $shop->corporation->nama : '-' }}</td>
+                                        <td>
+                                            @if($shop->latitude !== null && $shop->longitude !== null)
+                                                <div class="small text-muted">{{ number_format($shop->latitude, 5) }}, {{ number_format($shop->longitude, 5) }}</div>
+                                                <a href="{{ $shop->google_maps_url }}" target="_blank" rel="noopener" class="btn btn-xs btn-outline-primary mt-1">
+                                                    <i class="fas fa-directions mr-1"></i> Google Maps
+                                                </a>
+                                            @else
+                                                <span class="text-muted small">-</span>
+                                            @endif
+                                        </td>
                                     </tr>
                                     @endforeach
                                     @if(count($shops) == 0)
                                     <tr>
-                                        <td colspan="4" class="text-center text-muted py-4">Belum ada investasi Pertashop.</td>
+                                        <td colspan="7" class="text-center text-muted py-4">Belum ada investasi Pertashop.</td>
                                     </tr>
                                     @endif
                                 </tbody>

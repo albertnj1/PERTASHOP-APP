@@ -26,9 +26,9 @@
                             @if (Auth::user()->role == 'operator')
                                 <h3 class="card-title mr-2">
                                     {{ trim((Auth::user()->operator?->shop?->kode ?? '') . ' ' . (Auth::user()->operator?->shop?->nama ?? '-')) }}</h3>
-                            @elseif(Auth::user()->role == 'admin')
+                            @elseif(Auth::user()->role == 'admin' && $shops->count() <= 1)
                                 <h3 class="card-title mr-2">
-                                    {{ trim((Auth::user()->admin?->shop?->kode ?? '') . ' ' . (Auth::user()->admin?->shop?->nama ?? '-')) }}</h3>
+                                    {{ trim(($shops->first()?->kode ?? '') . ' ' . ($shops->first()?->nama ?? '-')) }}</h3>
                             @else
                                 <select name="shop_id" class="form-control mr-2" style="width: 200px">
                                     @foreach ($shops as $shop)

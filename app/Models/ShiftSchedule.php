@@ -12,10 +12,17 @@ class ShiftSchedule extends Model
     protected $guarded = ['id'];
 
     protected $casts = [
-        'tanggal'     => 'date',
-        'jam_mulai'   => 'string',
-        'jam_selesai' => 'string',
-        'presensi_at' => 'datetime',
+        'tanggal'            => 'date',
+        'jam_mulai'          => 'string',
+        'jam_selesai'        => 'string',
+        'durasi_jam'         => 'float',
+        'grace_period_menit' => 'integer',
+        'late_minutes'       => 'integer',
+        'presensi_at'        => 'datetime',
+        'gps_captured_at'    => 'datetime',
+        'gps_accuracy'       => 'float',
+        'is_manual_admin'    => 'boolean',
+        'manual_input_at'    => 'datetime',
     ];
 
     public const SHIFT_CODES = [
@@ -29,19 +36,52 @@ class ShiftSchedule extends Model
     public static function metaForCode(?string $code): ?array
     {
         $key = strtoupper(trim((string) $code));
-        return self::SHIFT_CODES[$key] ?? null;
+        if ($key === '') {
+            return null;
+        }
+        if (isset(self::SHIFT_CODES[$key])) {
+            return self::SHIFT_CODES[$key];
+        }
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('shift_templates')) {
+                $tpl = ShiftTemplate::whereRaw('UPPER(kode) = ?', [$key])->orderByDesc('is_active')->first();
+                if ($tpl) {
+                    $startHm = substr((string) $tpl->jam_mulai, 0, 5);
+                    $endHm = substr((string) $tpl->jam_selesai, 0, 5);
+                    return [
+                        'template_id'        => $tpl->id,
+                        'label'              => $tpl->nama,
+                        'jam_mulai'          => $startHm,
+                        'jam_selesai'        => $endHm,
+                        'durasi_jam'         => (float) $tpl->durasi_jam,
+                        'grace_period_menit' => (int) $tpl->grace_period_menit,
+                        'shift_ke'           => (int) ($tpl->shift_ke ?: 1),
+                        'status'             => $key === 'T' ? 'training' : 'dijadwalkan',
+                        'bg'                 => $tpl->warna ?: '#0f766e',
+                        'fg'                 => '#ffffff',
+                        'desc'               => "{$tpl->nama} ({$startHm} sd {$endHm})",
+                    ];
+                }
+            }
+        } catch (\Throwable $e) {
+            // fallback
+        }
+        return null;
     }
 
     public function resolvedCode(): string
     {
-        if ($this->kode_shift && isset(self::SHIFT_CODES[strtoupper($this->kode_shift)])) {
-            return strtoupper($this->kode_shift);
+        if (!empty($this->kode_shift)) {
+            return strtoupper(trim((string) $this->kode_shift));
         }
         if ($this->status === 'libur') {
             return 'X';
         }
         if ($this->status === 'training') {
             return 'T';
+        }
+        if ($this->shift_template_id && $this->relationLoaded('shiftTemplate') && $this->shiftTemplate) {
+            return strtoupper(trim((string) $this->shiftTemplate->kode));
         }
         $start = substr((string) $this->jam_mulai, 0, 5);
         $end = substr((string) $this->jam_selesai, 0, 5);
@@ -50,6 +90,12 @@ class ShiftSchedule extends Model
         }
         if ((int) $this->shift_ke === 2 || $start === '14:00') {
             return 'S';
+        }
+        if ((int) $this->shift_ke === 4) {
+            return 'S4';
+        }
+        if ((int) $this->shift_ke === 5) {
+            return 'S5';
         }
         return 'P';
     }
@@ -81,6 +127,11 @@ class ShiftSchedule extends Model
         });
     }
 
+    public function shiftTemplate()
+    {
+        return $this->belongsTo(ShiftTemplate::class);
+    }
+
     public function shop()
     {
         return $this->belongsTo(Shop::class);
@@ -89,6 +140,11 @@ class ShiftSchedule extends Model
     public function operator()
     {
         return $this->belongsTo(Operator::class);
+    }
+
+    public function manualInputBy()
+    {
+        return $this->belongsTo(User::class, 'manual_input_by');
     }
 
     public function swaps()

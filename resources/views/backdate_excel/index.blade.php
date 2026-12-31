@@ -241,7 +241,7 @@
                       <span class="bd-src-badge bd-src-excel">Upload Excel</span>
                     @endif
                   </td>
-                  <td class="text-right font-weight-bold">{{ number_format($penjLiter, 2, ',', '.') }}</td>
+                  <td class="text-right font-weight-bold">{{ formatNumber($penjLiter) }}</td>
                   <td class="text-right">Rp {{ number_format($labaKotor, 0, ',', '.') }}</td>
                   <td class="text-right font-weight-bold" style="color: {{ $labaBersih < 0 ? '#b91c1c' : '#047857' }};">
                     Rp {{ number_format($labaBersih, 0, ',', '.') }}

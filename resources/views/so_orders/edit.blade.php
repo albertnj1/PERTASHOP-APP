@@ -99,8 +99,9 @@
                                     </div>
                                     <div class="col-md-6">
                                         <div class="form-group">
-                                            <label for="lo_number"># Nomor LO <span class="text-danger">*</span></label>
-                                            <input type="text" class="form-control" id="lo_number" name="lo_number" value="{{ old('lo_number', $soOrder->lo_number) }}" required>
+                                            <label for="lo_number"># Nomor LO <span class="text-muted font-weight-normal">(Opsional)</span></label>
+                                            <input type="text" class="form-control" id="lo_number" name="lo_number" value="{{ old('lo_number', $soOrder->lo_number) }}" placeholder="Isi setelah Nomor LO keluar dari Depot Maos">
+                                            <small class="form-text text-muted">Diterbitkan oleh Depot Maos (Pertamina); dapat diisi atau diperbarui kapan saja.</small>
                                         </div>
                                     </div>
                                 </div>
