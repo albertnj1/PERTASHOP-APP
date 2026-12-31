@@ -794,6 +794,13 @@ class MonthlyReportCalculationService
         // 2. Import / Sync CapitalRecap rows from Excel if present in Hal 4
         if (!empty($h4['capital_recaps'])) {
             foreach ($h4['capital_recaps'] as $r) {
+                $existingRecap = CapitalRecap::where('shop_id', $shop->id)
+                    ->where('bulan', $r['bulan'])
+                    ->where('tahun', $r['tahun'])
+                    ->first();
+                if ($existingRecap && ($existingRecap->source ?? 'system_auto') === 'historical_import') {
+                    continue;
+                }
                 CapitalRecap::updateOrCreate(
                     [
                         'shop_id' => $shop->id,
@@ -812,33 +819,41 @@ class MonthlyReportCalculationService
                         'posisi_akhir_modal'              => $r['posisi_akhir_modal'] ?? 0,
                         'harga_beli_pertamax'             => $r['harga_beli_pertamax'] ?? 0,
                         'konversi_liter'                  => $r['konversi_liter'] ?? 0,
+                        'source'                          => 'system_auto',
                     ]
                 );
             }
         } else {
             // Ensure this month's row exists in CapitalRecap
-            $startDate = $shop->tanggal_mulai_operasional ?: $period->startOfMonth()->toDateString();
-            $start = Carbon::parse($startDate)->startOfMonth();
-            $diffInMonths = $start->diffInMonths($period->copy()->startOfMonth());
-            $tahun_ke = floor($diffInMonths / 12) + 1;
-            $hBeli = $h1['final_harga_beli'] ?? 15334.81;
+            $existingRecap = CapitalRecap::where('shop_id', $shop->id)
+                ->where('bulan', $month)
+                ->where('tahun', $year)
+                ->first();
+            if (!$existingRecap || ($existingRecap->source ?? 'system_auto') !== 'historical_import') {
+                $startDate = $shop->tanggal_mulai_operasional ?: $period->startOfMonth()->toDateString();
+                $start = Carbon::parse($startDate)->startOfMonth();
+                $diffInMonths = $start->diffInMonths($period->copy()->startOfMonth());
+                $tahun_ke = floor($diffInMonths / 12) + 1;
+                $hBeli = $h1['final_harga_beli'] ?? 15334.81;
 
-            CapitalRecap::updateOrCreate(
-                [
-                    'shop_id' => $shop->id,
-                    'bulan'   => $month,
-                    'tahun'   => $year,
-                ],
-                [
-                    'tahun_ke'                        => $tahun_ke,
-                    'nilai_modal_awal'                => $h3['saldo_awal_modal'] ?? 60000000,
-                    'penyusutan_rugi'                 => ($h2['laba_bersih'] ?? 0) < 0 ? ($h2['laba_bersih'] ?? 0) : 0,
-                    'penyusutan_pajak_bank'           => -abs($h3['pajak_bank'] ?? 0),
-                    'penambahan_keuntungan'           => $h2['alokasi_penambahan_modal'] ?? 0,
-                    'penambahan_bunga_bank'           => $h3['bunga_bank'] ?? 0,
-                    'harga_beli_pertamax'             => $hBeli,
-                ]
-            );
+                CapitalRecap::updateOrCreate(
+                    [
+                        'shop_id' => $shop->id,
+                        'bulan'   => $month,
+                        'tahun'   => $year,
+                    ],
+                    [
+                        'tahun_ke'                        => $tahun_ke,
+                        'nilai_modal_awal'                => $h3['saldo_awal_modal'] ?? 60000000,
+                        'penyusutan_rugi'                 => ($h2['laba_bersih'] ?? 0) < 0 ? ($h2['laba_bersih'] ?? 0) : 0,
+                        'penyusutan_pajak_bank'           => -abs($h3['pajak_bank'] ?? 0),
+                        'penambahan_keuntungan'           => $h2['alokasi_penambahan_modal'] ?? 0,
+                        'penambahan_bunga_bank'           => $h3['bunga_bank'] ?? 0,
+                        'harga_beli_pertamax'             => $hBeli,
+                        'source'                          => 'system_auto',
+                    ]
+                );
+            }
         }
 
         // 3. Trigger Cascading Recalculation across all months for this shop

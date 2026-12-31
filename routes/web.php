@@ -189,6 +189,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
         Route::prefix('modal')->group(function () {
             Route::get('/', [ModalController::class, 'index'])->name('modal.index');
+            Route::post('/import-history', [ModalController::class, 'importHistory'])->name('modal.import-history');
             Route::get('/{shop_id}/{year_month}', [ModalController::class, 'edit'])->name('modal.edit');
         });
 

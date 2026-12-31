@@ -138,6 +138,18 @@ class BackdateGridTemplateService
             ];
         }
 
+        // Fallback estafet: jika saldo_awal_modal belum ada dari arsip Backdate, ambil dari Rekap Modal (CapitalRecap) bulan sebelumnya
+        if ($opening['saldo_awal_modal'] <= 0 && \Illuminate\Support\Facades\Schema::hasTable('capital_recaps')) {
+            $prevEndingModal = \App\Models\CapitalRecap::getPreviousEndingModal(
+                $shop->id,
+                (int) $periodCarbon->year,
+                (int) $periodCarbon->month
+            );
+            if ($prevEndingModal !== null && $prevEndingModal != 0.0) {
+                $opening['saldo_awal_modal'] = $prevEndingModal;
+            }
+        }
+
         $savedGridInput = null;
         if ($existingFile && is_array($existingFile->processing_result)) {
             $savedGridInput = $existingFile->processing_result['grid_input'] ?? null;

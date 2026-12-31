@@ -195,4 +195,45 @@ class ModalController extends Controller
 
         return view('modal.edit', compact('shop', 'date', 'alokasi_keuntungan', 'profit_sharing', 'belum_disetorkan', 'sisa_do', 'rupiah_sisa_do', 'harga_beli'));
     }
+
+    public function importHistory(Request $request)
+    {
+        $role = Auth::user()?->role;
+        if (!in_array($role, ['super-admin', 'super_admin', 'superadmin', 'admin'], true)) {
+            abort(403, 'Hanya Super Admin atau Admin yang dapat mengimpor riwayat Rekap Modal.');
+        }
+
+        $validated = $request->validate([
+            'shop_id'    => 'required|exists:shops,id',
+            'excel_file' => 'required|file|mimes:xlsx,xls|max:10240',
+        ]);
+
+        if ($role === 'admin') {
+            $adminShops = $this->getAdminShopIds();
+            if (!in_array((int) $validated['shop_id'], $adminShops, true)) {
+                abort(403, 'Anda tidak memiliki akses ke cabang Pertashop ini.');
+            }
+        }
+
+        $shop = Shop::findOrFail((int) $validated['shop_id']);
+
+        try {
+            $result = \App\Services\CapitalRecapHistoryImportService::importFromFile(
+                $request->file('excel_file')->getRealPath(),
+                $shop
+            );
+        } catch (\Throwable $e) {
+            return back()->withErrors(['excel_file' => 'Gagal mengimpor Excel Rekap Modal: ' . $e->getMessage()]);
+        }
+
+        $range = ($result['first_period'] && $result['last_period'])
+            ? " ({$result['first_period']} s/d {$result['last_period']})"
+            : '';
+
+        return back()->with(
+            'success',
+            "Import Rekap Modal {$shop->nama} dari sheet \"{$result['sheet_name']}\"{$range} berhasil: "
+            . "{$result['imported']} baru, {$result['updated']} diperbarui, {$result['skipped']} dilewati (sudah system_auto)."
+        );
+    }
 }
