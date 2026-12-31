@@ -231,7 +231,8 @@ class PayrollCalculationService
         return DB::transaction(function () use (
             $existingPeriod, $shopId, $bulan, $tahun, $payrollSystem,
             $operatorTotals, $dailySplitsData, $totalPenjualanLiter,
-            $attendanceRecaps, $savingsTotals, $loanTotals, $loanDeductionsPlan, $generatedBy
+            $attendanceRecaps, $savingsTotals, $loanTotals, $loanDeductionsPlan, $generatedBy,
+            $shiftSchedules
         ) {
             // Hapus periode lama jika ada (draft)
             if ($existingPeriod) {
@@ -398,10 +399,16 @@ class PayrollCalculationService
                 // Auto-pull potongan hutang / kasbon yang sudah APPROVED / ACTIVE (desimal murni)
                 $potonganHutang  = floatval($loanTotals[$opId] ?? 0.0);
 
+                // Hitung total keterlambatan & potongan telat (jika diaktifkan pada skema penggajian)
+                $totalMenitTelat = $this->sumOperatorLateMinutes($shiftSchedules, $opId);
+                $potonganTelat = (($payrollSystem->potongan_telat_aktif ?? false) && $totalMenitTelat > 0 && $rateJam > 0)
+                    ? (($totalMenitTelat / 60.0) * $rateJam)
+                    : 0.0;
+
                 // THP = (Gaji_Pokok + Gaji_Variable + Uang_Transport + Lembur + Lembur_Hari_Raya) - Total_Potongan
                 // Desimal murni — tidak ada round() di sini. Pembulatan hanya di tampilan.
                 $gajiKotor     = $gajiPokok + $gajiVariable + $uangTransport + $lemburBiasa + $lemburHariRaya;
-                $totalPotongan = $potonganAlpha + $kurangSetoran + $tabunganSetoran + $potonganHutang;
+                $totalPotongan = $potonganAlpha + $kurangSetoran + $tabunganSetoran + $potonganHutang + $potonganTelat;
                 $thp           = $gajiKotor - $totalPotongan;
                 $sisaKurangBayar = $thp < 0 ? abs($thp) : 0.0;
 
@@ -418,6 +425,8 @@ class PayrollCalculationService
                     'thr'                   => 0,
                     'uang_transport'        => $uangTransport,
                     'potongan_tidak_masuk'  => $potonganAlpha,
+                    'potongan_telat'        => $potonganTelat,
+                    'total_menit_telat'     => $totalMenitTelat,
                     'kurang_setoran'        => $kurangSetoran,
                     'tabungan_gaji'         => 0,
                     'tabungan_setoran'      => $tabunganSetoran,
@@ -645,6 +654,9 @@ class PayrollCalculationService
                 }
                 $totalJam += $mulai->diffInMinutes($selesai) / 60;
                 $adaJam    = true;
+            } elseif (!empty($shift->durasi_jam) && floatval($shift->durasi_jam) > 0) {
+                $totalJam += floatval($shift->durasi_jam);
+                $adaJam    = true;
             } else {
                 $shiftKe   = (int) ($shift->shift_ke ?? 1);
                 $totalJam += floatval($shiftConfig[$shiftKe]['durasi_jam'] ?? 8.0);
@@ -652,6 +664,36 @@ class PayrollCalculationService
         }
 
         return ['jam' => $totalJam, 'ada_jam' => $adaJam];
+    }
+
+    /**
+     * Jumlahkan total keterlambatan (menit) operator dari snapshot shift_schedules bulan ini.
+     */
+    private function sumOperatorLateMinutes(Collection $shiftsByDate, int $opId): int
+    {
+        $total = 0;
+        foreach ($shiftsByDate as $tanggal => $dayShifts) {
+            foreach ($dayShifts as $shift) {
+                if ((int) $shift->operator_id !== $opId) {
+                    continue;
+                }
+                if (!in_array($shift->status, ['hadir', 'training'], true)) {
+                    continue;
+                }
+                if ($shift->late_minutes !== null && (int) $shift->late_minutes > 0) {
+                    $total += (int) $shift->late_minutes;
+                } elseif ($shift->presensi_at && $shift->jam_mulai) {
+                    $total += \App\Models\ShiftTemplate::computeLateMinutes(
+                        is_string($tanggal) ? $tanggal : $shift->tanggal->format('Y-m-d'),
+                        $shift->jam_mulai,
+                        $shift->presensi_at,
+                        (int) ($shift->grace_period_menit ?? 0),
+                        $shift->jam_selesai
+                    );
+                }
+            }
+        }
+        return $total;
     }
 
     /**
@@ -907,8 +949,13 @@ class PayrollCalculationService
                 }
             }
 
+            $totalMenitTelat = $this->sumOperatorLateMinutes($shiftSchedules, (int) $opId);
+            $potonganTelat = (($payrollSystem->potongan_telat_aktif ?? false) && $totalMenitTelat > 0 && $rateJam > 0)
+                ? (($totalMenitTelat / 60.0) * $rateJam)
+                : 0.0;
+
             $gajiKotor = $gajiPokok + $gajiVariable + $uangTransport + $lemburBiasa + $lemburHariRaya;
-            $thp       = $gajiKotor - ($potonganAlpha + $kurangSetoran + $potonganKasbon);
+            $thp       = $gajiKotor - ($potonganAlpha + $kurangSetoran + $potonganKasbon + $potonganTelat);
 
             $totalKotorAll += $gajiKotor;
             $totalThpAll   += $thp;
@@ -931,6 +978,8 @@ class PayrollCalculationService
                 'kurang_setoran_catatan'      => $resolvedShortfall['catatan'],
                 'potongan_kasbon'             => $potonganKasbon,
                 'potongan_alpha'              => $potonganAlpha,
+                'potongan_telat'              => $potonganTelat,
+                'total_menit_telat'           => $totalMenitTelat,
                 'thp'                         => $thp,
             ];
         }

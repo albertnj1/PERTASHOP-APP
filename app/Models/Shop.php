@@ -216,10 +216,64 @@ class Shop extends Model
     public function getShiftConfig(): array
     {
         if ($this->isShiftBased()) {
+            $shifts = [];
+            $templates = collect();
+            try {
+                if (\Illuminate\Support\Facades\Schema::hasTable('shift_templates')) {
+                    $templates = ShiftTemplate::active()
+                        ->forShop($this->id)
+                        ->orderBy('urutan')
+                        ->orderBy('id')
+                        ->get();
+                }
+            } catch (\Throwable $e) {
+                $templates = collect();
+            }
+
+            if ($templates->isNotEmpty()) {
+                foreach ($templates as $tpl) {
+                    $key = (int) ($tpl->shift_ke ?: $tpl->id);
+                    $startHm = substr((string) $tpl->jam_mulai, 0, 5);
+                    $endHm = substr((string) $tpl->jam_selesai, 0, 5);
+                    $dur = (float) $tpl->durasi_jam;
+                    $durLabel = rtrim(rtrim(number_format($dur, 2, '.', ''), '0'), '.');
+                    // Preserve primary shift_ke slot without letting 'T' (Training) overwrite 'P' (Shift 1)
+                    if (!isset($shifts[$key]) || strtoupper($tpl->kode) !== 'T') {
+                        if (isset($shifts[$key]) && strtoupper($tpl->kode) === 'T') {
+                            continue;
+                        }
+                        $shifts[$key] = [
+                            'template_id'        => $tpl->id,
+                            'shift_ke'           => $key,
+                            'kode'               => strtoupper($tpl->kode),
+                            'nama'               => $tpl->nama,
+                            'label'              => "{$tpl->nama} ({$startHm} - {$endHm} WIB)",
+                            'jam_mulai'          => $tpl->jam_mulai,
+                            'jam_selesai'        => $tpl->jam_selesai,
+                            'jam_label'          => "{$startHm} - {$endHm} WIB ({$durLabel} Jam)",
+                            'badge'              => $tpl->nama,
+                            'badge_short'        => strtoupper($tpl->kode),
+                            'durasi_jam'         => $dur,
+                            'grace_period_menit' => (int) $tpl->grace_period_menit,
+                            'warna'              => $tpl->warna ?: '#15803d',
+                            'css_class'          => 'shift-' . min(5, max(1, $key)),
+                        ];
+                    }
+                }
+                return [
+                    'type'         => 'shift',
+                    'is_shift'     => true,
+                    'total_shifts' => count($shifts),
+                    'shifts'       => $shifts,
+                    'templates'    => $templates,
+                ];
+            }
+
             return [
                 'type'         => 'shift',
                 'is_shift'     => true,
                 'total_shifts' => 5,
+                'templates'    => collect(),
                 'shifts'       => [
                     1 => [
                         'shift_ke'    => 1,

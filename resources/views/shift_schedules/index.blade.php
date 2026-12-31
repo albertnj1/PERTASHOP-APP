@@ -231,6 +231,9 @@
 
   <div class="d-flex align-items-center flex-wrap" style="gap: 10px;">
     @if ($isShift && !$isInvestor)
+      <button type="button" class="btn font-weight-bold" data-toggle="modal" data-target="#modalManageShiftTemplates" style="background: #ffffff; color: #0f766e; border: 1.5px solid #0f766e; border-radius: 9999px; padding: 8px 16px; font-size: 13px;">
+        <i class="fas fa-sliders-h mr-1"></i> Kelola Shift
+      </button>
       {{-- Button Trigger Modal Generate Pola Shift (Hanya untuk Gumelar & Sumingkir) --}}
       <button type="button" class="btn font-weight-bold" data-toggle="modal" data-target="#modalBulkPattern" style="background: #0f766e; color: #ffffff; border-radius: 9999px; padding: 9px 18px; font-size: 13px; box-shadow: 0 4px 12px rgba(15, 118, 110, 0.2);">
         <i class="fas fa-magic mr-1"></i> Generate Pola Shift Otomatis
@@ -378,9 +381,15 @@
                           $jamSchedule = ($s->jam_mulai && $s->jam_selesai) ? (substr($s->jam_mulai, 0, 5) . ' - ' . substr($s->jam_selesai, 0, 5)) : ($codeMeta['desc'] ?? '-');
                           $lateText = '-';
                           if ($s->presensi_at && $s->jam_mulai && in_array($s->status, ['hadir', 'training'], true)) {
-                              $schedStart = \Carbon\Carbon::createFromFormat('Y-m-d H:i', $s->tanggal->format('Y-m-d') . ' ' . substr($s->jam_mulai, 0, 5), 'Asia/Jakarta');
-                              $actualWib = $s->presensi_at->copy()->timezone('Asia/Jakarta');
-                              $diffMin = $schedStart->diffInMinutes($actualWib, false);
+                              $diffMin = $s->late_minutes !== null
+                                  ? (int) $s->late_minutes
+                                  : \App\Models\ShiftTemplate::computeLateMinutes(
+                                      $s->tanggal->format('Y-m-d'),
+                                      $s->jam_mulai,
+                                      $s->presensi_at,
+                                      (int) ($s->grace_period_menit ?? 0),
+                                      $s->jam_selesai
+                                  );
                               $lateText = $diffMin > 0 ? ("Telat {$diffMin} menit") : 'Tepat Waktu';
                           }
                           $detailPayload = [
@@ -433,9 +442,15 @@
                           $jamSchedule = ($s->jam_mulai && $s->jam_selesai) ? (substr($s->jam_mulai, 0, 5) . ' - ' . substr($s->jam_selesai, 0, 5)) : 'Jam Reguler';
                           $lateText = '-';
                           if ($s->presensi_at && $s->jam_mulai && in_array($s->status, ['hadir', 'training'], true)) {
-                              $schedStart = \Carbon\Carbon::createFromFormat('Y-m-d H:i', $s->tanggal->format('Y-m-d') . ' ' . substr($s->jam_mulai, 0, 5), 'Asia/Jakarta');
-                              $actualWib = $s->presensi_at->copy()->timezone('Asia/Jakarta');
-                              $diffMin = $schedStart->diffInMinutes($actualWib, false);
+                              $diffMin = $s->late_minutes !== null
+                                  ? (int) $s->late_minutes
+                                  : \App\Models\ShiftTemplate::computeLateMinutes(
+                                      $s->tanggal->format('Y-m-d'),
+                                      $s->jam_mulai,
+                                      $s->presensi_at,
+                                      (int) ($s->grace_period_menit ?? 0),
+                                      $s->jam_selesai
+                                  );
                               $lateText = $diffMin > 0 ? ("Telat {$diffMin} menit") : 'Tepat Waktu';
                           }
                           $detailPayload = [
@@ -733,7 +748,7 @@
      MODAL 1: QUICK ASSIGN / PRESENSI CEPAT
      ========================================================================= --}}
 <div class="modal fade" id="modalQuickAssign" tabindex="-1" role="dialog" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-sm" role="document">
+  <div class="modal-dialog modal-dialog-centered" style="max-width: 460px;" role="document">
     <div class="modal-content" style="border-radius: 18px; border: none; overflow: hidden; box-shadow: 0 20px 40px rgba(0,0,0,0.15);">
       <div class="modal-header px-4 py-3" style="background: {{ $isShift ? '#f0fdf4' : '#eff6ff' }}; border-bottom: 1px solid {{ $isShift ? '#d1fae5' : '#dbeafe' }};">
         <div>
@@ -754,49 +769,76 @@
 
         <div class="modal-body p-4">
           @if ($isShift)
-            <label style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase;" class="mb-2">Pilih Shift Kerja</label>
+            @php
+              $activeShiftTemplates = ($shiftTemplates ?? collect())->where('is_active', true)->values();
+              $firstTpl = $activeShiftTemplates->first();
+              $firstStart = $firstTpl ? substr((string) $firstTpl->jam_mulai, 0, 5) : (!empty($shiftConfig['shifts'][1]['jam_mulai']) ? substr($shiftConfig['shifts'][1]['jam_mulai'], 0, 5) : '06:00');
+              $firstEnd = $firstTpl ? substr((string) $firstTpl->jam_selesai, 0, 5) : (!empty($shiftConfig['shifts'][1]['jam_selesai']) ? substr($shiftConfig['shifts'][1]['jam_selesai'], 0, 5) : '14:00');
+            @endphp
+            <input type="hidden" name="shift_template_id" id="qa-shift-template-id" value="{{ $firstTpl?->id ?? '' }}">
+            <input type="hidden" name="shift_ke" id="qa-shift-ke" value="{{ $firstTpl?->shift_ke ?? 1 }}">
+
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <label style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase;" class="mb-0">Pilih Shift Kerja</label>
+              <a href="javascript:void(0)" onclick="$('#modalQuickAssign').modal('hide'); $('#modalManageShiftTemplates').modal('show');" style="font-size: 11.5px; font-weight: 700; color: #0f766e;">
+                <i class="fas fa-sliders-h mr-1"></i>Kelola Master Shift
+              </a>
+            </div>
             
-            <div class="d-flex flex-column" style="gap: 10px;">
-              @foreach ($shiftConfig['shifts'] ?? [] as $shiftNum => $sc)
-                @php
-                  $shiftColor = match ((int) $shiftNum) {
-                      1 => '#15803d',
-                      2 => '#1e40af',
-                      3 => '#6d28d9',
-                      4 => '#0f766e',
-                      default => '#b45309',
-                  };
-                  $badgeStyle = match ((int) $shiftNum) {
-                      3 => 'background: #ede9fe; color: #6d28d9; border-radius: 6px;',
-                      4 => 'background: #ccfbf1; color: #0f766e; border-radius: 6px;',
-                      5 => 'background: #fef3c7; color: #b45309; border-radius: 6px;',
-                      default => 'border-radius: 6px;',
-                  };
-                  $badgeClass = $shiftNum == 1 ? 'badge-success' : ($shiftNum == 2 ? 'badge-primary' : '');
-                  $defaultStart = !empty($sc['jam_mulai']) ? substr($sc['jam_mulai'], 0, 5) : '';
-                  $defaultEnd = !empty($sc['jam_selesai']) ? substr($sc['jam_selesai'], 0, 5) : '';
-                @endphp
-                <label class="btn-shift-option mb-0">
-                  <div class="d-flex align-items-center" style="gap: 10px;">
-                    <input type="radio" name="shift_ke" value="{{ $shiftNum }}" data-jam-mulai="{{ $defaultStart }}" data-jam-selesai="{{ $defaultEnd }}" {{ $loop->first ? 'checked' : '' }} onchange="if(this.checked){ document.getElementById('qa-jam-mulai').value = this.dataset.jamMulai || ''; document.getElementById('qa-jam-selesai').value = this.dataset.jamSelesai || ''; }">
-                    <div>
-                      <div style="font-weight: 700; color: {{ $shiftColor }}; font-size: 13px;">{{ $sc['nama'] }}</div>
-                      <small class="text-muted">{{ $sc['jam_label'] }}</small>
+            <div class="d-flex flex-column" style="gap: 8px; max-height: 290px; overflow-y: auto; padding-right: 2px;">
+              @if ($activeShiftTemplates->isNotEmpty())
+                @foreach ($activeShiftTemplates as $tpl)
+                  @php
+                    $tStart = substr((string) $tpl->jam_mulai, 0, 5);
+                    $tEnd = substr((string) $tpl->jam_selesai, 0, 5);
+                    $durText = rtrim(rtrim(number_format((float) $tpl->durasi_jam, 2, '.', ''), '0'), '.');
+                    $tColor = $tpl->warna ?: '#15803d';
+                  @endphp
+                  <label class="btn-shift-option mb-0">
+                    <div class="d-flex align-items-center" style="gap: 10px;">
+                      <input type="radio" name="_qa_shift_choice" value="{{ $tpl->id }}"
+                             data-template-id="{{ $tpl->id }}"
+                             data-shift-ke="{{ $tpl->shift_ke ?? 1 }}"
+                             data-jam-mulai="{{ $tStart }}"
+                             data-jam-selesai="{{ $tEnd }}"
+                             {{ $loop->first ? 'checked' : '' }}
+                             onchange="if(this.checked){ document.getElementById('qa-shift-template-id').value = this.dataset.templateId || ''; document.getElementById('qa-shift-ke').value = this.dataset.shiftKe || '1'; document.getElementById('qa-jam-mulai').value = this.dataset.jamMulai || ''; document.getElementById('qa-jam-selesai').value = this.dataset.jamSelesai || ''; }">
+                      <div>
+                        <div style="font-weight: 700; color: {{ $tColor }}; font-size: 13px;">{{ $tpl->nama }}</div>
+                        <small class="text-muted">{{ $tStart }} - {{ $tEnd }} WIB ({{ $durText }} Jam){{ $tpl->grace_period_menit > 0 ? ' • Tol. ' . $tpl->grace_period_menit . 'm' : '' }}</small>
+                      </div>
                     </div>
-                  </div>
-                  <span class="badge {{ $badgeClass }} px-2 py-1" style="{{ $badgeStyle }}">{{ $sc['badge'] }}</span>
-                </label>
-              @endforeach
+                    <span class="badge px-2 py-1" style="background: {{ $tColor }}; color: #ffffff; border-radius: 6px;">{{ $tpl->kode }}</span>
+                  </label>
+                @endforeach
+              @else
+                @foreach ($shiftConfig['shifts'] ?? [] as $shiftNum => $sc)
+                  @php
+                    $defaultStart = !empty($sc['jam_mulai']) ? substr($sc['jam_mulai'], 0, 5) : '';
+                    $defaultEnd = !empty($sc['jam_selesai']) ? substr($sc['jam_selesai'], 0, 5) : '';
+                  @endphp
+                  <label class="btn-shift-option mb-0">
+                    <div class="d-flex align-items-center" style="gap: 10px;">
+                      <input type="radio" name="_qa_shift_choice" value="{{ $shiftNum }}" data-shift-ke="{{ $shiftNum }}" data-jam-mulai="{{ $defaultStart }}" data-jam-selesai="{{ $defaultEnd }}" {{ $loop->first ? 'checked' : '' }} onchange="if(this.checked){ document.getElementById('qa-shift-ke').value = this.dataset.shiftKe || '1'; document.getElementById('qa-jam-mulai').value = this.dataset.jamMulai || ''; document.getElementById('qa-jam-selesai').value = this.dataset.jamSelesai || ''; }">
+                      <div>
+                        <div style="font-weight: 700; color: #15803d; font-size: 13px;">{{ $sc['nama'] }}</div>
+                        <small class="text-muted">{{ $sc['jam_label'] }}</small>
+                      </div>
+                    </div>
+                    <span class="badge badge-success px-2 py-1" style="border-radius: 6px;">{{ $sc['badge'] }}</span>
+                  </label>
+                @endforeach
+              @endif
             </div>
 
             <div class="form-row mt-3">
-              <div class="col-6">
+              <div class="col-6 pr-2">
                 <label style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase;">Jam Mulai (Opsional)</label>
-                <input type="time" id="qa-jam-mulai" name="jam_mulai" class="form-control form-control-sm font-weight-bold" style="border-radius: 8px;" value="{{ !empty($shiftConfig['shifts'][1]['jam_mulai']) ? substr($shiftConfig['shifts'][1]['jam_mulai'], 0, 5) : '06:00' }}">
+                <input type="time" id="qa-jam-mulai" name="jam_mulai" class="form-control form-control-sm font-weight-bold" style="border-radius: 8px; min-width: 0; font-size: 13px;" value="{{ $firstStart }}">
               </div>
-              <div class="col-6">
+              <div class="col-6 pl-2">
                 <label style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase;">Jam Selesai (Opsional)</label>
-                <input type="time" id="qa-jam-selesai" name="jam_selesai" class="form-control form-control-sm font-weight-bold" style="border-radius: 8px;" value="{{ !empty($shiftConfig['shifts'][1]['jam_selesai']) ? substr($shiftConfig['shifts'][1]['jam_selesai'], 0, 5) : '14:00' }}">
+                <input type="time" id="qa-jam-selesai" name="jam_selesai" class="form-control form-control-sm font-weight-bold" style="border-radius: 8px; min-width: 0; font-size: 13px;" value="{{ $firstEnd }}">
               </div>
             </div>
 
@@ -1102,6 +1144,130 @@
 @endif
 @endsection
 
+{{-- =========================================================================
+     MODAL 4: KELOLA MASTER SHIFT (CRUD SHIFT TEMPLATES)
+     ========================================================================= --}}
+<div class="modal fade" id="modalManageShiftTemplates" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+    <div class="modal-content" style="border-radius: 18px; border: none; overflow: hidden; box-shadow: 0 20px 40px rgba(0,0,0,0.18);">
+      <div class="modal-header px-4 py-3" style="background: #14261b; color: #ffffff;">
+        <div>
+          <h6 class="modal-title font-weight-bold mb-0" style="font-size: 15px;">
+            <i class="fas fa-sliders-h mr-2"></i> Kelola Master Shift Dinamis
+          </h6>
+          <small style="color: #bbf7d0;">Perubahan Master Shift hanya berlaku untuk jadwal baru dan tidak mengubah riwayat absensi/gaji lama.</small>
+        </div>
+        <button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button>
+      </div>
+
+      <div class="modal-body p-4">
+        <div class="table-responsive mb-4">
+          <table class="table table-sm table-bordered mb-0" style="font-size: 12.5px;">
+            <thead class="thead-light">
+              <tr>
+                <th>Urut</th>
+                <th>Kode</th>
+                <th>Nama Shift</th>
+                <th>Jam Kerja</th>
+                <th>Durasi</th>
+                <th>Toleransi Telat</th>
+                <th>Status</th>
+                <th style="width: 150px;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              @forelse (($shiftTemplates ?? collect()) as $tpl)
+                @php
+                  $tStart = substr((string) $tpl->jam_mulai, 0, 5);
+                  $tEnd = substr((string) $tpl->jam_selesai, 0, 5);
+                @endphp
+                <tr>
+                  <td class="text-center font-weight-bold">{{ $tpl->urutan }}</td>
+                  <td><span class="badge px-2 py-1" style="background: {{ $tpl->warna ?: '#15803d' }}; color: #fff;">{{ $tpl->kode }}</span></td>
+                  <td class="font-weight-bold">{{ $tpl->nama }}</td>
+                  <td class="text-nowrap">{{ $tStart }} - {{ $tEnd }}</td>
+                  <td>{{ rtrim(rtrim(number_format((float) $tpl->durasi_jam, 2, '.', ''), '0'), '.') }} jam</td>
+                  <td>{{ $tpl->grace_period_menit }} menit</td>
+                  <td>
+                    @if ($tpl->is_active)
+                      <span class="badge badge-success">Aktif</span>
+                    @else
+                      <span class="badge badge-secondary">Nonaktif</span>
+                    @endif
+                  </td>
+                  <td class="text-nowrap">
+                    <button type="button" class="btn btn-xs btn-outline-primary font-weight-bold mr-1"
+                            onclick="fillShiftTemplateEdit({{ $tpl->id }}, @json($tpl->kode), @json($tpl->nama), {{ (int) ($tpl->shift_ke ?? 1) }}, @json($tStart), @json($tEnd), {{ (int) $tpl->grace_period_menit }}, @json($tpl->warna ?: '#15803d'), {{ (int) $tpl->urutan }})">
+                      Edit
+                    </button>
+                    <form method="POST" action="{{ route('shift-templates.toggle', $tpl->id) }}" class="d-inline">
+                      @csrf
+                      @method('PATCH')
+                      <button type="submit" class="btn btn-xs {{ $tpl->is_active ? 'btn-outline-warning' : 'btn-outline-success' }} font-weight-bold">
+                        {{ $tpl->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
+                      </button>
+                    </form>
+                  </td>
+                </tr>
+              @empty
+                <tr><td colspan="8" class="text-center text-muted py-3">Belum ada data Master Shift.</td></tr>
+              @endforelse
+            </tbody>
+          </table>
+        </div>
+
+        <form id="formShiftTemplate" method="POST" action="{{ route('shift-templates.store') }}" class="p-3" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px;">
+          @csrf
+          <input type="hidden" name="_method" id="st-method" value="POST">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <strong id="st-form-title" style="font-size: 13px; color: #0f172a;">Tambah Master Shift Baru</strong>
+            <button type="button" id="st-reset-btn" class="btn btn-xs btn-light d-none" onclick="resetShiftTemplateForm()">Batal Edit</button>
+          </div>
+          <div class="form-row">
+            <div class="col-md-2 mb-2">
+              <label class="small font-weight-bold mb-1">Kode *</label>
+              <input type="text" name="kode" id="st-kode" class="form-control form-control-sm" placeholder="S6" maxlength="20" required>
+            </div>
+            <div class="col-md-4 mb-2">
+              <label class="small font-weight-bold mb-1">Nama Shift *</label>
+              <input type="text" name="nama" id="st-nama" class="form-control form-control-sm" placeholder="Shift 6" maxlength="100" required>
+            </div>
+            <div class="col-md-2 mb-2">
+              <label class="small font-weight-bold mb-1">Jam Mulai *</label>
+              <input type="time" name="jam_mulai" id="st-jam-mulai" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-md-2 mb-2">
+              <label class="small font-weight-bold mb-1">Jam Selesai *</label>
+              <input type="time" name="jam_selesai" id="st-jam-selesai" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-md-2 mb-2">
+              <label class="small font-weight-bold mb-1">Shift Ke</label>
+              <input type="number" name="shift_ke" id="st-shift-ke" class="form-control form-control-sm" min="1" max="20" placeholder="Auto">
+            </div>
+            <div class="col-md-3 mb-2">
+              <label class="small font-weight-bold mb-1">Toleransi Telat (Menit)</label>
+              <input type="number" name="grace_period_menit" id="st-grace" class="form-control form-control-sm" min="0" max="180" value="0">
+            </div>
+            <div class="col-md-3 mb-2">
+              <label class="small font-weight-bold mb-1">Warna Badge</label>
+              <input type="color" name="warna" id="st-warna" class="form-control form-control-sm" value="#15803d" style="height: 31px; padding: 2px;">
+            </div>
+            <div class="col-md-2 mb-2">
+              <label class="small font-weight-bold mb-1">Urutan</label>
+              <input type="number" name="urutan" id="st-urutan" class="form-control form-control-sm" min="1" value="{{ ($shiftTemplates ?? collect())->count() + 1 }}">
+            </div>
+            <div class="col-md-4 mb-2 d-flex align-items-end">
+              <button type="submit" class="btn btn-success btn-sm btn-block font-weight-bold">
+                <i class="fas fa-save mr-1"></i> <span id="st-submit-label">Simpan Master Shift</span>
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
 @if (!$isInvestor)
 @push('scripts')
 <script>
@@ -1192,6 +1358,37 @@ function togglePolaOptions(val) {
   } else {
     $('#fixed-shift-group').slideUp(200);
   }
+}
+
+function fillShiftTemplateEdit(id, kode, nama, shiftKe, jamMulai, jamSelesai, grace, warna, urutan) {
+  $('#formShiftTemplate').attr('action', '/shift-templates/' + id);
+  $('#st-method').val('PUT');
+  $('#st-form-title').text('Edit Master Shift: ' + nama);
+  $('#st-submit-label').text('Perbarui Master Shift');
+  $('#st-reset-btn').removeClass('d-none');
+  $('#st-kode').val(kode);
+  $('#st-nama').val(nama);
+  $('#st-shift-ke').val(shiftKe);
+  $('#st-jam-mulai').val(jamMulai);
+  $('#st-jam-selesai').val(jamSelesai);
+  $('#st-grace').val(grace);
+  $('#st-warna').val(warna);
+  $('#st-urutan').val(urutan);
+}
+
+function resetShiftTemplateForm() {
+  $('#formShiftTemplate').attr('action', @json(route('shift-templates.store')));
+  $('#st-method').val('POST');
+  $('#st-form-title').text('Tambah Master Shift Baru');
+  $('#st-submit-label').text('Simpan Master Shift');
+  $('#st-reset-btn').addClass('d-none');
+  $('#st-kode').val('');
+  $('#st-nama').val('');
+  $('#st-shift-ke').val('');
+  $('#st-jam-mulai').val('');
+  $('#st-jam-selesai').val('');
+  $('#st-grace').val(0);
+  $('#st-warna').val('#15803d');
 }
 </script>
 @endpush

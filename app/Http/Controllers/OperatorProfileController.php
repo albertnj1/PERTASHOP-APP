@@ -360,6 +360,17 @@ class OperatorProfileController extends Controller
         };
 
         $now = now();
+        $lateMinutes = 0;
+        if (in_array($mappedStatus, ['hadir', 'training'], true) && $schedule && $schedule->jam_mulai) {
+            $lateMinutes = \App\Models\ShiftTemplate::computeLateMinutes(
+                $validated['tanggal'],
+                $schedule->jam_mulai,
+                $now,
+                (int) ($schedule->grace_period_menit ?? 0),
+                $schedule->jam_selesai
+            );
+        }
+
         $payload = [
             'status'              => $mappedStatus,
             'presensi_status'     => $validated['presensi_status'],
@@ -371,6 +382,10 @@ class OperatorProfileController extends Controller
             'presensi_catatan'    => $validated['catatan'] ?? null,
         ];
 
+        if (\Illuminate\Support\Facades\Schema::hasColumn('shift_schedules', 'late_minutes')) {
+            $payload['late_minutes'] = $lateMinutes;
+        }
+
         if (\Illuminate\Support\Facades\Schema::hasColumn('shift_schedules', 'gps_accuracy')) {
             $payload['gps_accuracy'] = round($accuracy, 2);
             $payload['gps_sample_count'] = $samples;
@@ -381,15 +396,45 @@ class OperatorProfileController extends Controller
         if ($schedule) {
             $schedule->update($payload);
         } else {
-            $schedule = ShiftSchedule::create(array_merge($payload, [
+            $defaultKode = $validated['presensi_status'] === 'training' ? 'T' : 'P';
+            $tpl = \Illuminate\Support\Facades\Schema::hasTable('shift_templates')
+                ? (\App\Models\ShiftTemplate::active()->forShop($shop->id)->whereRaw('UPPER(kode) = ?', [$defaultKode])->orderBy('urutan')->first()
+                    ?? \App\Models\ShiftTemplate::active()->forShop($shop->id)->orderBy('urutan')->first())
+                : null;
+
+            $snapKode  = $tpl ? strtoupper($tpl->kode) : $defaultKode;
+            $snapShift = (int) ($tpl?->shift_ke ?? 1);
+            $snapStart = $tpl?->jam_mulai ?? ($defaultKode === 'T' ? '08:00:00' : '06:00:00');
+            $snapEnd   = $tpl?->jam_selesai ?? ($defaultKode === 'T' ? '16:00:00' : '14:00:00');
+            $snapDur   = $tpl?->durasi_jam ?? \App\Models\ShiftTemplate::calculateDurationHours($snapStart, $snapEnd);
+            $snapGrace = (int) ($tpl?->grace_period_menit ?? 0);
+
+            if (\Illuminate\Support\Facades\Schema::hasColumn('shift_schedules', 'late_minutes') && in_array($mappedStatus, ['hadir', 'training'], true)) {
+                $payload['late_minutes'] = \App\Models\ShiftTemplate::computeLateMinutes(
+                    $validated['tanggal'],
+                    $snapStart,
+                    $now,
+                    $snapGrace,
+                    $snapEnd
+                );
+            }
+
+            $createAttrs = array_merge($payload, [
                 'shop_id'     => $shop->id,
                 'operator_id' => $operator->id,
                 'tanggal'     => $validated['tanggal'],
-                'kode_shift'  => $validated['presensi_status'] === 'training' ? 'T' : 'P',
-                'shift_ke'    => 1,
-                'jam_mulai'   => '06:00',
-                'jam_selesai' => '14:00',
-            ]));
+                'kode_shift'  => $snapKode,
+                'shift_ke'    => $snapShift,
+                'jam_mulai'   => $snapStart,
+                'jam_selesai' => $snapEnd,
+            ]);
+            if (\Illuminate\Support\Facades\Schema::hasColumn('shift_schedules', 'shift_template_id')) {
+                $createAttrs['shift_template_id'] = $tpl?->id;
+                $createAttrs['durasi_jam'] = $snapDur;
+                $createAttrs['grace_period_menit'] = $snapGrace;
+            }
+
+            $schedule = ShiftSchedule::create($createAttrs);
         }
 
         $this->logPresensiAudit(

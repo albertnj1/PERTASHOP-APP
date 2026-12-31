@@ -149,6 +149,9 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::post('shift-schedules/bulk-matrix', [ShiftScheduleController::class, 'bulkMatrixStore'])->name('shift-schedules.bulk-matrix');
         Route::post('shift-schedules/request-swap', [ShiftScheduleController::class, 'requestSwap'])->name('shift-schedules.request-swap');
         Route::post('shift-schedules/{shiftSchedule}/swap', [ShiftScheduleController::class, 'swap'])->name('shift-schedules.swap');
+        Route::post('shift-templates', [\App\Http\Controllers\ShiftTemplateController::class, 'store'])->name('shift-templates.store');
+        Route::put('shift-templates/{shiftTemplate}', [\App\Http\Controllers\ShiftTemplateController::class, 'update'])->name('shift-templates.update');
+        Route::patch('shift-templates/{shiftTemplate}/toggle', [\App\Http\Controllers\ShiftTemplateController::class, 'toggleActive'])->name('shift-templates.toggle');
         Route::post('shift-swaps/{swap}/approve', [ShiftScheduleController::class, 'approveSwap'])->name('shift-swaps.approve');
         Route::post('shift-swaps/{swap}/reject', [ShiftScheduleController::class, 'rejectSwap'])->name('shift-swaps.reject');
     });
