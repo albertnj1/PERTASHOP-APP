@@ -186,15 +186,21 @@ class OvertimeRequestController extends Controller
         }
 
         $validated = $request->validate([
+            'jam_lembur'    => 'nullable|numeric|min:0.5|max:16',
             'catatan_admin' => 'nullable|string|max:500',
         ]);
 
-        $overtimeRequest->update([
-            'status' => 'approved',
+        $updatePayload = [
+            'status'        => 'approved',
             'catatan_admin' => $validated['catatan_admin'] ?? 'Disetujui oleh ' . ($user->role === 'admin' ? 'Admin Cabang' : 'Super Admin'),
-            'approved_by' => $user->id,
-            'approved_at' => now(),
-        ]);
+            'approved_by'   => $user->id,
+            'approved_at'   => now(),
+        ];
+        if ($request->filled('jam_lembur')) {
+            $updatePayload['jam_lembur'] = (float) $validated['jam_lembur'];
+        }
+
+        $overtimeRequest->update($updatePayload);
 
         return redirect()->back()->with('success', 'Pengajuan lembur disetujui dan akan dihitung pada penggajian.');
     }

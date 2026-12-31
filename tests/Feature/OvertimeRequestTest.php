@@ -143,19 +143,21 @@ class OvertimeRequestTest extends TestCase
         $detailPending = $periodPending->details()->where('operator_id', $this->operator->id)->firstOrFail();
         $this->assertEquals(0.0, (float) $detailPending->lembur);
 
-        // 3. Super Admin menyetujui pengajuan
+        // 3. Super Admin menyetujui pengajuan dengan menyesuaikan jam_lembur ke 3.5 jam
         $this->flushSession();
         $approveResponse = $this->actingAs($this->superAdmin)->post(route('overtime-requests.approve', $ot), [
-            'catatan_admin' => 'Disetujui sesuai jadwal bongkar',
+            'jam_lembur'    => 3.5,
+            'catatan_admin' => 'Disetujui sesuai jam aktual 3.5 jam',
         ]);
         $approveResponse->assertRedirect();
         $ot->refresh();
         $this->assertEquals('approved', $ot->status);
+        $this->assertEquals(3.5, (float) $ot->jam_lembur);
 
-        // 4. Payroll menghitung lembur: rateJam = (2.600.000 / 26) / 8 = 12.500 * 4 = 50.000
+        // 4. Payroll menghitung lembur: rateJam = (2.600.000 / 26) / 8 = 12.500 * 3.5 = 43.750
         $periodApproved = $service->generate($this->shop->id, 6, 2026, $this->superAdmin->id);
         $detailApproved = $periodApproved->details()->where('operator_id', $this->operator->id)->firstOrFail();
-        $this->assertEquals(50000.0, (float) $detailApproved->lembur);
+        $this->assertEquals(43750.0, (float) $detailApproved->lembur);
     }
 
     public function test_super_admin_direct_assignment_is_immediately_approved_and_counted_in_payroll(): void
