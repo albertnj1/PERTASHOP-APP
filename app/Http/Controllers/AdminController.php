@@ -132,7 +132,21 @@ class AdminController extends Controller
         $admin->load(['user', 'shop', 'shops']);
         $shops = Shop::orderBy('nama')->get();
         $selectedShopIds = $admin->getShopIds();
-        return view('admin.edit', compact('admin', 'shops', 'selectedShopIds'));
+
+        $lastLoginAt = null;
+        if ($admin->user) {
+            if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'last_login_at') && $admin->user->last_login_at) {
+                $lastLoginAt = \Carbon\Carbon::parse($admin->user->last_login_at);
+            } elseif (class_exists(\App\Models\AuditLog::class) && \Illuminate\Support\Facades\Schema::hasTable('audit_logs')) {
+                $lastLoginLog = \App\Models\AuditLog::where('user_id', $admin->user->id)
+                    ->where('action', 'LOGIN')
+                    ->latest('id')
+                    ->first();
+                $lastLoginAt = $lastLoginLog?->created_at;
+            }
+        }
+
+        return view('admin.edit', compact('admin', 'shops', 'selectedShopIds', 'lastLoginAt'));
     }
 
     public function update(Request $request, Admin $admin)
@@ -149,7 +163,8 @@ class AdminController extends Controller
         $validated = $request->validate([
             'name'       => 'required|string|max:255',
             'email'      => CredentialPolicy::emailRules($user, $request->input('email')),
-            'password'   => CredentialPolicy::passwordRules(required: false),
+            'password'   => CredentialPolicy::passwordRules(required: false, confirmed: $request->filled('password')),
+            'is_active'  => 'nullable|boolean',
             'shop_ids'   => 'required|array|min:1',
             'shop_ids.*' => 'exists:shops,id',
             'no_hp'      => 'nullable|string|max:30',
@@ -164,12 +179,15 @@ class AdminController extends Controller
 
         $shopIds = array_values(array_unique(array_map('intval', $validated['shop_ids'])));
 
-        DB::transaction(function () use ($admin, $user, $validated, $shopIds) {
+        DB::transaction(function () use ($admin, $user, $validated, $shopIds, $request) {
             if ($user) {
                 $userUpdates = [
                     'name'  => $validated['name'],
                     'email' => $validated['email'],
                 ];
+                if ($request->has('is_active')) {
+                    $userUpdates['is_active'] = $request->boolean('is_active');
+                }
                 if (!empty($validated['password'])) {
                     $userUpdates['password'] = Hash::make($validated['password']);
                     $userUpdates['password_changed_at'] = now();

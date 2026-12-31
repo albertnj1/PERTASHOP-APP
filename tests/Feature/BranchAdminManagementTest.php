@@ -170,4 +170,50 @@ class BranchAdminManagementTest extends TestCase
         ]);
         $this->actingAs($this->adminUserA)->post(route('overtime-requests.approve', $otB))->assertStatus(403);
     }
+
+    public function test_super_admin_can_toggle_admin_active_status_and_require_password_confirmation(): void
+    {
+        $admin = Admin::where('user_id', $this->adminUserA->id)->firstOrFail();
+
+        // 1. Halaman edit menampilkan info meta, counter cabang, status akun, dan konfirmasi password
+        $editRes = $this->actingAs($this->superAdmin)->get(route('admins.edit', $admin->id));
+        $editRes->assertOk()
+            ->assertSee('Status Akun')
+            ->assertSee('shop-selected-counter', false)
+            ->assertSee('Konfirmasi Password Baru')
+            ->assertSee('Terakhir login:');
+
+        // 2. Jika password diisi tetapi konfirmasi tidak cocok -> gagal validasi
+        $badPwRes = $this->actingAs($this->superAdmin)->put(route('admins.update', $admin->id), [
+            'name'                  => 'Admin Kemutug',
+            'email'                 => $this->adminUserA->email,
+            'is_active'             => '1',
+            'shop_ids'              => [$this->shopA->id],
+            'password'              => 'NewSecretPass123!',
+            'password_confirmation' => 'Mismatch123!',
+        ]);
+        $badPwRes->assertSessionHasErrors('password');
+
+        // 3. Nonaktifkan admin cabang + password konfirmasi cocok -> sukses, user tetap ada, login ditolak
+        $okRes = $this->actingAs($this->superAdmin)->put(route('admins.update', $admin->id), [
+            'name'                  => 'Admin Kemutug',
+            'email'                 => $this->adminUserA->email,
+            'is_active'             => '0',
+            'shop_ids'              => [$this->shopA->id, $this->shopB->id],
+            'password'              => 'NewSecretPass123!',
+            'password_confirmation' => 'NewSecretPass123!',
+        ]);
+        $okRes->assertRedirect(route('admins.index'));
+
+        $this->assertFalse((bool) $this->adminUserA->fresh()->is_active);
+        $this->assertDatabaseHas('admins', ['id' => $admin->id]);
+
+        auth()->logout();
+        $loginRes = $this->post(route('login'), [
+            'email'    => $this->adminUserA->email,
+            'password' => 'NewSecretPass123!',
+        ]);
+        $loginRes->assertSessionHasErrors('email');
+        $this->assertGuest();
+    }
 }
