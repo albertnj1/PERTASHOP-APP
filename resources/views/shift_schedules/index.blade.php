@@ -759,15 +759,26 @@
             <div class="d-flex flex-column" style="gap: 10px;">
               @foreach ($shiftConfig['shifts'] ?? [] as $shiftNum => $sc)
                 @php
-                  $shiftColor = $shiftNum == 1 ? '#15803d' : ($shiftNum == 3 ? '#6d28d9' : '#1e40af');
-                  $badgeStyle = $shiftNum == 3
-                      ? 'background: #ede9fe; color: #6d28d9; border-radius: 6px;'
-                      : 'border-radius: 6px;';
-                  $badgeClass = $shiftNum == 1 ? 'badge-success' : ($shiftNum == 3 ? '' : 'badge-primary');
+                  $shiftColor = match ((int) $shiftNum) {
+                      1 => '#15803d',
+                      2 => '#1e40af',
+                      3 => '#6d28d9',
+                      4 => '#0f766e',
+                      default => '#b45309',
+                  };
+                  $badgeStyle = match ((int) $shiftNum) {
+                      3 => 'background: #ede9fe; color: #6d28d9; border-radius: 6px;',
+                      4 => 'background: #ccfbf1; color: #0f766e; border-radius: 6px;',
+                      5 => 'background: #fef3c7; color: #b45309; border-radius: 6px;',
+                      default => 'border-radius: 6px;',
+                  };
+                  $badgeClass = $shiftNum == 1 ? 'badge-success' : ($shiftNum == 2 ? 'badge-primary' : '');
+                  $defaultStart = !empty($sc['jam_mulai']) ? substr($sc['jam_mulai'], 0, 5) : '';
+                  $defaultEnd = !empty($sc['jam_selesai']) ? substr($sc['jam_selesai'], 0, 5) : '';
                 @endphp
                 <label class="btn-shift-option mb-0">
                   <div class="d-flex align-items-center" style="gap: 10px;">
-                    <input type="radio" name="shift_ke" value="{{ $shiftNum }}" {{ $loop->first ? 'checked' : '' }}>
+                    <input type="radio" name="shift_ke" value="{{ $shiftNum }}" data-jam-mulai="{{ $defaultStart }}" data-jam-selesai="{{ $defaultEnd }}" {{ $loop->first ? 'checked' : '' }} onchange="if(this.checked){ document.getElementById('qa-jam-mulai').value = this.dataset.jamMulai || ''; document.getElementById('qa-jam-selesai').value = this.dataset.jamSelesai || ''; }">
                     <div>
                       <div style="font-weight: 700; color: {{ $shiftColor }}; font-size: 13px;">{{ $sc['nama'] }}</div>
                       <small class="text-muted">{{ $sc['jam_label'] }}</small>
@@ -776,6 +787,17 @@
                   <span class="badge {{ $badgeClass }} px-2 py-1" style="{{ $badgeStyle }}">{{ $sc['badge'] }}</span>
                 </label>
               @endforeach
+            </div>
+
+            <div class="form-row mt-3">
+              <div class="col-6">
+                <label style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase;">Jam Mulai (Opsional)</label>
+                <input type="time" id="qa-jam-mulai" name="jam_mulai" class="form-control form-control-sm font-weight-bold" style="border-radius: 8px;" value="{{ !empty($shiftConfig['shifts'][1]['jam_mulai']) ? substr($shiftConfig['shifts'][1]['jam_mulai'], 0, 5) : '06:00' }}">
+              </div>
+              <div class="col-6">
+                <label style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase;">Jam Selesai (Opsional)</label>
+                <input type="time" id="qa-jam-selesai" name="jam_selesai" class="form-control form-control-sm font-weight-bold" style="border-radius: 8px;" value="{{ !empty($shiftConfig['shifts'][1]['jam_selesai']) ? substr($shiftConfig['shifts'][1]['jam_selesai'], 0, 5) : '14:00' }}">
+              </div>
             </div>
 
             <div class="form-group mt-3 mb-0">

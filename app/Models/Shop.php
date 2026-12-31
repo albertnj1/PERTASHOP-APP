@@ -219,7 +219,7 @@ class Shop extends Model
             return [
                 'type'         => 'shift',
                 'is_shift'     => true,
-                'total_shifts' => 3,
+                'total_shifts' => 5,
                 'shifts'       => [
                     1 => [
                         'shift_ke'    => 1,
@@ -256,6 +256,30 @@ class Shop extends Model
                         'badge_short' => 'LS',
                         'durasi_jam'  => 12.0,
                         'css_class'   => 'shift-3',
+                    ],
+                    4 => [
+                        'shift_ke'    => 4,
+                        'nama'        => 'Shift 4 (Malam)',
+                        'label'       => 'Shift 4 (21:00 - 06:00 WIB)',
+                        'jam_mulai'   => '21:00:00',
+                        'jam_selesai' => '06:00:00',
+                        'jam_label'   => '21:00 - 06:00 WIB (9 Jam)',
+                        'badge'       => 'Shift 4',
+                        'badge_short' => '4',
+                        'durasi_jam'  => 9.0,
+                        'css_class'   => 'shift-4',
+                    ],
+                    5 => [
+                        'shift_ke'    => 5,
+                        'nama'        => 'Shift 5 (Tambahan)',
+                        'label'       => 'Shift 5 (08:00 - 16:00 WIB)',
+                        'jam_mulai'   => '08:00:00',
+                        'jam_selesai' => '16:00:00',
+                        'jam_label'   => '08:00 - 16:00 WIB (8 Jam)',
+                        'badge'       => 'Shift 5',
+                        'badge_short' => '5',
+                        'durasi_jam'  => 8.0,
+                        'css_class'   => 'shift-5',
                     ],
                 ],
             ];

@@ -197,23 +197,22 @@ class ShiftScheduleController extends Controller
         $shiftConfig = $shop->getShiftConfig();
 
         if ($isShift) {
-            // Cabang bershift (Gumelar & Sumingkir)
-            $allowedShifts = array_keys($shiftConfig['shifts'] ?? [1 => [], 2 => []]);
+            // Cabang bershift (mendukung Shift 1, 2, Long Shift, serta Shift 4, 5, dst.)
             $validated = $request->validate([
                 'shop_id'     => 'required|exists:shops,id',
                 'operator_id' => 'required|exists:operators,id',
                 'tanggal'     => 'required|date',
-                'shift_ke'    => ['required', 'integer', \Illuminate\Validation\Rule::in($allowedShifts)],
+                'shift_ke'    => ['required', 'integer', 'min:1', 'max:10'],
+                'jam_mulai'   => 'nullable|date_format:H:i',
+                'jam_selesai' => 'nullable|date_format:H:i',
                 'status'      => 'nullable|in:dijadwalkan,hadir,alpha,izin,sakit,libur',
                 'keterangan'  => 'nullable|string|max:255',
-            ], [
-                'shift_ke.in' => 'Pilihan shift tidak valid untuk cabang ini (Hanya tersedia Shift 1, Shift 2, dan Long Shift).',
             ]);
 
             $shiftKe    = (int) $validated['shift_ke'];
             $configItem = $shiftConfig['shifts'][$shiftKe] ?? null;
-            $jamMulai   = $configItem['jam_mulai'] ?? null;
-            $jamSelesai = $configItem['jam_selesai'] ?? null;
+            $jamMulai   = !empty($validated['jam_mulai']) ? ($validated['jam_mulai'] . ':00') : ($configItem['jam_mulai'] ?? null);
+            $jamSelesai = !empty($validated['jam_selesai']) ? ($validated['jam_selesai'] . ':00') : ($configItem['jam_selesai'] ?? null);
             $status     = $validated['status'] ?? 'dijadwalkan';
 
             // Cek apakah slot sudah ada

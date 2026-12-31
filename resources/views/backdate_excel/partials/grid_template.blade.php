@@ -1144,7 +1144,7 @@
     return `
       <tr class="bdg-row" data-date="${escHtml(r.tanggal || '')}">
         <td class="bdg-sticky-1" title="${escHtml(r.tanggal || '')}">${escHtml(formatShortDay(r.tanggal || ''))}</td>
-        <td class="text-center bdg-shift-col ${showShiftCls}"><input type="number" min="1" max="3" class="bdg-cell-input bdg-w-xs" data-field="shift_ke" aria-label="Shift" value="${r.shift_ke || 1}"></td>
+        <td class="text-center bdg-shift-col ${showShiftCls}"><input type="number" min="1" class="bdg-cell-input bdg-w-xs" data-field="shift_ke" aria-label="Shift" value="${r.shift_ke || 1}"></td>
         <td class="bdg-shift-col ${showShiftCls}"><input type="text" class="bdg-cell-input bdg-w-sm" data-field="operator" aria-label="Operator" value="${vText('operator')}" style="text-align:left;width:84px;"></td>
         <td class="bdg-opt-col ${optCls}"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-md" data-field="totalisator_awal" aria-label="Totalisator awal" value="${v('totalisator_awal')}" placeholder="Auto"></td>
         <td class="bdg-td-req"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-md" data-field="totalisator_akhir" aria-label="Totalisator akhir" value="${v('totalisator_akhir')}"></td>
