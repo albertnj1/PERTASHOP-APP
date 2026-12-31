@@ -728,25 +728,60 @@ class ShiftScheduleController extends Controller
         try {
             $driver = DB::getDriverName();
 
+            if (!Schema::hasTable('shift_templates')) {
+                Schema::create('shift_templates', function ($table) {
+                    $table->id();
+                    $table->unsignedBigInteger('shop_id')->nullable();
+                    $table->unsignedTinyInteger('shift_ke')->nullable();
+                    $table->string('kode', 20);
+                    $table->string('nama', 100);
+                    $table->time('jam_mulai');
+                    $table->time('jam_selesai');
+                    $table->decimal('durasi_jam', 5, 2);
+                    $table->unsignedSmallInteger('grace_period_menit')->default(0);
+                    $table->string('warna', 30)->default('#15803d');
+                    $table->unsignedSmallInteger('urutan')->default(1);
+                    $table->boolean('is_active')->default(true);
+                    $table->timestamps();
+                });
+            }
+
+            if (\App\Models\ShiftTemplate::count() === 0) {
+                (new \Database\Seeders\ShiftTemplateSeeder())->run();
+            }
+
             if (Schema::hasTable('shift_schedules')) {
                 $schedCols = array_flip(Schema::getColumnListing('shift_schedules'));
                 $neededCols = [
-                    'jam_mulai', 'jam_selesai', 'kode_shift', 'presensi_status',
-                    'foto_bukti', 'presensi_at', 'presensi_lat', 'presensi_lng',
+                    'shift_template_id', 'jam_mulai', 'jam_selesai', 'durasi_jam', 'grace_period_menit',
+                    'kode_shift', 'presensi_status',
+                    'foto_bukti', 'presensi_at', 'late_minutes', 'presensi_lat', 'presensi_lng',
                     'presensi_distance_m', 'presensi_catatan',
                     'gps_accuracy', 'gps_sample_count', 'gps_captured_at', 'location_validation_status',
                     'is_manual_admin', 'manual_input_by', 'manual_input_at',
                 ];
                 if (count(array_diff($neededCols, array_keys($schedCols))) > 0) {
                     Schema::table('shift_schedules', function ($table) use ($schedCols) {
+                        if (!isset($schedCols['shift_template_id'])) {
+                            $table->unsignedBigInteger('shift_template_id')->nullable();
+                        }
                         if (!isset($schedCols['jam_mulai'])) {
                             $table->time('jam_mulai')->nullable()->after('shift_ke');
                         }
                         if (!isset($schedCols['jam_selesai'])) {
                             $table->time('jam_selesai')->nullable()->after('jam_mulai');
                         }
+                        if (!isset($schedCols['durasi_jam'])) {
+                            $table->decimal('durasi_jam', 5, 2)->nullable();
+                        }
+                        if (!isset($schedCols['grace_period_menit'])) {
+                            $table->unsignedSmallInteger('grace_period_menit')->default(0);
+                        }
                         if (!isset($schedCols['kode_shift'])) {
-                            $table->string('kode_shift', 5)->nullable();
+                            $table->string('kode_shift', 20)->nullable();
+                        }
+                        if (!isset($schedCols['late_minutes'])) {
+                            $table->unsignedInteger('late_minutes')->default(0);
                         }
                         if (!isset($schedCols['presensi_status'])) {
                             $table->string('presensi_status', 30)->nullable();
