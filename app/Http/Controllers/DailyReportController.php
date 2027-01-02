@@ -435,7 +435,7 @@ class DailyReportController extends Controller
             ->orderBy('created_at', 'desc')
             ->orderBy('id', 'desc')
             ->first();
-        $totalisator_awal = $latest_daily_report ? $latest_daily_report->totalisator_akhir : $shop->totalisator_awal;
+        $totalisator_awal = round((float) ($latest_daily_report ? $latest_daily_report->totalisator_akhir : $shop->totalisator_awal), 3);
         $stik_awal = $latest_daily_report ? $latest_daily_report->stik_akhir : $shop->stik_awal;
 
         $latest_daily_report_by_operator = $operator_id
@@ -684,9 +684,9 @@ class DailyReportController extends Controller
             ->orderBy('created_at', 'desc')
             ->orderBy('id', 'desc')
             ->first();
-        $totalisator_awal = $latest_daily_report ? floatval($latest_daily_report->totalisator_akhir) : floatval(Shop::find($shop_id)->totalisator_awal);
-        $totalisator_akhir = floatval($request->input('totalisator_akhir'));
-        $diff = $totalisator_akhir - $totalisator_awal;
+        $totalisator_awal = round((float) ($latest_daily_report ? $latest_daily_report->totalisator_akhir : Shop::find($shop_id)->totalisator_awal), 3);
+        $totalisator_akhir = round((float) $request->input('totalisator_akhir'), 3);
+        $diff = round($totalisator_akhir - $totalisator_awal, 3);
 
         if ($diff > 5000 || $diff < 0) {
             return back()->withErrors([
@@ -1037,9 +1037,9 @@ class DailyReportController extends Controller
             }
         }
 
-        $totalisator_awal = floatval($request->input('totalisator_awal'));
-        $totalisator_akhir = floatval($request->input('totalisator_akhir'));
-        $diff = $totalisator_akhir - $totalisator_awal;
+        $totalisator_awal = round((float) $request->input('totalisator_awal'), 3);
+        $totalisator_akhir = round((float) $request->input('totalisator_akhir'), 3);
+        $diff = round($totalisator_akhir - $totalisator_awal, 3);
 
         if ($diff > 5000 || $diff < 0) {
             return back()->withErrors([

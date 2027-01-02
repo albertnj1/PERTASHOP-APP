@@ -87,8 +87,8 @@
                             <label for="totalisator_awal" class="col-sm-4 col-form-label">Totalisator Awal <span class="ux-badge-auto ml-1">Otomatis</span></label>
                             <div class="col-sm-8">
                                 <div class="input-group">
-                                    <input type="number" class="form-control" id="totalisator_awal" name="totalisator_awal"
-                                        value="{{ $dailyReport->totalisator_awal }}" readonly>
+                                    <input type="number" step="0.001" data-fixed-decimals="3" class="form-control" id="totalisator_awal" name="totalisator_awal"
+                                        value="{{ number_format((float) $dailyReport->totalisator_awal, 3, '.', '') }}" readonly>
                                     <div class="input-group-append">
                                         <span class="input-group-text">&ell;</span>
                                     </div>
@@ -101,9 +101,10 @@
                             <div class="col-sm-8">
                                 <div class="input-group">
                                     <input type="text" inputmode="decimal"
+                                        data-indo-force="1" data-allow-decimal="1" data-fixed-decimals="3"
                                         class="form-control comma-decimal-input @error('totalisator_akhir') is-invalid @enderror"
                                         id="totalisator_akhir" name="totalisator_akhir"
-                                        value="{{ old('totalisator_akhir', $dailyReport->totalisator_akhir) }}" required>
+                                        value="{{ old('totalisator_akhir', number_format((float) $dailyReport->totalisator_akhir, 3, '.', '')) }}" required>
                                     <div class="input-group-append">
                                         <span class="input-group-text">&ell;</span>
                                     </div>
@@ -723,7 +724,7 @@
                     volume_penjualan = volume_penjualan - test_pump;
                     rupiah_penjualan = rupiah_penjualan - (test_pump * lastHargaJual);
                 } else {
-                    volume_penjualan = totalisator_akhir - totalisator_awal - test_pump;
+                    volume_penjualan = Math.round((totalisator_akhir - totalisator_awal - test_pump) * 1000) / 1000;
                     rupiah_penjualan = volume_penjualan * default_harga;
                 }
 
@@ -733,7 +734,7 @@
                 const stok_awal = parseCommaNumber($('#stok_awal').val());
                 const penerimaan = parseCommaNumber($('#penerimaan').val());
                 const stok_akhir_teoritis = stok_awal + penerimaan - volume_penjualan;
-                $('#stok_akhir_teoritis').val(stok_akhir_teoritis.toFixed(2));
+                $('#stok_akhir_teoritis').val(stok_akhir_teoritis.toFixed(3));
 
                 const isRainMode = $('#is_rain_pending_stik').is(':checked');
                 const stik_akhir = parseCommaNumber($('#stik_akhir').val());

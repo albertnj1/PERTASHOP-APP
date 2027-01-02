@@ -2,7 +2,7 @@
     if (window.__indoNumberFormatLoaded) return;
     window.__indoNumberFormatLoaded = true;
 
-    var INDO_SELECTOR = 'input[type="number"], input[data-indo-force="1"], input.rupiah-input, input.nominal-input, input.indo-number-input';
+    var INDO_SELECTOR = 'input[type="number"], input[data-indo-force="1"], input[data-fixed-decimals], input.rupiah-input, input.nominal-input, input.indo-number-input';
 
     // Parser angka universal (Excel Accounting, Comma Style, Rp, IDR, format Indonesia, spasi, NBSP)
     window.smartCleanNumberString = function (val, preferIndoDots) {
@@ -34,10 +34,19 @@
         return str;
     };
 
-    window.formatIndoDisplay = function (machineVal, allowDecimal) {
+    window.formatIndoDisplay = function (machineVal, allowDecimal, fixedDecimals) {
         if (machineVal === null || machineVal === undefined || machineVal === '') return '';
         var num = Number(machineVal);
         if (isNaN(num)) return '';
+        var fixedDec = fixedDecimals ? parseInt(fixedDecimals, 10) : 0;
+        if (fixedDec > 0) {
+            var fFactor = Math.pow(10, fixedDec);
+            var fRounded = Math.round(num * fFactor) / fFactor;
+            return fRounded.toLocaleString('id-ID', {
+                minimumFractionDigits: fixedDec,
+                maximumFractionDigits: fixedDec
+            });
+        }
         if (!allowDecimal) {
             return Math.round(num).toLocaleString('id-ID', {
                 minimumFractionDigits: 0,
@@ -51,7 +60,7 @@
         });
     };
 
-    window.toMachineNumberString = function (rawVal, allowDecimal, isInitialDbValue) {
+    window.toMachineNumberString = function (rawVal, allowDecimal, isInitialDbValue, fixedDecimals) {
         if (rawVal === null || rawVal === undefined) return '';
         var str = String(rawVal).trim();
         if (str === '') return '';
@@ -60,6 +69,11 @@
             : window.smartCleanNumberString(str, true);
         var num = Number(cleaned);
         if (isNaN(num)) return '';
+        var fixedDec = fixedDecimals ? parseInt(fixedDecimals, 10) : 0;
+        if (fixedDec > 0) {
+            var fFactor = Math.pow(10, fixedDec);
+            return (Math.round(num * fFactor) / fFactor).toFixed(fixedDec);
+        }
         if (!allowDecimal) {
             return String(Math.round(num));
         }
@@ -71,7 +85,9 @@
         if (!el || el.tagName !== 'INPUT' || el.dataset.indoNum === '1' || el.dataset.noIndoFormat === '1') {
             return;
         }
+        var fixedDec = el.dataset.fixedDecimals ? parseInt(el.dataset.fixedDecimals, 10) : 0;
         var isForced = el.dataset.indoForce === '1' ||
+            fixedDec > 0 ||
             el.classList.contains('rupiah-input') ||
             el.classList.contains('nominal-input') ||
             el.classList.contains('indo-number-input');
@@ -84,22 +100,22 @@
         }
 
         var step = (el.getAttribute('step') || '').trim();
-        var allowDecimal = el.dataset.allowDecimal === '1' || step === 'any' || step.indexOf('.') !== -1;
+        var allowDecimal = fixedDec > 0 || el.dataset.allowDecimal === '1' || step === 'any' || step.indexOf('.') !== -1;
         el.dataset.indoNum = '1';
         el.dataset.allowDecimal = allowDecimal ? '1' : '0';
         el.type = 'text';
         el.inputMode = allowDecimal ? 'decimal' : 'numeric';
 
         if (el.value !== '') {
-            var initMachine = window.toMachineNumberString(el.value, allowDecimal, true);
+            var initMachine = window.toMachineNumberString(el.value, allowDecimal, true, fixedDec);
             if (initMachine !== '') {
-                el.value = window.formatIndoDisplay(initMachine, allowDecimal);
+                el.value = window.formatIndoDisplay(initMachine, allowDecimal, fixedDec);
             }
         }
 
         el.addEventListener('focus', function () {
             if (el.readOnly || el.disabled) return;
-            var m = window.toMachineNumberString(el.value, allowDecimal, false);
+            var m = window.toMachineNumberString(el.value, allowDecimal, false, fixedDec);
             if (m !== '') {
                 el.value = allowDecimal ? m.replace('.', ',') : m;
             }
@@ -107,9 +123,9 @@
 
         el.addEventListener('blur', function () {
             if (el.value.trim() === '') return;
-            var m = window.toMachineNumberString(el.value, allowDecimal, false);
+            var m = window.toMachineNumberString(el.value, allowDecimal, false, fixedDec);
             if (m !== '') {
-                el.value = window.formatIndoDisplay(m, allowDecimal);
+                el.value = window.formatIndoDisplay(m, allowDecimal, fixedDec);
             }
         });
     };
@@ -121,17 +137,18 @@
                 if (arguments.length === 0) {
                     var el = this[0];
                     if (el && el.dataset && el.dataset.indoNum === '1') {
-                        return window.toMachineNumberString(el.value, el.dataset.allowDecimal === '1', false);
+                        return window.toMachineNumberString(el.value, el.dataset.allowDecimal === '1', false, el.dataset.fixedDecimals);
                     }
                     return origVal.apply(this, arguments);
                 }
                 return this.each(function () {
                     if (this.dataset && this.dataset.indoNum === '1') {
                         var allowDec = this.dataset.allowDecimal === '1';
-                        var machine = window.toMachineNumberString(value, allowDec, typeof value === 'number' || /^\-?\d+(\.\d+)?$/.test(String(value).trim()));
+                        var fDec = this.dataset.fixedDecimals;
+                        var machine = window.toMachineNumberString(value, allowDec, typeof value === 'number' || /^\-?\d+(\.\d+)?$/.test(String(value).trim()), fDec);
                         this.value = (document.activeElement === this)
                             ? (allowDec ? machine.replace('.', ',') : machine)
-                            : window.formatIndoDisplay(machine, allowDec);
+                            : window.formatIndoDisplay(machine, allowDec, fDec);
                     } else {
                         origVal.call(window.jQuery(this), value);
                     }

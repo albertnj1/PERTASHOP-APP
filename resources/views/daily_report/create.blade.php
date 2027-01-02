@@ -146,7 +146,7 @@
                             <label for="totalisator_awal" class="col-sm-4 col-form-label">Totalisator Awal <span class="ux-badge-auto ml-1">Otomatis</span></label>
                             <div class="col-sm-8">
                                 <div class="input-group">
-                                    <input type="number" class="form-control" id="totalisator_awal" name="totalisator_awal"
+                                    <input type="number" step="0.001" data-fixed-decimals="3" class="form-control" id="totalisator_awal" name="totalisator_awal"
                                         value="{{ number_format($totalisator_awal, 3, '.', '') }}" readonly>
                                     <div class="input-group-append">
                                         <span class="input-group-text">&ell;</span>
@@ -161,9 +161,10 @@
                             <div class="col-sm-8">
                                 <div class="input-group">
                                     <input type="text" inputmode="decimal"
+                                        data-indo-force="1" data-allow-decimal="1" data-fixed-decimals="3"
                                         class="form-control comma-decimal-input @error('totalisator_akhir') is-invalid @enderror"
                                         id="totalisator_akhir" name="totalisator_akhir"
-                                        placeholder="Contoh: 1.250,5"
+                                        placeholder="Contoh: 1.250,500"
                                         value="{{ old('totalisator_akhir') }}" required>
                                     <div class="input-group-append">
                                         <span class="input-group-text">&ell;</span>
@@ -827,7 +828,7 @@
                         volume_penjualan = volume_penjualan - test_pump;
                         rupiah_penjualan = rupiah_penjualan - (test_pump * lastHargaJual);
                     } else {
-                        volume_penjualan = totalisator_akhir - totalisator_awal - test_pump;
+                        volume_penjualan = Math.round((totalisator_akhir - totalisator_awal - test_pump) * 1000) / 1000;
                         rupiah_penjualan = volume_penjualan * default_harga;
                     }
                 }
@@ -967,7 +968,7 @@
             // PREVIEW PANEL UPDATE
             // ============================================================
             function updatePreviewPanel(volumePenjualan, pendapatan, lossesGain, belumDisetor) {
-                const fmt = (n) => n.toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 3});
+                const fmt = (n) => n.toLocaleString('id-ID', {minimumFractionDigits: 3, maximumFractionDigits: 3});
                 const fmtRp = (n) => 'Rp ' + Math.round(n).toLocaleString('id-ID');
 
                 document.getElementById('prev-volume').textContent = fmt(volumePenjualan) + ' ℓ';

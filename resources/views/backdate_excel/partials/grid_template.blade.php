@@ -1057,6 +1057,16 @@
     return rounded.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: d });
   }
 
+  function fmtFixed(n, dec = 3) {
+    if (n === null || n === undefined || n === '') return '';
+    const num = Number(n);
+    if (!isFinite(num) || num === 0) return '';
+    const d = Math.min(3, Math.max(0, dec));
+    const factor = Math.pow(10, d);
+    const rounded = Math.round(num * factor) / factor;
+    return rounded.toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+
   function applyColumnVisibility() {
     const showShift = shiftsPerDay > 1 || fullColumnsMode;
     $('#bdg-grid-table .bdg-shift-col').toggleClass('bdg-hide-col', !showShift);
@@ -1138,6 +1148,7 @@
     const r = rowData || {};
     const vText = (k) => (r[k] !== undefined && r[k] !== null && r[k] !== 0 && r[k] !== '') ? escHtml(r[k]) : '';
     const v = (k) => (r[k] !== undefined && r[k] !== null && r[k] !== 0 && r[k] !== '') ? fmtInput(r[k], 3) : '';
+    const vTot = (k) => (r[k] !== undefined && r[k] !== null && r[k] !== 0 && r[k] !== '') ? fmtFixed(r[k], 3) : '';
     const showShiftCls = (shiftsPerDay > 1 || fullColumnsMode) ? '' : 'bdg-hide-col';
     const optCls = fullColumnsMode ? '' : 'bdg-hide-col';
 
@@ -1146,8 +1157,8 @@
         <td class="bdg-sticky-1" title="${escHtml(r.tanggal || '')}">${escHtml(formatShortDay(r.tanggal || ''))}</td>
         <td class="text-center bdg-shift-col ${showShiftCls}"><input type="number" min="1" class="bdg-cell-input bdg-w-xs" data-field="shift_ke" aria-label="Shift" value="${r.shift_ke || 1}"></td>
         <td class="bdg-shift-col ${showShiftCls}"><input type="text" class="bdg-cell-input bdg-w-sm" data-field="operator" aria-label="Operator" value="${vText('operator')}" style="text-align:left;width:84px;"></td>
-        <td class="bdg-opt-col ${optCls}"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-md" data-field="totalisator_awal" aria-label="Totalisator awal" value="${v('totalisator_awal')}" placeholder="Auto"></td>
-        <td class="bdg-td-req"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-md" data-field="totalisator_akhir" aria-label="Totalisator akhir" value="${v('totalisator_akhir')}"></td>
+        <td class="bdg-opt-col ${optCls}"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-md" data-field="totalisator_awal" aria-label="Totalisator awal" value="${vTot('totalisator_awal')}" placeholder="Auto"></td>
+        <td class="bdg-td-req"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-md" data-field="totalisator_akhir" aria-label="Totalisator akhir" value="${vTot('totalisator_akhir')}"></td>
         <td class="bdg-td-req"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="test_pump" aria-label="Test pump liter" value="${v('test_pump')}"></td>
         <td class="bdg-opt-col ${optCls}"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="bbm_keluar_lain" aria-label="BBM keluar lain" value="${v('bbm_keluar_lain')}"></td>
         <td class="bdg-td-req"><input type="text" inputmode="decimal" class="bdg-cell-input bdg-w-sm" data-field="pembelian_do" aria-label="Pembelian DO liter" value="${v('pembelian_do')}"></td>
@@ -1206,7 +1217,7 @@
     if (!gridInput) return;
     if (gridInput.skala) $('#bdg-skala').val(fmtInput(gridInput.skala, 3));
     const op = gridInput.opening || {};
-    $('#bdg-open-tot').val(op.totalisator_awal ? fmtInput(op.totalisator_awal, 3) : '');
+    $('#bdg-open-tot').val(op.totalisator_awal ? fmtFixed(op.totalisator_awal, 3) : '');
     $('#bdg-open-stik-cm').val('');
     $('#bdg-open-stok').val(op.stok_awal ? fmtInput(op.stok_awal, 3) : '');
     $('#bdg-open-hpp').val(op.harga_beli_stok_awal ? fmtInput(op.harga_beli_stok_awal, 3) : '');
@@ -1325,10 +1336,10 @@
         const sAwal = rawAwal > 0 ? rawAwal : runningShiftTot;
         const rawAkhir = parseNum(tr.find('[data-field="totalisator_akhir"]').val());
         const sAkhir = rawAkhir > 0 ? rawAkhir : sAwal;
-        const sNozzle = Math.max(0, sAkhir - sAwal);
-        keluarNozzle += sNozzle;
-        runningShiftTot = sAkhir;
-        dayTotAkhir = sAkhir;
+        const sNozzle = Math.max(0, Math.round((sAkhir - sAwal) * 1000) / 1000);
+        keluarNozzle = Math.round((keluarNozzle + sNozzle) * 1000) / 1000;
+        runningShiftTot = Math.round(sAkhir * 1000) / 1000;
+        dayTotAkhir = Math.round(sAkhir * 1000) / 1000;
 
         const sTp = parseNum(tr.find('[data-field="test_pump"]').val());
         const sKl = parseNum(tr.find('[data-field="bbm_keluar_lain"]').val());
@@ -1373,7 +1384,7 @@
         shiftDisplay.push({ tr, sJual, sRp, sBiaya, sTouched, sStik });
       });
 
-      prevTotAkhir = dayTotAkhir;
+      prevTotAkhir = Math.round(dayTotAkhir * 1000) / 1000;
 
       const penjualanLiter = Math.max(0, Math.round((keluarNozzle - testPump - keluarLain) * 1000) / 1000);
       if (penjualanLiter > 0) activeDays++;
@@ -2064,7 +2075,7 @@
 
           $('#bdg-skala').val(fmtInput(res.shop.skala || 21.49, 3));
           $('#bdg-open-stik-cm').val('');
-          $('#bdg-open-tot').val(res.opening.totalisator_awal > 0 ? fmtInput(res.opening.totalisator_awal, 3) : '');
+          $('#bdg-open-tot').val(res.opening.totalisator_awal > 0 ? fmtFixed(res.opening.totalisator_awal, 3) : '');
           $('#bdg-open-stok').val(res.opening.stok_awal > 0 ? fmtInput(res.opening.stok_awal, 3) : '');
           $('#bdg-open-hpp').val(res.opening.harga_beli_stok_awal > 0 ? fmtInput(res.opening.harga_beli_stok_awal, 3) : '');
           $('#bdg-open-modal').val(res.opening.saldo_awal_modal > 0 ? fmtInput(res.opening.saldo_awal_modal, 3) : '');
@@ -2179,9 +2190,12 @@
     const raw = String($(this).val() || '').trim();
     if (raw === '') return;
 
+    const isTotalisatorField = (field === 'totalisator_awal' || field === 'totalisator_akhir' || this.id === 'bdg-open-tot');
+    const formatVal = (v) => isTotalisatorField ? fmtFixed(v, 3) : fmtInput(v, 3);
+
     if (raw.startsWith('=') || (/[+*/]/.test(raw) && /^[0-9.,+\-*/()\s]+$/.test(raw))) {
       const val = parseNum(raw);
-      $(this).attr('title', `Rumus: ${raw}`).val(val !== 0 ? fmtInput(val, 3) : '');
+      $(this).attr('title', `Rumus: ${raw}`).val(val !== 0 ? formatVal(val) : '');
       recalculateAll();
       scheduleUndoSnapshot();
       return;
@@ -2189,9 +2203,9 @@
 
     const val = parseNum(raw);
     if (val !== 0) {
-      $(this).val(fmtInput(val, 3));
+      $(this).val(formatVal(val));
     } else if (raw === '0' || $(this).attr('placeholder') === '0') {
-      $(this).val('0');
+      $(this).val(isTotalisatorField ? '0,000' : '0');
     } else {
       $(this).val('');
     }
