@@ -121,15 +121,10 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::post('overtime-requests/{overtimeRequest}/reject', [\App\Http\Controllers\OvertimeRequestController::class, 'reject'])->name('overtime-requests.reject');
     Route::delete('overtime-requests/{overtimeRequest}', [\App\Http\Controllers\OvertimeRequestController::class, 'destroy'])->name('overtime-requests.destroy');
 
-    // Penyajian file dari storage/app/public agar selalu terbaca di cPanel meski symlink public/storage tidak aktif
-    Route::get('storage-file/{path}', function (string $path) {
-        $baseDir = realpath(storage_path('app/public'));
-        $target = $baseDir ? realpath($baseDir . DIRECTORY_SEPARATOR . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, ltrim($path, '/\\'))) : false;
-        if (!$baseDir || !$target || strpos($target, $baseDir . DIRECTORY_SEPARATOR) !== 0 || !is_file($target)) {
-            abort(404);
-        }
-        return response()->file($target);
-    })->where('path', '.*')->name('storage.file');
+    // Penyajian file dari storage/app/public dengan pengecekan otorisasi kepemilikan cabang/operator
+    Route::get('storage-file/{path}', [\App\Http\Controllers\StorageFileController::class, 'serve'])
+        ->where('path', '.*')
+        ->name('storage.file');
 
     // Keep-alive & refresh CSRF token untuk form input panjang (seperti Grid Backdate)
     Route::get('csrf-refresh', function () {
@@ -434,7 +429,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 });
 
 Route::middleware(['auth', 'auth.session', 'role:super-admin'])->group(function () {
-Route::get('/migrasi-server', function () {
+Route::post('/migrasi-server', function () {
     $log = [];
     $isMysql = \Illuminate\Support\Facades\DB::getDriverName() === 'mysql';
 

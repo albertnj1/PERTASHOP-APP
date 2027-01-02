@@ -202,6 +202,14 @@ class OvertimeRequestController extends Controller
 
         $overtimeRequest->update($updatePayload);
 
+        \App\Models\AuditLog::log(
+            action: 'OVERTIME_APPROVE',
+            modelType: OvertimeRequest::class,
+            modelId: $overtimeRequest->id,
+            description: "Menyetujui lembur #{$overtimeRequest->id} ({$overtimeRequest->jam_lembur} jam) untuk operator #{$overtimeRequest->operator_id}.",
+            shopId: (int) $overtimeRequest->shop_id
+        );
+
         return redirect()->back()->with('success', 'Pengajuan lembur disetujui dan akan dihitung pada penggajian.');
     }
 
@@ -225,6 +233,14 @@ class OvertimeRequestController extends Controller
             'approved_by' => $user->id,
             'approved_at' => now(),
         ]);
+
+        \App\Models\AuditLog::log(
+            action: 'OVERTIME_REJECT',
+            modelType: OvertimeRequest::class,
+            modelId: $overtimeRequest->id,
+            description: "Menolak lembur #{$overtimeRequest->id} untuk operator #{$overtimeRequest->operator_id}.",
+            shopId: (int) $overtimeRequest->shop_id
+        );
 
         return redirect()->back()->with('success', 'Pengajuan lembur ditolak dan tidak dihitung ke gaji.');
     }

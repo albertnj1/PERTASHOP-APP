@@ -134,6 +134,10 @@ class ModalController extends Controller
                 }
 
                 $row['shop_id'] = $shop_id;
+                $rowSource = $recap ? ($recap->source ?? 'system_auto') : 'system_auto';
+                $row['source_badge'] = $rowSource === 'historical_import'
+                    ? '<span class="badge badge-info" title="Data historis hasil import Excel (dilindungi)"><i class="fas fa-file-import mr-1"></i>Historical Import</span>'
+                    : '<span class="badge badge-light border text-muted" title="Kalkulasi otomatis sistem"><i class="fas fa-cogs mr-1"></i>System Auto</span>';
                 $row['action'] = '<a href="' . route('modal.edit', ['shop_id' => $shop_id, 'year_month' => $row['bulan']]) . '" class="btn btn-sm btn-info" title="Detail"><i class="fa fa-list mr-1"></i> Detail</a>';
             }
 
@@ -229,6 +233,14 @@ class ModalController extends Controller
         $range = ($result['first_period'] && $result['last_period'])
             ? " ({$result['first_period']} s/d {$result['last_period']})"
             : '';
+
+        \App\Models\AuditLog::log(
+            action: 'REKAP_MODAL_IMPORT_HISTORY',
+            modelType: \App\Models\CapitalRecap::class,
+            modelId: $shop->id,
+            description: "Import Rekap Modal {$shop->nama}{$range}: {$result['imported']} baru, {$result['updated']} diperbarui, {$result['skipped']} dilewati.",
+            shopId: (int) $shop->id
+        );
 
         return back()->with(
             'success',

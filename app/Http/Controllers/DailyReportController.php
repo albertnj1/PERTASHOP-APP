@@ -943,6 +943,7 @@ class DailyReportController extends Controller
      */
     public function edit(Request $request, DailyReport $dailyReport)
     {
+        $this->authorizeDailyReportAccess($dailyReport);
         if ($this->isLockedPastMidnightForUser($dailyReport)) {
             abort(403, 'Laporan harian yang sudah melewati pukul 23:59 pada hari tersebut terkunci. Hanya Super Admin yang dapat mengedit.');
         }
@@ -985,6 +986,7 @@ class DailyReportController extends Controller
      */
     public function update(Request $request, DailyReport $dailyReport)
     {
+        $this->authorizeDailyReportAccess($dailyReport);
         if ($this->isLockedPastMidnightForUser($dailyReport)) {
             abort(403, 'Laporan harian yang sudah melewati pukul 23:59 pada hari tersebut terkunci. Hanya Super Admin yang dapat mengedit.');
         }
@@ -1284,6 +1286,7 @@ class DailyReportController extends Controller
      */
     public function destroy(DailyReport $dailyReport)
     {
+        $this->authorizeDailyReportAccess($dailyReport);
         if ($this->isLockedPastMidnightForUser($dailyReport)) {
             abort(403, 'Laporan harian yang sudah melewati pukul 23:59 pada hari tersebut terkunci. Hanya Super Admin yang dapat menghapus.');
         }
@@ -1319,6 +1322,20 @@ class DailyReportController extends Controller
         return response()->json([
             'message' => 'Data laporan harian telah dihapus.'
         ]);
+    }
+
+    private function authorizeDailyReportAccess(DailyReport $dailyReport): void
+    {
+        $this->abortIfInvestor('Investor hanya memiliki akses lihat (read-only) pada laporan harian.');
+        $user = Auth::user();
+        if ($user?->role === 'admin') {
+            $this->ensureAdminOwnsShop((int) $dailyReport->shop_id);
+        } elseif ($user?->role === 'operator') {
+            $myOpId = (int) ($user->operator?->id ?? 0);
+            if ($myOpId <= 0 || (int) $dailyReport->operator_id !== $myOpId) {
+                abort(403, 'Operator hanya dapat mengakses laporan harian miliknya sendiri.');
+            }
+        }
     }
 
     /**

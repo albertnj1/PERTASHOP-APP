@@ -563,26 +563,33 @@ class MonthlyReportController extends Controller
                             $excel_keuntungan = $keuntungan;
                         }
 
-                        CapitalRecap::updateOrCreate(
-                            [
-                                'shop_id' => $shop->id,
-                                'bulan' => $bulanRM,
-                                'tahun' => $tahunRM,
-                            ],
-                            [
-                                'tahun_ke' => $tahun_ke,
-                                'nilai_modal_awal' => $modal_awal,
-                                'penyusutan_rugi' => $rugi,
-                                'penyusutan_pajak_bank' => $pajak,
-                                'penambahan_keuntungan' => $keuntungan,
-                                'penambahan_bunga_bank' => $bunga,
-                                'nilai_penambahan_penyusutan' => $nilai_penambahan,
-                                'akumulasi_penambahan_penyusutan' => $akumulasi,
-                                'posisi_akhir_modal' => $posisi_akhir,
-                                'harga_beli_pertamax' => $harga_beli_rm,
-                                'konversi_liter' => $konversi,
-                            ]
-                        );
+                        $existingRecap = CapitalRecap::where('shop_id', $shop->id)
+                            ->where('bulan', $bulanRM)
+                            ->where('tahun', $tahunRM)
+                            ->first();
+                        if (!$existingRecap || ($existingRecap->source ?? 'system_auto') !== 'historical_import') {
+                            CapitalRecap::updateOrCreate(
+                                [
+                                    'shop_id' => $shop->id,
+                                    'bulan' => $bulanRM,
+                                    'tahun' => $tahunRM,
+                                ],
+                                [
+                                    'tahun_ke' => $tahun_ke,
+                                    'nilai_modal_awal' => $modal_awal,
+                                    'penyusutan_rugi' => $rugi,
+                                    'penyusutan_pajak_bank' => $pajak,
+                                    'penambahan_keuntungan' => $keuntungan,
+                                    'penambahan_bunga_bank' => $bunga,
+                                    'nilai_penambahan_penyusutan' => $nilai_penambahan,
+                                    'akumulasi_penambahan_penyusutan' => $akumulasi,
+                                    'posisi_akhir_modal' => $posisi_akhir,
+                                    'harga_beli_pertamax' => $harga_beli_rm,
+                                    'konversi_liter' => $konversi,
+                                    'source' => 'system_auto',
+                                ]
+                            );
+                        }
                     }
                     
                     // Trigger dynamic recalculation
@@ -1263,26 +1270,33 @@ class MonthlyReportController extends Controller
 
             $konversi = $harga_beli_pertamax > 0 ? ($saldo_akhir_modal / $harga_beli_pertamax) : 0;
 
-            CapitalRecap::updateOrCreate(
-                [
-                    'shop_id' => $shop->id,
-                    'bulan' => $month,
-                    'tahun' => $year,
-                ],
-                [
-                    'tahun_ke' => $tahun_ke,
-                    'nilai_modal_awal' => $saldo_awal_modal,
-                    'penyusutan_rugi' => $penyusutan_rugi,
-                    'penyusutan_pajak_bank' => $penyusutan_pajak_bank,
-                    'penambahan_keuntungan' => $penambahan_keuntungan,
-                    'penambahan_bunga_bank' => $bunga_bank,
-                    'nilai_penambahan_penyusutan' => $nilai_penambahan_penyusutan,
-                    'akumulasi_penambahan_penyusutan' => 0, // Recalculation will compute this
-                    'posisi_akhir_modal' => $saldo_akhir_modal,
-                    'harga_beli_pertamax' => $harga_beli_pertamax,
-                    'konversi_liter' => $konversi,
-                ]
-            );
+            $existingRecap = CapitalRecap::where('shop_id', $shop->id)
+                ->where('bulan', $month)
+                ->where('tahun', $year)
+                ->first();
+            if (!$existingRecap || ($existingRecap->source ?? 'system_auto') !== 'historical_import') {
+                CapitalRecap::updateOrCreate(
+                    [
+                        'shop_id' => $shop->id,
+                        'bulan' => $month,
+                        'tahun' => $year,
+                    ],
+                    [
+                        'tahun_ke' => $tahun_ke,
+                        'nilai_modal_awal' => $saldo_awal_modal,
+                        'penyusutan_rugi' => $penyusutan_rugi,
+                        'penyusutan_pajak_bank' => $penyusutan_pajak_bank,
+                        'penambahan_keuntungan' => $penambahan_keuntungan,
+                        'penambahan_bunga_bank' => $bunga_bank,
+                        'nilai_penambahan_penyusutan' => $nilai_penambahan_penyusutan,
+                        'akumulasi_penambahan_penyusutan' => 0, // Recalculation will compute this
+                        'posisi_akhir_modal' => $saldo_akhir_modal,
+                        'harga_beli_pertamax' => $harga_beli_pertamax,
+                        'konversi_liter' => $konversi,
+                        'source' => 'system_auto',
+                    ]
+                );
+            }
         }
 
         // Verify calculations and throw ValidationException if invalid (only for new manual reports)

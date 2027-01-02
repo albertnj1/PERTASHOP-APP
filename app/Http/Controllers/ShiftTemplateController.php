@@ -39,7 +39,7 @@ class ShiftTemplateController extends Controller
         $maxShiftKe = (int) (ShiftTemplate::max('shift_ke') ?? 0);
         $shiftKe = $validated['shift_ke'] ?? max(1, $maxShiftKe + 1);
 
-        ShiftTemplate::create([
+        $tpl = ShiftTemplate::create([
             'shop_id'            => $validated['shop_id'] ?? null,
             'shift_ke'           => $shiftKe,
             'kode'               => strtoupper(trim($validated['kode'])),
@@ -52,6 +52,14 @@ class ShiftTemplateController extends Controller
             'urutan'             => (int) ($validated['urutan'] ?? (ShiftTemplate::count() + 1)),
             'is_active'          => true,
         ]);
+
+        \App\Models\AuditLog::log(
+            action: 'SHIFT_TEMPLATE_CREATE',
+            modelType: ShiftTemplate::class,
+            modelId: $tpl->id,
+            description: "Menambah Master Shift {$tpl->kode} ({$tpl->nama}) {$validated['jam_mulai']}-{$validated['jam_selesai']}.",
+            shopId: $tpl->shop_id ? (int) $tpl->shop_id : null
+        );
 
         return back()->with('success', 'Master Shift baru berhasil ditambahkan.');
     }
@@ -87,6 +95,14 @@ class ShiftTemplateController extends Controller
             'urutan'             => (int) ($validated['urutan'] ?? $shiftTemplate->urutan),
         ]);
 
+        \App\Models\AuditLog::log(
+            action: 'SHIFT_TEMPLATE_UPDATE',
+            modelType: ShiftTemplate::class,
+            modelId: $shiftTemplate->id,
+            description: "Memperbarui Master Shift {$shiftTemplate->kode} ({$shiftTemplate->nama}) {$validated['jam_mulai']}-{$validated['jam_selesai']}.",
+            shopId: $shiftTemplate->shop_id ? (int) $shiftTemplate->shop_id : null
+        );
+
         return back()->with('success', "Master Shift '{$shiftTemplate->nama}' berhasil diperbarui (riwayat absensi & gaji lama tetap terjaga).");
     }
 
@@ -99,6 +115,14 @@ class ShiftTemplateController extends Controller
         ]);
 
         $label = $shiftTemplate->is_active ? 'diaktifkan' : 'dinonaktifkan';
+        \App\Models\AuditLog::log(
+            action: 'SHIFT_TEMPLATE_TOGGLE',
+            modelType: ShiftTemplate::class,
+            modelId: $shiftTemplate->id,
+            description: "Master Shift {$shiftTemplate->kode} ({$shiftTemplate->nama}) {$label}.",
+            shopId: $shiftTemplate->shop_id ? (int) $shiftTemplate->shop_id : null
+        );
+
         return back()->with('success', "Master Shift '{$shiftTemplate->nama}' berhasil {$label}.");
     }
 }

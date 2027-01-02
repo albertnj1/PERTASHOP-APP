@@ -67,6 +67,9 @@ class PayrollController extends Controller
         ]);
 
         $shopId = (int) $validated['shop_id'];
+        if (Auth::user()?->role === 'admin') {
+            $this->ensureAdminOwnsShop($shopId);
+        }
 
         $selectedOperatorIds = null;
         if ($request->boolean('operator_selection_submitted')) {
@@ -156,6 +159,14 @@ class PayrollController extends Controller
                 }
             }
 
+            \App\Models\AuditLog::log(
+                action: 'PAYROLL_GENERATE',
+                modelType: \App\Models\PayrollPeriod::class,
+                modelId: $period->id,
+                description: "Generate penggajian periode {$period->periode_label} untuk cabang #{$shopId}.",
+                shopId: $shopId
+            );
+
             return redirect()
                 ->route('payroll.show', $period->id)
                 ->with('success', "Penggajian berhasil di-generate untuk periode {$period->periode_label}.");
@@ -244,6 +255,7 @@ class PayrollController extends Controller
      */
     public function updateDetail(Request $request, PayrollPeriod $payroll, PayrollDetail $detail)
     {
+        $this->ensureAdminOwnsShop((int) $payroll->shop_id);
         if ($payroll->isFinal()) {
             return response()->json(['error' => 'Periode sudah difinalisasi, tidak bisa diedit.'], 403);
         }
@@ -278,6 +290,7 @@ class PayrollController extends Controller
      */
     public function addItem(Request $request, PayrollPeriod $payroll, PayrollDetail $detail)
     {
+        $this->ensureAdminOwnsShop((int) $payroll->shop_id);
         if ($payroll->isFinal()) {
             return response()->json(['error' => 'Periode sudah difinalisasi, tidak bisa menambah item.'], 403);
         }
@@ -307,6 +320,7 @@ class PayrollController extends Controller
      */
     public function deleteItem(PayrollPeriod $payroll, PayrollDetail $detail, \App\Models\PayrollDetailItem $item)
     {
+        $this->ensureAdminOwnsShop((int) $payroll->shop_id);
         if ($payroll->isFinal()) {
             return response()->json(['error' => 'Periode sudah difinalisasi, tidak bisa menghapus item.'], 403);
         }
@@ -328,6 +342,7 @@ class PayrollController extends Controller
      */
     public function finalize(PayrollPeriod $payroll)
     {
+        $this->ensureAdminOwnsShop((int) $payroll->shop_id);
         if ($payroll->isFinal()) {
             return back()->withErrors(['finalize' => 'Periode sudah difinalisasi.']);
         }
@@ -336,6 +351,14 @@ class PayrollController extends Controller
         $this->calculationService->finalizePayrollLoans($payroll);
 
         $payroll->update(['status' => 'final']);
+
+        \App\Models\AuditLog::log(
+            action: 'PAYROLL_FINALIZE',
+            modelType: \App\Models\PayrollPeriod::class,
+            modelId: $payroll->id,
+            description: "Finalisasi penggajian periode {$payroll->periode_label} untuk cabang #{$payroll->shop_id}.",
+            shopId: (int) $payroll->shop_id
+        );
 
         return back()->with('success', "Penggajian periode {$payroll->periode_label} berhasil difinalisasi.");
     }
@@ -379,13 +402,26 @@ class PayrollController extends Controller
      */
     public function destroy(PayrollPeriod $payroll)
     {
+        $this->ensureAdminOwnsShop((int) $payroll->shop_id);
         if ($payroll->isFinal()) {
             return response()->json(['error' => 'Periode final tidak bisa dihapus.'], 403);
         }
 
+        $payrollId = $payroll->id;
+        $payrollShopId = (int) $payroll->shop_id;
+        $payrollLabel = $payroll->periode_label;
+
         $payroll->dailySplits()->delete();
         $payroll->details()->delete();
         $payroll->delete();
+
+        \App\Models\AuditLog::log(
+            action: 'PAYROLL_DELETE',
+            modelType: \App\Models\PayrollPeriod::class,
+            modelId: $payrollId,
+            description: "Hapus draft penggajian periode {$payrollLabel} untuk cabang #{$payrollShopId}.",
+            shopId: $payrollShopId
+        );
 
         return response()->json(['message' => 'Draft penggajian dihapus.']);
     }

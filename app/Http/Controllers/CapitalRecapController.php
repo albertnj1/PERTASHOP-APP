@@ -174,22 +174,29 @@ class CapitalRecapController extends Controller
                     $penyusutan, $penambahan, $nilaiPenambahan,
                     $posisiAkhir, $hargaBeli, $konversi
                 ) {
-                    CapitalRecap::updateOrCreate(
-                        ['shop_id' => $shop->id, 'bulan' => $month, 'tahun' => $year],
-                        [
-                            'tahun_ke'                      => $tahunKe,
-                            'nilai_modal_awal'              => $currentModal,
-                            'penyusutan_rugi'               => $penyusutan,
-                            'penyusutan_pajak_bank'         => 0,
-                            'penambahan_keuntungan'         => $penambahan,
-                            'penambahan_bunga_bank'         => 0,
-                            'nilai_penambahan_penyusutan'   => $penambahan + $penyusutan,
-                            'akumulasi_penambahan_penyusutan' => 0, // will be recalculated
-                            'posisi_akhir_modal'            => $posisiAkhir,
-                            'harga_beli_pertamax'           => $hargaBeli,
-                            'konversi_liter'                => $konversi,
-                        ]
-                    );
+                    $existingRecap = CapitalRecap::where('shop_id', $shop->id)
+                        ->where('bulan', $month)
+                        ->where('tahun', $year)
+                        ->first();
+                    if (!$existingRecap || ($existingRecap->source ?? 'system_auto') !== 'historical_import') {
+                        CapitalRecap::updateOrCreate(
+                            ['shop_id' => $shop->id, 'bulan' => $month, 'tahun' => $year],
+                            [
+                                'tahun_ke'                        => $tahunKe,
+                                'nilai_modal_awal'                => $currentModal,
+                                'penyusutan_rugi'                 => $penyusutan,
+                                'penyusutan_pajak_bank'           => 0,
+                                'penambahan_keuntungan'           => $penambahan,
+                                'penambahan_bunga_bank'           => 0,
+                                'nilai_penambahan_penyusutan'     => $penambahan + $penyusutan,
+                                'akumulasi_penambahan_penyusutan' => 0, // will be recalculated
+                                'posisi_akhir_modal'              => $posisiAkhir,
+                                'harga_beli_pertamax'             => $hargaBeli,
+                                'konversi_liter'                  => $konversi,
+                                'source'                          => 'system_auto',
+                            ]
+                        );
+                    }
                 });
 
                 // ── Save / Update MonthlyReport ───────────────────────────────

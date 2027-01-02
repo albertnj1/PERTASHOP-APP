@@ -200,8 +200,8 @@
                     (function() {
                         const ctx = document.getElementById('investorChart-{{ $shop->id }}');
                         if (ctx) {
-                            const labels = {!! json_encode($shop->investors->pluck('user.name')) !!};
-                            const data = {!! json_encode($shop->investors->pluck('pivot.persentase')) !!};
+                            const labels = @json($shop->investors->pluck('user.name'));
+                            const data = @json($shop->investors->pluck('pivot.persentase'));
                             const bgColors = labels.map((_, i) => chartPalette[i % chartPalette.length]);
                             
                             new Chart(ctx.getContext('2d'), {

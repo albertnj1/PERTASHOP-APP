@@ -213,8 +213,12 @@ class EmployeeLoanController extends Controller
 
     public function approve(EmployeeLoan $employeeLoan)
     {
-        if (!collect(['super-admin', 'admin'])->contains(Auth::user()->role)) {
+        if (!collect(['super-admin', 'super_admin', 'superadmin', 'admin'])->contains(Auth::user()->role)) {
             abort(403, 'Hanya Admin/Super-Admin yang dapat menyetujui kasbon.');
+        }
+        $employeeLoan->loadMissing('operator');
+        if (Auth::user()->role === 'admin') {
+            $this->ensureAdminOwnsShop((int) ($employeeLoan->operator?->shop_id ?? 0));
         }
 
         if ($employeeLoan->status !== 'pending') {
@@ -236,13 +240,25 @@ class EmployeeLoanController extends Controller
             'approved_at'      => now(),
         ]);
 
+        \App\Models\AuditLog::log(
+            action: 'KASBON_APPROVE',
+            modelType: EmployeeLoan::class,
+            modelId: $employeeLoan->id,
+            description: "Menyetujui kasbon #{$employeeLoan->id} sebesar Rp " . number_format($jumlah, 0, ',', '.') . " untuk operator #{$employeeLoan->operator_id}.",
+            shopId: $employeeLoan->operator?->shop_id ? (int) $employeeLoan->operator->shop_id : null
+        );
+
         return back()->with('success', 'Pengajuan kasbon berhasil disetujui (Status: Disetujui/Aktif).');
     }
 
     public function reject(EmployeeLoan $employeeLoan)
     {
-        if (!collect(['super-admin', 'admin'])->contains(Auth::user()->role)) {
+        if (!collect(['super-admin', 'super_admin', 'superadmin', 'admin'])->contains(Auth::user()->role)) {
             abort(403, 'Hanya Admin/Super-Admin yang dapat menolak kasbon.');
+        }
+        $employeeLoan->loadMissing('operator');
+        if (Auth::user()->role === 'admin') {
+            $this->ensureAdminOwnsShop((int) ($employeeLoan->operator?->shop_id ?? 0));
         }
 
         if ($employeeLoan->status !== 'pending') {
@@ -254,6 +270,14 @@ class EmployeeLoanController extends Controller
             'approved_by' => Auth::id(),
             'approved_at' => now(),
         ]);
+
+        \App\Models\AuditLog::log(
+            action: 'KASBON_REJECT',
+            modelType: EmployeeLoan::class,
+            modelId: $employeeLoan->id,
+            description: "Menolak kasbon #{$employeeLoan->id} untuk operator #{$employeeLoan->operator_id}.",
+            shopId: $employeeLoan->operator?->shop_id ? (int) $employeeLoan->operator->shop_id : null
+        );
 
         return back()->with('success', 'Pengajuan kasbon telah ditolak.');
     }

@@ -163,6 +163,14 @@
                         }
                     },
                     {
+                        title: 'Sumber',
+                        data: 'source_badge',
+                        name: 'source_badge',
+                        orderable: false,
+                        searchable: false,
+                        className: 'text-center'
+                    },
+                    {
                         title: 'Status',
                         data: 'status_balance',
                         name: 'status_balance',
