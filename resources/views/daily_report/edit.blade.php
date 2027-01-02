@@ -24,8 +24,24 @@
         <div class="container-fluid">
             <div class="card card-primary card-outline">
                 <div class="card-header">
-                    <div class=" d-flex justify-content-between align-items-center">
+                    <div class=" d-flex justify-content-between align-items-center flex-wrap" style="gap: 8px;">
                         <h3 class="card-title">Laporan Harian</h3>
+                        @php
+                            $tglWaEdit = $dailyReport->report_date
+                                ? \Carbon\Carbon::parse($dailyReport->report_date)->translatedFormat('d M Y')
+                                : \Carbon\Carbon::parse($dailyReport->created_at)->translatedFormat('d M Y');
+                            $waTextEdit = "*LAPORAN HARIAN PERTASHOP*\n"
+                                . "Cabang: " . ($dailyReport->shop->nama ?? '-') . "\n"
+                                . "Tanggal: {$tglWaEdit}\n"
+                                . "Totalisator: " . number_format((float) $dailyReport->totalisator_awal, 3, ',', '.') . " -> " . number_format((float) $dailyReport->totalisator_akhir, 3, ',', '.') . "\n"
+                                . "Liter Terjual: " . formatNumber($dailyReport->volume_penjualan_aktual) . " L\n"
+                                . "Total Setoran: Rp " . number_format((float) $dailyReport->disetorkan, 0, ',', '.') . "\n"
+                                . "Losses/Gain: " . formatNumber($dailyReport->losses_gain) . " L";
+                        @endphp
+                        <button type="button" id="btn-copy-wa-edit" class="btn btn-sm btn-success font-weight-bold" data-wa="{{ $waTextEdit }}"
+                            onclick="(function(btn){ var t = btn.getAttribute('data-wa'); if(navigator.clipboard){ navigator.clipboard.writeText(t); } else { var ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); } btn.innerHTML='<i class=\'fas fa-check mr-1\'></i> Tersalin!'; setTimeout(function(){ btn.innerHTML='<i class=\'fab fa-whatsapp mr-1\'></i> Salin Laporan WA'; }, 2000); })(this)">
+                            <i class="fab fa-whatsapp mr-1"></i> Salin Laporan WA
+                        </button>
                     </div>
 
                 </div>

@@ -151,6 +151,7 @@ class OperatorProfileController extends Controller
         $estimasiBersih = floatval($opSalary['thp'] ?? ($gajiKotorBerjalan - ($potonganKasbon + $kurangSetoranPotongan + $potonganTelat + $potonganAlpha)));
 
         $finalPayrollDetail = $payrollDetails->first(fn ($d) => $d->period && $d->period->status === 'final');
+        $mySubmissions = app(\App\Services\ApprovalCenterService::class)->getOperatorSubmissionSummary($operator);
 
         $runningSalary = [
             'is_final'                      => (bool) ($runningPayrollAll['is_final'] ?? false) || ($finalPayrollDetail !== null),
@@ -193,6 +194,7 @@ class OperatorProfileController extends Controller
             'payrollDetails',
             'finalPayrollDetail',
             'lateRecords',
+            'mySubmissions',
             'runningSalary',
             'selectedMonth',
             'year',

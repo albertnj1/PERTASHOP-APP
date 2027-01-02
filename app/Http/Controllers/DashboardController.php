@@ -50,11 +50,35 @@ class DashboardController extends Controller
             ->get();
         $suppliers = \App\Models\Supplier::all();
         $earlyWarning = null;
+        $approvalSummary = null;
+        $unreportedShopsToday = collect();
         if (in_array(Auth::user()->role, ['super-admin', 'super_admin', 'superadmin', 'admin'], true)) {
+            $scopedShopId = $shop_id ? (int) $shop_id : null;
             $earlyWarning = app(\App\Services\EarlyWarningService::class)->getWarningsForShops(
                 $shops,
-                $shop_id ? (int) $shop_id : null
+                $scopedShopId
             );
+            $approvalSummary = app(\App\Services\ApprovalCenterService::class)->getPendingSummaryForUser(
+                Auth::user(),
+                $scopedShopId
+            );
+
+            $targetTodayShops = $scopedShopId ? $shops->where('id', $scopedShopId) : $shops;
+            $targetTodayIds = $targetTodayShops->pluck('id')->all();
+            if (!empty($targetTodayIds)) {
+                $todayStr = Carbon::today()->toDateString();
+                $reportedShopIds = DailyReport::whereIn('shop_id', $targetTodayIds)
+                    ->where(function ($q) use ($todayStr) {
+                        $q->whereDate('report_date', $todayStr)
+                          ->orWhere(function ($q2) use ($todayStr) {
+                              $q2->whereNull('report_date')->whereDate('created_at', $todayStr);
+                          });
+                    })
+                    ->pluck('shop_id')
+                    ->unique()
+                    ->all();
+                $unreportedShopsToday = $targetTodayShops->reject(fn ($s) => in_array($s->id, $reportedShopIds))->values();
+            }
         }
 
         $data = [
@@ -64,6 +88,8 @@ class DashboardController extends Controller
             'suppliers' => $suppliers,
             'initial_dashboard' => $dashboardData,
             'earlyWarning' => $earlyWarning,
+            'approvalSummary' => $approvalSummary,
+            'unreportedShopsToday' => $unreportedShopsToday,
         ];
 
         if (Auth::user()->role === 'operator') {

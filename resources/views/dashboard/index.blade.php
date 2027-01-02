@@ -308,6 +308,67 @@
   </div>
 </div>
 
+{{-- ─── 0A. INDIKATOR CABANG BELUM LAPOR HARI INI & PUSAT APPROVAL PENDING ─── --}}
+@if(in_array(Auth::user()->role, ['super-admin', 'super_admin', 'superadmin', 'admin'], true))
+  <div class="row mb-3" style="row-gap: 12px;">
+    @if(isset($unreportedShopsToday))
+      <div class="col-lg-6">
+        <div class="dash-panel mb-0 h-100" id="unreported-shops-panel" style="border: 1px solid {{ $unreportedShopsToday->isEmpty() ? '#a7f3d0' : '#fde68a' }};">
+          <div class="dash-panel-header py-2" style="background: {{ $unreportedShopsToday->isEmpty() ? '#ecfdf5' : '#fffbeb' }};">
+            <div class="dash-panel-title" style="font-size: 13.5px;">
+              <i class="fas {{ $unreportedShopsToday->isEmpty() ? 'fa-check-circle text-success' : 'fa-hourglass-half text-warning' }}"></i>
+              <span>Status Laporan Harian Hari Ini</span>
+            </div>
+            <span class="badge {{ $unreportedShopsToday->isEmpty() ? 'badge-success' : 'badge-warning text-dark' }}" style="border-radius: 9999px; font-size: 11px;">
+              {{ $unreportedShopsToday->isEmpty() ? 'Lengkap' : $unreportedShopsToday->count() . ' Cabang Belum Lapor' }}
+            </span>
+          </div>
+          <div class="p-3" style="font-size: 12.5px;">
+            @if($unreportedShopsToday->isEmpty())
+              <span class="text-success font-weight-bold"><i class="fas fa-check mr-1"></i> Seluruh cabang sudah mengirimkan laporan harian hari ini.</span>
+            @else
+              <div class="d-flex flex-wrap" style="gap: 6px;">
+                @foreach($unreportedShopsToday as $us)
+                  <a href="{{ route('daily-reports.index', ['shop_id' => $us->id]) }}" class="badge badge-light border px-2 py-1 text-dark" style="font-size: 11.5px; border-color: #fcd34d !important; background: #fefce8;">
+                    <i class="fas fa-store-alt text-warning mr-1"></i> {{ $us->nama }}
+                  </a>
+                @endforeach
+              </div>
+            @endif
+          </div>
+        </div>
+      </div>
+    @endif
+
+    @if(!empty($approvalSummary) && ($approvalSummary['visible'] ?? false))
+      <div class="col-lg-6">
+        <div class="dash-panel mb-0 h-100" id="approval-center-panel" style="border: 1px solid {{ ($approvalSummary['total_pending'] ?? 0) > 0 ? '#bfdbfe' : '#e2e8f0' }};">
+          <div class="dash-panel-header py-2" style="background: {{ ($approvalSummary['total_pending'] ?? 0) > 0 ? '#eff6ff' : '#f8fafc' }};">
+            <div class="dash-panel-title" style="font-size: 13.5px;">
+              <i class="fas fa-tasks text-primary"></i>
+              <span>Pusat Approval Pending</span>
+            </div>
+            <span class="badge {{ ($approvalSummary['total_pending'] ?? 0) > 0 ? 'badge-primary' : 'badge-secondary' }}" style="border-radius: 9999px; font-size: 11px;">
+              {{ $approvalSummary['total_pending'] ?? 0 }} Pending
+            </span>
+          </div>
+          <div class="p-3">
+            <div class="d-flex flex-wrap" style="gap: 8px;">
+              @foreach($approvalSummary['categories'] ?? [] as $cat)
+                <a href="{{ $cat['url'] }}" class="btn btn-sm d-inline-flex align-items-center" style="background: {{ $cat['bg'] }}; color: {{ $cat['color'] }}; border: 1px solid {{ $cat['color'] }}33; border-radius: 8px; font-size: 12px; font-weight: 700; gap: 6px;">
+                  <i class="fas {{ $cat['icon'] }}"></i>
+                  <span>{{ $cat['label'] }}</span>
+                  <span class="badge text-white" style="background: {{ $cat['count'] > 0 ? $cat['color'] : '#94a3b8' }}; border-radius: 9999px;">{{ $cat['count'] }}</span>
+                </a>
+              @endforeach
+            </div>
+          </div>
+        </div>
+      </div>
+    @endif
+  </div>
+@endif
+
 {{-- ─── 0. EARLY WARNING ANOMALI LOSSES & STOK KRITIS (SUPERADMIN & ADMIN) ─── --}}
 @if(!empty($earlyWarning))
   @php

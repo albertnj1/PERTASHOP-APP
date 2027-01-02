@@ -348,4 +348,42 @@
     </ul>
   </div>
 </div>
+
+{{-- STATUS PENGAJUAN SAYA (KASBON, LEMBUR, TUKAR SHIFT) --}}
+<div class="panel mt-4 mb-0" id="my-submissions-panel">
+  <div class="panel-head">
+    <div class="panel-title"><i class="fas fa-paper-plane text-primary mr-2"></i>Status Pengajuan Saya</div>
+    <span class="small text-muted">Kasbon, Izin Lembur &amp; Tukar Shift</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0" style="font-size: 13px;">
+      <thead style="background: var(--page-bg);">
+        <tr>
+          <th style="font-size: 11px; text-transform: uppercase; color: var(--muted);">Jenis</th>
+          <th style="font-size: 11px; text-transform: uppercase; color: var(--muted);">Tanggal</th>
+          <th style="font-size: 11px; text-transform: uppercase; color: var(--muted);">Keterangan</th>
+          <th style="font-size: 11px; text-transform: uppercase; color: var(--muted);">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        @forelse($mySubmissions ?? [] as $sub)
+          @php
+            $st = strtolower($sub['status'] ?? 'pending');
+            $stBg = $st === 'approved' ? '#dcfce7' : ($st === 'rejected' ? '#fee2e2' : '#fef3c7');
+            $stCol = $st === 'approved' ? '#15803d' : ($st === 'rejected' ? '#b91c1c' : '#b45309');
+            $stLabel = $st === 'approved' ? 'Disetujui' : ($st === 'rejected' ? 'Ditolak' : 'Menunggu');
+          @endphp
+          <tr>
+            <td class="font-weight-bold">{{ $sub['jenis'] }}</td>
+            <td>{{ $sub['tanggal'] }}</td>
+            <td>{{ $sub['keterangan'] }}</td>
+            <td><span class="status-pill" style="background: {{ $stBg }}; color: {{ $stCol }};">{{ $stLabel }}</span></td>
+          </tr>
+        @empty
+          <tr><td colspan="4" class="text-center text-muted py-4">Belum ada riwayat pengajuan kasbon, lembur, atau tukar shift.</td></tr>
+        @endforelse
+      </tbody>
+    </table>
+  </div>
+</div>
 @endsection

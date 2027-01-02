@@ -35,6 +35,16 @@
 </div>
 
 <nav style="text-transform: uppercase;">
+@php
+  $sidebarPendingApprovals = 0;
+  try {
+      if (Auth::check() && in_array(Auth::user()->role, ['super-admin', 'super_admin', 'superadmin', 'admin'], true)) {
+          $sidebarPendingApprovals = app(\App\Services\ApprovalCenterService::class)->getPendingSummaryForUser(Auth::user())['total_pending'] ?? 0;
+      }
+  } catch (\Throwable $e) {
+      $sidebarPendingApprovals = 0;
+  }
+@endphp
 
 {{-- 1. SUPER ADMIN MENU (ALL ACCESS) --}}
 @if(in_array(Auth::user()->role, ['super-admin', 'super_admin', 'superadmin']))
@@ -43,8 +53,11 @@
     DASHBOARD
   </a>
 
-  <a href="{{ route('action-center.index') }}" class="nav-item {{ request()->routeIs('action-center.*') ? 'active' : '' }}">
-    ACTION CENTER
+  <a href="{{ route('action-center.index') }}" class="nav-item d-flex align-items-center justify-content-between {{ request()->routeIs('action-center.*') ? 'active' : '' }}">
+    <span>ACTION CENTER</span>
+    @if($sidebarPendingApprovals > 0)
+      <span class="badge badge-danger" style="font-size: 10px; padding: 2px 7px; border-radius: 9999px; font-weight: 800; background: #dc2626; color: #ffffff;">{{ $sidebarPendingApprovals }}</span>
+    @endif
   </a>
 
   <div class="nav-group-label">OPERASIONAL</div>
@@ -76,6 +89,8 @@
   <a href="{{ route('modal.index') }}" class="nav-item {{ request()->routeIs('modal.*') ? 'active' : '' }}">REKAP MODAL</a>
   <a href="{{ route('profit-sharing.index') }}" class="nav-item {{ request()->routeIs('profit-sharing.*') ? 'active' : '' }}">PROFIT SHARING</a>
   <a href="{{ route('monthly-reports.index') }}" class="nav-item {{ request()->routeIs('monthly-reports.*') ? 'active' : '' }}">LAPORAN BULANAN</a>
+  <a href="{{ route('analytics.benchmarking') }}" class="nav-item {{ request()->routeIs('analytics.benchmarking') ? 'active' : '' }}">LEADERBOARD CABANG</a>
+  <a href="{{ route('bank-reconciliation.index') }}" class="nav-item {{ request()->routeIs('bank-reconciliation.*') ? 'active' : '' }}">REKONSILIASI BANK</a>
   <a href="{{ route('backdate-excel-files.index') }}" class="nav-item {{ request()->routeIs('backdate-excel-files.*') ? 'active' : '' }}">UPLOAD FILE BACKDATE</a>
 
   <div class="nav-group-label">MASTER DATA</div>
@@ -109,6 +124,7 @@
   </a>
 
   <div class="nav-group-label">SISTEM</div>
+  <a href="{{ route('audit-logs.index') }}" class="nav-item {{ request()->routeIs('audit-logs.*') ? 'active' : '' }}">LOG AKTIVITAS AUDIT</a>
   <a href="{{ route('system-logs.index') }}" class="nav-item {{ request()->routeIs('system-logs.*') ? 'active' : '' }}">LOG ERROR SISTEM</a>
 
 @endif
@@ -120,8 +136,11 @@
     DASHBOARD CABANG
   </a>
 
-  <a href="{{ route('action-center.index') }}" class="nav-item {{ request()->routeIs('action-center.*') ? 'active' : '' }}">
-    ACTION CENTER
+  <a href="{{ route('action-center.index') }}" class="nav-item d-flex align-items-center justify-content-between {{ request()->routeIs('action-center.*') ? 'active' : '' }}">
+    <span>ACTION CENTER</span>
+    @if($sidebarPendingApprovals > 0)
+      <span class="badge badge-danger" style="font-size: 10px; padding: 2px 7px; border-radius: 9999px; font-weight: 800; background: #dc2626; color: #ffffff;">{{ $sidebarPendingApprovals }}</span>
+    @endif
   </a>
 
   <div class="nav-group-label">OPERASIONAL CABANG</div>
@@ -142,6 +161,9 @@
   </a>
   <a href="{{ route('prices.index') }}" class="nav-item {{ request()->routeIs('prices.*') ? 'active' : '' }}">
     INFO HARGA BBM
+  </a>
+  <a href="{{ route('bank-reconciliation.index') }}" class="nav-item {{ request()->routeIs('bank-reconciliation.*') ? 'active' : '' }}">
+    REKONSILIASI BANK
   </a>
 
   <div class="nav-group-label">MASTER &amp; HR CABANG</div>
@@ -180,6 +202,7 @@
 
   <div class="nav-group-label">OUTLET SAYA</div>
   <a href="{{ route('investor.dashboard') }}" class="nav-item {{ request()->routeIs('investor.dashboard') ? 'active' : '' }}">PERFORMA OUTLET</a>
+  <a href="{{ route('analytics.benchmarking') }}" class="nav-item {{ request()->routeIs('analytics.benchmarking') ? 'active' : '' }}">LEADERBOARD CABANG</a>
   <a href="{{ route('daily-reports.index') }}" class="nav-item {{ request()->routeIs('daily-reports.*') ? 'active' : '' }}">LAPORAN HARIAN</a>
   <a href="{{ route('incomings.index') }}" class="nav-item {{ request()->routeIs('incomings.*') ? 'active' : '' }}">PENERIMAAN</a>
   <a href="{{ route('spendings.index') }}" class="nav-item {{ request()->routeIs('spendings.*') ? 'active' : '' }}">PENGELUARAN</a>

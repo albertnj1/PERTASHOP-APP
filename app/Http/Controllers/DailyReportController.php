@@ -174,9 +174,21 @@ class DailyReportController extends Controller
                             if ($row->sumber_data !== 'import_excel_arsip') {
                                 $button .= '<a href="' . route('daily-reports.edit', $row->id) . '" class="btn btn-sm btn-info mr-1" title="Edit"><i class="fa fa-edit"></i></a>';
                             }
-                            $button .= '<button class="btn btn-sm btn-danger btn-delete" title="Hapus" data-id="' . $row->id . '"><i class="fa fa-trash"></i></button>';
+                            $button .= '<button class="btn btn-sm btn-danger btn-delete mr-1" title="Hapus" data-id="' . $row->id . '"><i class="fa fa-trash"></i></button>';
                         }
                     }
+
+                    $tglWa = $row->report_date
+                        ? \Carbon\Carbon::parse($row->report_date)->translatedFormat('d M Y')
+                        : \Carbon\Carbon::parse($row->created_at)->translatedFormat('d M Y');
+                    $waText = "*LAPORAN HARIAN PERTASHOP*\n"
+                        . "Cabang: " . ($row->shop->nama ?? '-') . "\n"
+                        . "Tanggal: {$tglWa}\n"
+                        . "Totalisator: " . number_format((float) $row->totalisator_awal, 3, ',', '.') . " -> " . number_format((float) $row->totalisator_akhir, 3, ',', '.') . "\n"
+                        . "Liter Terjual: " . formatNumber($row->volume_penjualan_aktual) . " L\n"
+                        . "Total Setoran: Rp " . number_format((float) $row->disetorkan, 0, ',', '.') . "\n"
+                        . "Losses/Gain: " . formatNumber($row->losses_gain) . " L";
+                    $button .= '<button type="button" class="btn btn-sm btn-success btn-copy-wa" title="Salin Laporan WA" data-wa="' . e($waText) . '"><i class="fab fa-whatsapp"></i></button>';
 
                     return $button ?: '-';
                 })

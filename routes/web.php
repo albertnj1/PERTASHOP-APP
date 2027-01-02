@@ -225,7 +225,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::resources([
             'corporations' => CorporationController::class,
         ]);
-        Route::get('analytics/benchmarking', [BenchmarkingController::class, 'index'])->name('analytics.benchmarking');
+        Route::get('audit-logs', [\App\Http\Controllers\AuditLogController::class, 'index'])->name('audit-logs.index');
 
         // Arsip Upload File Excel Backdate (per Pertashop Container) & Grid Template
         Route::get('backdate-excel-files', [\App\Http\Controllers\BackdateExcelFileController::class, 'index'])->name('backdate-excel-files.index');
@@ -282,10 +282,17 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::match(['post', 'patch'], '/corporations/{corporation}/toggle-status', [CorporationController::class, 'toggleStatus'])->name('corporations.toggle-status');
     });
 
+    Route::middleware('role:super-admin,super_admin,superadmin,investor')->group(function () {
+        Route::get('analytics/benchmarking', [BenchmarkingController::class, 'index'])->name('analytics.benchmarking');
+    });
+
     Route::middleware('role:super-admin,super_admin,superadmin,admin')->group(function () {
         Route::post('/investors/{investor}/add-investment', [InvestorController::class, 'addInvestment'])->name('investors.add-investment');
 
-        Route::get('/capital-recaps', [CapitalRecapController::class, 'index'])->name('capital-recaps.index');
+        Route::get('/bank-reconciliation', [\App\Http\Controllers\BankReconciliationController::class, 'index'])->name('bank-reconciliation.index');
+        Route::post('/bank-reconciliation', [\App\Http\Controllers\BankReconciliationController::class, 'reconcile'])->name('bank-reconciliation.reconcile');
+
+        Route::get('/capital-recaps', fn () => redirect()->route('modal.index'))->name('capital-recaps.index');
         Route::post('/capital-recaps/recalculate/{shop}', [CapitalRecapController::class, 'recalculate'])->name('capital-recaps.recalculate');
         Route::get('/capital-recaps/import', [CapitalRecapController::class, 'importForm'])->name('capital-recaps.import');
         Route::post('/capital-recaps/import', [CapitalRecapController::class, 'importStore'])->name('capital-recaps.import.store');

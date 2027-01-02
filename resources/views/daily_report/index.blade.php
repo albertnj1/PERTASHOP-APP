@@ -683,6 +683,24 @@
                 });
             });
 
+            // Handler Salin Laporan WA
+            $('#table').on('click', '.btn-copy-wa', function() {
+                var text = $(this).data('wa') || '';
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(text).then(function() {
+                        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Ringkasan WA berhasil disalin!', showConfirmButton: false, timer: 2000 });
+                    });
+                } else {
+                    var ta = document.createElement('textarea');
+                    ta.value = text;
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(ta);
+                    Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Ringkasan WA berhasil disalin!', showConfirmButton: false, timer: 2000 });
+                }
+            });
+
             // Handler Hapus Laporan
             $('#table').on('click', '.btn-delete', function() {
                 var id = $(this).data('id');
