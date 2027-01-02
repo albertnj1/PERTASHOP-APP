@@ -295,6 +295,10 @@ class OperatorProfileController extends Controller
             'timestamp.required'  => 'Timestamp GPS wajib tersedia. Silakan tekan Ulangi GPS.',
         ]);
 
+        if (\App\Models\PayrollPeriod::isPeriodFinalized((int) $shop->id, $validated['tanggal'])) {
+            abort(403, 'Periode Terkunci (Payroll Final): Presensi tidak dapat direkam untuk periode penggajian yang sudah difinalisasi.');
+        }
+
         $lat = (float) $validated['latitude'];
         $lng = (float) $validated['longitude'];
         $accuracy = (float) $validated['accuracy'];

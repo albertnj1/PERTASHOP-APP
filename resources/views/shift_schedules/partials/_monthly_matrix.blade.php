@@ -107,6 +107,10 @@
   }
 </style>
 
+@php
+  $isSuperAdminMatrix = in_array(Auth::user()?->role, ['super-admin', 'super_admin', 'superadmin'], true);
+  $isLockedMatrixForUser = !empty($isPayrollFinalLocked) && !$isSuperAdminMatrix;
+@endphp
 <div class="mx-card">
   <div class="mx-head">
     <div>
@@ -115,6 +119,9 @@
       </div>
       <h2 class="mb-0 mt-1" style="font-size: 17px; font-weight: 800; color: #ffffff;">
         Jadwal Operator Pertashop {{ $selectedShop->nama ?? '-' }} ({{ $selectedShop->kode ?? '-' }}) &mdash; {{ \Carbon\Carbon::createFromDate($year, $month, 1)->translatedFormat('F Y') }}
+        @if(!empty($isPayrollFinalLocked))
+          <span class="badge badge-warning text-dark ml-2 px-2 py-1" style="font-size: 11px;"><i class="fas fa-lock mr-1"></i>Periode Terkunci (Payroll Final)</span>
+        @endif
       </h2>
     </div>
 
@@ -190,7 +197,7 @@
                     $isSun = $d->dayOfWeek === 0;
                   @endphp
                   <td class="{{ $isSun && $curCode === '' ? 'mx-sun' : '' }}" style="position: relative;">
-                    @if(!$isInvestor)
+                    @if(!$isInvestor && !$isLockedMatrixForUser)
                       <select name="matrix[{{ $op->id }}][{{ $dateStr }}]"
                         class="mx-select mx-code-{{ $curCode }}"
                         onchange="this.className='mx-select mx-code-' + this.value"
@@ -201,7 +208,7 @@
                         @endforeach
                       </select>
                     @else
-                      <span class="mx-legend-box mx-code-{{ $curCode }}">{{ $curCode ?: '-' }}</span>
+                      <span class="mx-legend-box mx-code-{{ $curCode }}" title="{{ $isLockedMatrixForUser ? 'Periode Terkunci (Payroll Final)' : '' }}">{{ $curCode ?: '-' }}</span>
                     @endif
                     @if($hasPresensi)
                       <span title="Sudah presensi: {{ strtoupper($sch->presensi_status ?? $sch->status) }}"
@@ -216,10 +223,22 @@
       </div>
 
       @if(!$isInvestor)
-        <div class="px-3 pb-3 d-flex justify-content-end">
-          <button type="submit" class="btn font-weight-bold px-4" style="background: #047857; color: #ffffff; border-radius: 8px; min-height: 42px;">
-            <i class="fas fa-save mr-1"></i> Simpan Jadwal 1 Bulan
-          </button>
+        <div class="px-3 pb-3 d-flex justify-content-end align-items-center flex-wrap" style="gap: 12px;">
+          @if($isLockedMatrixForUser)
+            <button type="button" class="btn font-weight-bold px-4" disabled style="background: #64748b; color: #ffffff; border-radius: 8px; min-height: 42px;">
+              <i class="fas fa-lock mr-1"></i> Terkunci (Payroll Final)
+            </button>
+          @else
+            @if(!empty($isPayrollFinalLocked) && $isSuperAdminMatrix)
+              <label class="mb-0 d-flex align-items-center text-dark font-weight-bold" style="font-size: 12px; gap: 6px;">
+                <input type="checkbox" name="confirm_payroll_override" value="1" required>
+                Konfirmasi Override Periode Terkunci (Audit Log)
+              </label>
+            @endif
+            <button type="submit" class="btn font-weight-bold px-4" style="background: {{ !empty($isPayrollFinalLocked) ? '#d97706' : '#047857' }}; color: #ffffff; border-radius: 8px; min-height: 42px;">
+              <i class="fas fa-save mr-1"></i> {{ !empty($isPayrollFinalLocked) ? 'Simpan Override Jadwal 1 Bulan' : 'Simpan Jadwal 1 Bulan' }}
+            </button>
+          @endif
         </div>
       @endif
     </form>

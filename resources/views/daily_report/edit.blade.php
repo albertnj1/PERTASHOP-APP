@@ -34,6 +34,21 @@
                     @csrf
                     @method('PUT')
                     <div class="card-body">
+                        @if (!empty($isPayrollFinalLocked))
+                            @php
+                                $isSuperAdminLock = in_array(Auth::user()->role, ['super-admin', 'super_admin', 'superadmin'], true);
+                            @endphp
+                            <div class="alert mb-3 shadow-sm" style="background: #1e293b; color: #f8fafc; border-radius: 10px; border: 1px solid #334155;">
+                                <div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
+                                    <span class="badge badge-warning text-dark px-2 py-1"><i class="fa fa-lock mr-1"></i> Periode Terkunci (Payroll Final)</span>
+                                    @if ($isSuperAdminLock)
+                                        <span style="font-size: 13px;">Periode laporan ini sudah difinalisasi di Penggajian. Sebagai <strong>Superadmin</strong>, Anda dapat melakukan override dengan mencentang konfirmasi di bawah (aksi akan dicatat ke Audit Log).</span>
+                                    @else
+                                        <span style="font-size: 13px;">Periode laporan ini sudah difinalisasi di Penggajian. Perubahan data dinonaktifkan untuk Admin Cabang dan Operator.</span>
+                                    @endif
+                                </div>
+                            </div>
+                        @endif
                         <div class="ux-guide-banner">
                             <span class="font-weight-bold text-dark"><i class="fas fa-info-circle text-primary mr-1"></i>Panduan Pengisian:</span>
                             <span><span class="ux-badge-manual"><i class="fas fa-pen"></i> Isi Manual</span> = Kotak biru muda yang <strong>bisa Anda ubah</strong></span>
@@ -574,9 +589,29 @@
 
                     </div>
                     <div class="card-footer">
-                        <div class="d-flex justify-content-end">
-                            <button type="submit" class="btn btn-primary">Simpan</button>
-                        </div>
+                        @if (!empty($isPayrollFinalLocked))
+                            @if (in_array(Auth::user()->role, ['super-admin', 'super_admin', 'superadmin'], true))
+                                <div class="alert alert-warning mb-3 py-2 px-3">
+                                    <div class="custom-control custom-checkbox">
+                                        <input type="checkbox" class="custom-control-input" id="confirm_payroll_override" name="confirm_payroll_override" value="1" required>
+                                        <label class="custom-control-label font-weight-bold text-dark" for="confirm_payroll_override" style="font-size: 13px;">
+                                            Saya mengonfirmasi override data pada Periode Terkunci (Payroll Final) dan memahami perubahan ini akan dicatat di Audit Log.
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="d-flex justify-content-end">
+                                    <button type="submit" class="btn btn-warning font-weight-bold"><i class="fa fa-unlock-alt mr-1"></i> Simpan (Override Superadmin)</button>
+                                </div>
+                            @else
+                                <div class="d-flex justify-content-end">
+                                    <button type="button" class="btn btn-secondary" disabled><i class="fa fa-lock mr-1"></i> Periode Terkunci (Payroll Final)</button>
+                                </div>
+                            @endif
+                        @else
+                            <div class="d-flex justify-content-end">
+                                <button type="submit" class="btn btn-primary">Simpan</button>
+                            </div>
+                        @endif
                     </div>
 
 

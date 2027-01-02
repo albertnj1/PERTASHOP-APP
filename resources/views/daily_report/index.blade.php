@@ -195,6 +195,16 @@
                 </div>
             </div>
 
+            <!-- Banner Periode Terkunci (Payroll Final) -->
+            <div id="payroll-lock-banner" class="alert d-none mb-3 shadow-sm" style="background: #1e293b; color: #f8fafc; border-radius: 10px; border: 1px solid #334155;">
+                <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 8px;">
+                    <div>
+                        <span class="badge badge-warning text-dark mr-2 px-2 py-1"><i class="fa fa-lock mr-1"></i> Periode Terkunci (Payroll Final)</span>
+                        <span id="payroll-lock-message" style="font-size: 13px;">Periode yang dipilih mencakup bulan yang sudah difinalisasi pada Penggajian.</span>
+                    </div>
+                </div>
+            </div>
+
             <!-- Table Card -->
             <div class="card card-outline card-secondary shadow-sm">
                 <div class="card-header bg-white py-2">
@@ -284,8 +294,40 @@
                 }
             }
 
+            const finalizedMonths = @json($finalizedMonths ?? []);
+            const isSuperAdminUser = @json(in_array(Auth::user()->role, ['super-admin', 'super_admin', 'superadmin'], true));
+
+            function updatePayrollLockBanner() {
+                let start = $('#start_date').val();
+                let end = $('#end_date').val();
+                if (!start || !end || !Array.isArray(finalizedMonths) || finalizedMonths.length === 0) {
+                    $('#payroll-lock-banner').addClass('d-none');
+                    return;
+                }
+                let startYm = start.substring(0, 7);
+                let endYm = end.substring(0, 7);
+                let matched = finalizedMonths.filter(function(ym) {
+                    return ym >= startYm && ym <= endYm;
+                });
+                if (matched.length > 0) {
+                    $('#payroll-lock-banner').removeClass('d-none');
+                    if (isSuperAdminUser) {
+                        $('#payroll-lock-message').html('Periode <strong>' + matched.join(', ') + '</strong> sudah berstatus <strong>Payroll Final</strong>. Sebagai Superadmin, Anda dapat melakukan override dengan konfirmasi eksplisit (tercatat di Audit Log).');
+                    } else {
+                        $('#payroll-lock-message').html('Periode <strong>' + matched.join(', ') + '</strong> sudah berstatus <strong>Payroll Final</strong>. Edit, hapus, dan tambah laporan pada periode tersebut dinonaktifkan.');
+                    }
+                } else {
+                    $('#payroll-lock-banner').addClass('d-none');
+                }
+            }
+
             // Inisialisasi awal tautan ekspor
             updateExportLinks();
+            updatePayrollLockBanner();
+
+            $('#filter_shop_id, #start_date, #end_date').on('change', function() {
+                updatePayrollLockBanner();
+            });
 
             // DataTable Laporan Harian
             var dataTable = $('#table').DataTable({

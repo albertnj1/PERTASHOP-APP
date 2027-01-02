@@ -89,6 +89,10 @@ class ShiftScheduleController extends Controller
             $shiftTemplates = \App\Models\ShiftTemplate::forShop($selectedShopId)->orderBy('urutan')->orderBy('id')->get();
         }
 
+        $isPayrollFinalLocked = $selectedShopId
+            ? \App\Models\PayrollPeriod::isPeriodFinalized((int) $selectedShopId, (int) $year, (int) $month)
+            : false;
+
         return view('shift_schedules.index', compact(
             'shops',
             'selectedShop',
@@ -105,6 +109,7 @@ class ShiftScheduleController extends Controller
             'selectedMonth',
             'year',
             'month',
+            'isPayrollFinalLocked',
         ));
     }
 
@@ -126,6 +131,7 @@ class ShiftScheduleController extends Controller
         ]);
 
         $shopId = (int) $validated['shop_id'];
+        $isPayrollFinalOverride = $this->checkPayrollFinalLock($shopId, $validated['bulan'] . '-01', 'mengubah matriks jadwal shift');
         $savedCount = 0;
 
         foreach ($validated['matrix'] as $opId => $dates) {
@@ -199,6 +205,18 @@ class ShiftScheduleController extends Controller
             }
         }
 
+        if ($isPayrollFinalOverride) {
+            \App\Models\AuditLog::log(
+                'PAYROLL_FINAL_OVERRIDE',
+                ShiftSchedule::class,
+                null,
+                "Override Superadmin menyimpan Matriks Jadwal Shift bulan {$validated['bulan']} ({$savedCount} entri) pada periode Payroll Final.",
+                null,
+                null,
+                $shopId
+            );
+        }
+
         return redirect()
             ->route('shift-schedules.index', ['shop_id' => $shopId, 'bulan' => $validated['bulan']])
             ->with('success', "Matriks jadwal 1 bulan berhasil disimpan ({$savedCount} entri jadwal) dan langsung tampil di halaman presensi operator.");
@@ -212,6 +230,7 @@ class ShiftScheduleController extends Controller
         $this->abortIfInvestor('Investor hanya memiliki akses lihat (read-only) pada jadwal shift.');
         self::ensureShiftScheduleSchema();
         $shop = Shop::findOrFail($request->input('shop_id'));
+        $isPayrollFinalOverride = $this->checkPayrollFinalLock((int) $shop->id, $request->input('tanggal'), 'menambah/mengubah jadwal shift');
         $isShift = $shop->isShiftBased();
         $shiftConfig = $shop->getShiftConfig();
 
@@ -271,10 +290,13 @@ class ShiftScheduleController extends Controller
                     'grace_period_menit' => $graceMenit,
                     'keterangan'         => $validated['keterangan'] ?? $existing->keterangan,
                 ]);
+                if ($isPayrollFinalOverride) {
+                    \App\Models\AuditLog::log('PAYROLL_FINAL_OVERRIDE', ShiftSchedule::class, $existing->id, "Override Superadmin memperbarui jadwal shift tanggal {$validated['tanggal']} pada periode Payroll Final.", null, null, (int) $validated['shop_id']);
+                }
                 return back()->with('success', "Jadwal {$kodeShift} untuk tanggal " . Carbon::parse($validated['tanggal'])->translatedFormat('d M Y') . " berhasil diperbarui.");
             }
 
-            ShiftSchedule::create([
+            $created = ShiftSchedule::create([
                 'shop_id'            => $validated['shop_id'],
                 'shift_template_id'  => $tpl?->id,
                 'operator_id'        => $validated['operator_id'],
@@ -288,6 +310,10 @@ class ShiftScheduleController extends Controller
                 'status'             => $status,
                 'keterangan'         => $validated['keterangan'] ?? null,
             ]);
+
+            if ($isPayrollFinalOverride) {
+                \App\Models\AuditLog::log('PAYROLL_FINAL_OVERRIDE', ShiftSchedule::class, $created->id, "Override Superadmin menambah jadwal shift tanggal {$validated['tanggal']} pada periode Payroll Final.", null, null, (int) $validated['shop_id']);
+            }
 
             return back()->with('success', 'Jadwal shift berhasil ditambahkan.');
         } else {
@@ -316,10 +342,13 @@ class ShiftScheduleController extends Controller
                     'jam_selesai' => $jamSelesai,
                     'keterangan'  => $validated['keterangan'] ?? $existing->keterangan,
                 ]);
+                if ($isPayrollFinalOverride) {
+                    \App\Models\AuditLog::log('PAYROLL_FINAL_OVERRIDE', ShiftSchedule::class, $existing->id, "Override Superadmin memperbarui presensi tanggal {$validated['tanggal']} pada periode Payroll Final.", null, null, (int) $validated['shop_id']);
+                }
                 return back()->with('success', 'Presensi harian operator berhasil diperbarui.');
             }
 
-            ShiftSchedule::create([
+            $created = ShiftSchedule::create([
                 'shop_id'     => $validated['shop_id'],
                 'operator_id' => $validated['operator_id'],
                 'tanggal'     => $validated['tanggal'],
@@ -329,6 +358,10 @@ class ShiftScheduleController extends Controller
                 'status'      => $status,
                 'keterangan'  => $validated['keterangan'] ?? null,
             ]);
+
+            if ($isPayrollFinalOverride) {
+                \App\Models\AuditLog::log('PAYROLL_FINAL_OVERRIDE', ShiftSchedule::class, $created->id, "Override Superadmin mencatat presensi tanggal {$validated['tanggal']} pada periode Payroll Final.", null, null, (int) $validated['shop_id']);
+            }
 
             return back()->with('success', 'Presensi harian operator berhasil dicatat.');
         }
@@ -363,6 +396,7 @@ class ShiftScheduleController extends Controller
             'hari_libur.*' => 'date',
         ]);
 
+        $isPayrollFinalOverride = $this->checkPayrollFinalLock((int) $shop->id, $validated['bulan'] . '-01', 'generate jadwal shift bulk');
         [$year, $month] = explode('-', $validated['bulan']);
         $daysInMonth = Carbon::createFromDate($year, $month, 1)->daysInMonth;
         $excludeDates = collect($validated['hari_libur'] ?? []);
@@ -451,6 +485,7 @@ class ShiftScheduleController extends Controller
         }
         self::ensureShiftScheduleSchema();
 
+        $isPayrollFinalOverride = $this->checkPayrollFinalLock((int) $shiftSchedule->shop_id, $shiftSchedule->tanggal, 'mengubah absen/jadwal shift');
         $isManualAdmin = $request->boolean('is_manual_admin');
         $validated = $request->validate([
             'status'           => 'required|in:dijadwalkan,hadir,alpha,izin,sakit,libur,training',
@@ -513,6 +548,18 @@ class ShiftScheduleController extends Controller
 
         $shiftSchedule->update($payload);
 
+        if ($isPayrollFinalOverride) {
+            \App\Models\AuditLog::log(
+                'PAYROLL_FINAL_OVERRIDE',
+                ShiftSchedule::class,
+                $shiftSchedule->id,
+                "Override Superadmin mengubah jadwal/absen #{$shiftSchedule->id} pada periode Payroll Final.",
+                null,
+                null,
+                (int) $shiftSchedule->shop_id
+            );
+        }
+
         if ($isManualAdmin && class_exists(\App\Models\AuditLog::class) && Schema::hasTable('audit_logs')) {
             \App\Models\AuditLog::log(
                 action: 'MANUAL_ADMIN_PRESENSI',
@@ -532,7 +579,24 @@ class ShiftScheduleController extends Controller
     public function destroy(ShiftSchedule $shiftSchedule)
     {
         $this->abortIfInvestor('Investor hanya memiliki akses lihat (read-only) pada jadwal shift.');
+        if (Auth::user()->role === 'admin') {
+            $this->ensureAdminOwnsShop((int) $shiftSchedule->shop_id);
+        }
+        $isPayrollFinalOverride = $this->checkPayrollFinalLock((int) $shiftSchedule->shop_id, $shiftSchedule->tanggal, 'menghapus jadwal shift');
+        $scheduleId = $shiftSchedule->id;
+        $shopId = (int) $shiftSchedule->shop_id;
         $shiftSchedule->delete();
+        if ($isPayrollFinalOverride) {
+            \App\Models\AuditLog::log(
+                'PAYROLL_FINAL_OVERRIDE',
+                ShiftSchedule::class,
+                $scheduleId,
+                "Override Superadmin menghapus jadwal/absen #{$scheduleId} pada periode Payroll Final.",
+                null,
+                null,
+                $shopId
+            );
+        }
         if (request()->wantsJson() || request()->ajax()) {
             return response()->json(['message' => 'Jadwal shift dihapus.']);
         }
@@ -709,6 +773,18 @@ class ShiftScheduleController extends Controller
         ]);
 
         return back()->with('success', 'Pengajuan tukar shift telah ditolak.');
+    }
+
+    private function checkPayrollFinalLock(int $shopId, $date, string $actionLabel = 'mengubah'): bool
+    {
+        if (!\App\Models\PayrollPeriod::isPeriodFinalized($shopId, $date)) {
+            return false;
+        }
+        $isSuperAdmin = in_array(Auth::user()?->role, ['super-admin', 'super_admin', 'superadmin'], true);
+        if (!$isSuperAdmin) {
+            abort(403, "Periode Terkunci (Payroll Final): Tidak dapat {$actionLabel} karena penggajian bulan tersebut sudah difinalisasi.");
+        }
+        return true;
     }
 
     /**

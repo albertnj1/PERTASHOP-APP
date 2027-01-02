@@ -143,18 +143,32 @@ class DailyReportController extends Controller
                         }
                     }
 
+                    $isPayrollFinal = \App\Models\PayrollPeriod::isPeriodFinalized(
+                        (int) $row->shop_id,
+                        $row->report_date ?? $row->created_at
+                    );
+                    $isSuperAdmin = in_array(Auth::user()->role, ['super-admin', 'super_admin', 'superadmin'], true);
+
+                    if ($isPayrollFinal) {
+                        $button .= '<span class="badge badge-dark mr-1" title="Penggajian periode ini sudah difinalisasi"><i class="fa fa-lock mr-1"></i>Periode Terkunci (Payroll Final)</span>';
+                    }
+
                     if (Auth::user()->role == 'operator') {
                         $lastRow = $data->first();
                         if ($row->sumber_data !== 'import_excel_arsip' && $row->id === $lastRow?->id && $row->operator_id === Auth::user()->operator?->id) {
-                            if ($this->isLockedPastMidnightForUser($row)) {
+                            if ($isPayrollFinal) {
+                                // Dikunci karena Payroll Final
+                            } elseif ($this->isLockedPastMidnightForUser($row)) {
                                 $button .= '<span class="badge badge-secondary" title="Terkunci setelah pukul 23:59 (hanya Super Admin dapat mengedit)"><i class="fa fa-lock mr-1"></i>Terkunci</span>';
                             } else {
                                 $button .= '<a href="' . route('daily-reports.edit', $row->id) . '" class="btn btn-sm btn-info mr-1" title="Edit"><i class="fa fa-edit"></i></a>';
                                 $button .= '<button class="btn btn-sm btn-danger btn-delete" title="Hapus" data-id="' . $row->id . '"><i class="fa fa-trash"></i></button>';
                             }
                         }
-                    } elseif (Auth::user()->role == 'admin' || in_array(Auth::user()->role, ['super-admin', 'super_admin', 'superadmin'], true)) {
-                        if ($this->isLockedPastMidnightForUser($row)) {
+                    } elseif (Auth::user()->role == 'admin' || $isSuperAdmin) {
+                        if ($isPayrollFinal && !$isSuperAdmin) {
+                            // Admin Cabang tidak dapat mengedit/menghapus laporan pada periode Payroll Final
+                        } elseif ($this->isLockedPastMidnightForUser($row)) {
                             $button .= '<span class="badge badge-secondary" title="Terkunci setelah pukul 23:59 (hanya Super Admin dapat mengedit)"><i class="fa fa-lock mr-1"></i>Terkunci</span>';
                         } else {
                             if ($row->sumber_data !== 'import_excel_arsip') {
@@ -173,8 +187,9 @@ class DailyReportController extends Controller
         $shops = $this->getRoleScopedShops();
 
         $selectedShopId = $shop?->id;
+        $finalizedMonths = $selectedShopId ? \App\Models\PayrollPeriod::getFinalizedMonthsForShop((int) $selectedShopId) : [];
 
-        return view('daily_report.index', compact('shops', 'shop', 'selectedShopId', 'startDate', 'endDate'));
+        return view('daily_report.index', compact('shops', 'shop', 'selectedShopId', 'startDate', 'endDate', 'finalizedMonths'));
     }
 
     /**
@@ -678,6 +693,7 @@ class DailyReportController extends Controller
         // Validasi lonjakan totalisator (max 5000 Liter, min 0)
         // Gunakan totalisator_awal dari input jika Super Admin/Admin mengisi laporan tanggal lampau, atau laporan terakhir sebelum tanggal laporan
         $reportDateOnlyCheck = Carbon::parse($reportDate)->toDateString();
+        $isPayrollFinalOverride = $this->checkPayrollFinalLock((int) $shop_id, $reportDateOnlyCheck, 'menambah');
         $latest_daily_report = DailyReport::where('shop_id', $shop_id)
             ->whereRaw('COALESCE(report_date, DATE(created_at)) <= ?', [$reportDateOnlyCheck])
             ->orderByRaw('COALESCE(report_date, DATE(created_at)) DESC')
@@ -926,6 +942,17 @@ class DailyReportController extends Controller
 
         // Invalidate dashboard cache supaya stok & rekapitulasi langsung ter-update
         $this->invalidateDashboardCache($shop_id);
+        if ($isPayrollFinalOverride) {
+            AuditLog::log(
+                'PAYROLL_FINAL_OVERRIDE',
+                DailyReport::class,
+                $dailyReport->id,
+                "Override Superadmin membuat Laporan Harian #{$dailyReport->id} pada periode Payroll Final ({$reportDateOnlyCheck}).",
+                null,
+                null,
+                (int) $shop_id
+            );
+        }
 
         return to_route('daily-reports.index')->with('success', 'Data laporan harian berhasil disimpan.');
     }
@@ -944,6 +971,11 @@ class DailyReportController extends Controller
     public function edit(Request $request, DailyReport $dailyReport)
     {
         $this->authorizeDailyReportAccess($dailyReport);
+        $isPayrollFinalLocked = $this->checkPayrollFinalLock(
+            (int) $dailyReport->shop_id,
+            $dailyReport->report_date ?? $dailyReport->created_at,
+            'mengedit'
+        );
         if ($this->isLockedPastMidnightForUser($dailyReport)) {
             abort(403, 'Laporan harian yang sudah melewati pukul 23:59 pada hari tersebut terkunci. Hanya Super Admin yang dapat mengedit.');
         }
@@ -978,7 +1010,7 @@ class DailyReportController extends Controller
 
         $isRainOptionShop = $this->isRainOptionShop($dailyReport->shop);
 
-        return view('daily_report.edit', compact('dailyReport', 'prices', 'spendings', 'kolektans', 'unpaidReceivables', 'existingReceivable', 'existingPayment', 'linkedSoTrips', 'pendingSoTrips', 'isRainOptionShop'));
+        return view('daily_report.edit', compact('dailyReport', 'prices', 'spendings', 'kolektans', 'unpaidReceivables', 'existingReceivable', 'existingPayment', 'linkedSoTrips', 'pendingSoTrips', 'isRainOptionShop', 'isPayrollFinalLocked'));
     }
 
     /**
@@ -987,6 +1019,11 @@ class DailyReportController extends Controller
     public function update(Request $request, DailyReport $dailyReport)
     {
         $this->authorizeDailyReportAccess($dailyReport);
+        $isPayrollFinalOverride = $this->checkPayrollFinalLock(
+            (int) $dailyReport->shop_id,
+            $dailyReport->report_date ?? $dailyReport->created_at,
+            'mengedit'
+        );
         if ($this->isLockedPastMidnightForUser($dailyReport)) {
             abort(403, 'Laporan harian yang sudah melewati pukul 23:59 pada hari tersebut terkunci. Hanya Super Admin yang dapat mengedit.');
         }
@@ -1277,6 +1314,17 @@ class DailyReportController extends Controller
 
         // Audit log
         AuditLog::log('UPDATE', DailyReport::class, $dailyReport->id, 'Pengubahan Laporan Harian #' . $dailyReport->id);
+        if ($isPayrollFinalOverride) {
+            AuditLog::log(
+                'PAYROLL_FINAL_OVERRIDE',
+                DailyReport::class,
+                $dailyReport->id,
+                "Override Superadmin mengubah Laporan Harian #{$dailyReport->id} pada periode Payroll Final.",
+                null,
+                null,
+                (int) $shop_id
+            );
+        }
 
         return to_route('daily-reports.index')->with('success', 'Data laporan harian berhasil diubah.');
     }
@@ -1287,6 +1335,11 @@ class DailyReportController extends Controller
     public function destroy(DailyReport $dailyReport)
     {
         $this->authorizeDailyReportAccess($dailyReport);
+        $isPayrollFinalOverride = $this->checkPayrollFinalLock(
+            (int) $dailyReport->shop_id,
+            $dailyReport->report_date ?? $dailyReport->created_at,
+            'menghapus'
+        );
         if ($this->isLockedPastMidnightForUser($dailyReport)) {
             abort(403, 'Laporan harian yang sudah melewati pukul 23:59 pada hari tersebut terkunci. Hanya Super Admin yang dapat menghapus.');
         }
@@ -1318,10 +1371,33 @@ class DailyReportController extends Controller
 
         // Audit log
         AuditLog::log('DELETE', DailyReport::class, $reportId, 'Penghapusan Laporan Harian #' . $reportId);
+        if ($isPayrollFinalOverride) {
+            AuditLog::log(
+                'PAYROLL_FINAL_OVERRIDE',
+                DailyReport::class,
+                $reportId,
+                "Override Superadmin menghapus Laporan Harian #{$reportId} pada periode Payroll Final.",
+                null,
+                null,
+                (int) $shopId
+            );
+        }
 
         return response()->json([
             'message' => 'Data laporan harian telah dihapus.'
         ]);
+    }
+
+    private function checkPayrollFinalLock(int $shopId, $date, string $actionLabel = 'mengubah'): bool
+    {
+        if (!\App\Models\PayrollPeriod::isPeriodFinalized($shopId, $date)) {
+            return false;
+        }
+        $isSuperAdmin = in_array(Auth::user()?->role, ['super-admin', 'super_admin', 'superadmin'], true);
+        if (!$isSuperAdmin) {
+            abort(403, "Periode Terkunci (Payroll Final): Tidak dapat {$actionLabel} laporan harian karena penggajian bulan tersebut sudah difinalisasi.");
+        }
+        return true;
     }
 
     private function authorizeDailyReportAccess(DailyReport $dailyReport): void

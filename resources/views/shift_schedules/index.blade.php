@@ -220,6 +220,8 @@
 @section('content')
 @php
   $isInvestor = Auth::user()->role === 'investor';
+  $isSuperAdminShift = in_array(Auth::user()?->role, ['super-admin', 'super_admin', 'superadmin'], true);
+  $isLockedShiftForUser = !empty($isPayrollFinalLocked) && !$isSuperAdminShift;
 @endphp
 <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap" style="gap: 16px;">
   <div>
@@ -235,9 +237,15 @@
         <i class="fas fa-sliders-h mr-1"></i> Kelola Shift
       </button>
       {{-- Button Trigger Modal Generate Pola Shift (Hanya untuk Gumelar & Sumingkir) --}}
-      <button type="button" class="btn font-weight-bold" data-toggle="modal" data-target="#modalBulkPattern" style="background: #0f766e; color: #ffffff; border-radius: 9999px; padding: 9px 18px; font-size: 13px; box-shadow: 0 4px 12px rgba(15, 118, 110, 0.2);">
-        <i class="fas fa-magic mr-1"></i> Generate Pola Shift Otomatis
-      </button>
+      @if ($isLockedShiftForUser)
+        <button type="button" class="btn font-weight-bold" disabled title="Periode Terkunci (Payroll Final)" style="background: #64748b; color: #ffffff; border-radius: 9999px; padding: 9px 18px; font-size: 13px;">
+          <i class="fas fa-lock mr-1"></i> Terkunci (Payroll Final)
+        </button>
+      @else
+        <button type="button" class="btn font-weight-bold" data-toggle="modal" data-target="#modalBulkPattern" style="background: #0f766e; color: #ffffff; border-radius: 9999px; padding: 9px 18px; font-size: 13px; box-shadow: 0 4px 12px rgba(15, 118, 110, 0.2);">
+          <i class="fas fa-magic mr-1"></i> Generate Pola Shift Otomatis
+        </button>
+      @endif
     @elseif ($isShift)
       <span class="badge" style="background: #ecfdf5; color: #065f46; padding: 8px 16px; border-radius: 9999px; font-size: 12.5px; font-weight: 700; border: 1px solid #a7f3d0;">
         <i class="fas fa-eye mr-1"></i> Sistem Shift (Mode Lihat Saja)
@@ -262,6 +270,19 @@
     <i class="fas fa-exclamation-triangle mr-1"></i>
     @foreach ($errors->all() as $e) <div>{{ $e }}</div> @endforeach
     <button type="button" class="close" data-dismiss="alert"><span>&times;</span></button>
+  </div>
+@endif
+
+@if (!empty($isPayrollFinalLocked))
+  <div class="alert mb-4 shadow-sm" style="border-radius: 12px; border: 1px solid #334155; background: #1e293b; color: #f8fafc;">
+    <div class="d-flex align-items-center flex-wrap" style="gap: 10px;">
+      <span class="badge badge-warning text-dark px-2 py-1" style="font-size: 12px;"><i class="fas fa-lock mr-1"></i> Periode Terkunci (Payroll Final)</span>
+      @if ($isSuperAdminShift)
+        <span style="font-size: 13px;">Periode bulan ini sudah berstatus <strong>Payroll Final</strong>. Sebagai Superadmin, Anda dapat melakukan override dengan konfirmasi eksplisit (tercatat di Audit Log).</span>
+      @else
+        <span style="font-size: 13px;">Periode bulan ini sudah difinalisasi pada Penggajian. Penambahan, perubahan, dan penghapusan jadwal shift maupun presensi dinonaktifkan untuk Admin Cabang dan Operator.</span>
+      @endif
+    </div>
   </div>
 @endif
 
@@ -354,8 +375,8 @@
                 @endphp
                 <td class="text-center p-1 {{ $isWeekend ? 'col-weekend' : '' }}" style="vertical-align: middle;">
                   @if ($daySchedules->isEmpty())
-                    @if ($isInvestor)
-                      <span class="text-muted" style="font-size: 11px;">-</span>
+                    @if ($isInvestor || $isLockedShiftForUser)
+                      <span class="text-muted" style="font-size: 11px;" title="{{ $isLockedShiftForUser ? 'Periode Terkunci (Payroll Final)' : '' }}">{{ $isLockedShiftForUser ? '🔒' : '-' }}</span>
                     @else
                       <button type="button" class="btn-slot-empty" 
                               onclick="openQuickAssignModal('{{ $operator->id }}', '{{ addslashes($operator->user->short_name ?? $operator->user->name) }}', '{{ $dateStr }}', '{{ $formattedIndo }}')" 
@@ -601,9 +622,15 @@
           Gunakan generator otomatis untuk menerapkan pola kerja rotasi shift (misal: 2 hari Shift 1, 2 hari Shift 2, 1 hari libur) untuk cabang <strong>{{ $selectedShop->nama }}</strong>.
         </p>
 
-        <button type="button" class="btn btn-block font-weight-bold" data-toggle="modal" data-target="#modalBulkPattern" style="background: #047857; color: #ffffff; border-radius: 10px; padding: 10px; font-size: 13px;">
-          <i class="fas fa-calendar-plus mr-1"></i> Buka Wizard Pola Bulk
-        </button>
+        @if ($isLockedShiftForUser)
+          <button type="button" class="btn btn-block font-weight-bold" disabled style="background: #64748b; color: #ffffff; border-radius: 10px; padding: 10px; font-size: 13px;">
+            <i class="fas fa-lock mr-1"></i> Terkunci (Payroll Final)
+          </button>
+        @else
+          <button type="button" class="btn btn-block font-weight-bold" data-toggle="modal" data-target="#modalBulkPattern" style="background: #047857; color: #ffffff; border-radius: 10px; padding: 10px; font-size: 13px;">
+            <i class="fas fa-calendar-plus mr-1"></i> Buka Wizard Pola Bulk
+          </button>
+        @endif
       </div>
     @else
       {{-- Form Pencatatan Presensi Harian untuk Cabang Non-Shift --}}
@@ -652,9 +679,15 @@
             <input type="text" name="keterangan" class="form-control form-control-sm" style="border-radius: 10px;" placeholder="Contoh: Sakit flu / Izin dinas...">
           </div>
 
-          <button type="submit" class="btn btn-block font-weight-bold" style="background: #2563eb; color: #ffffff; border-radius: 10px; padding: 10px; font-size: 13px;">
-            <i class="fas fa-save mr-1"></i> Simpan Presensi
-          </button>
+          @if ($isLockedShiftForUser)
+            <button type="button" class="btn btn-block font-weight-bold" disabled style="background: #64748b; color: #ffffff; border-radius: 10px; padding: 10px; font-size: 13px;">
+              <i class="fas fa-lock mr-1"></i> Terkunci (Payroll Final)
+            </button>
+          @else
+            <button type="submit" class="btn btn-block font-weight-bold" style="background: #2563eb; color: #ffffff; border-radius: 10px; padding: 10px; font-size: 13px;">
+              <i class="fas fa-save mr-1"></i> Simpan Presensi
+            </button>
+          @endif
         </form>
       </div>
 
@@ -867,6 +900,16 @@
             <label style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase;">Keterangan</label>
             <input type="text" name="keterangan" class="form-control form-control-sm" style="border-radius: 8px;" placeholder="Opsional...">
           </div>
+          @if (!empty($isPayrollFinalLocked) && $isSuperAdminShift)
+            <div class="alert alert-warning mt-3 mb-0 py-2 px-3">
+              <div class="custom-control custom-checkbox">
+                <input type="checkbox" class="custom-control-input" id="qa-confirm-override" name="confirm_payroll_override" value="1" required>
+                <label class="custom-control-label font-weight-bold text-dark" for="qa-confirm-override" style="font-size: 11.5px;">
+                  Konfirmasi Override Periode Terkunci (Audit Log)
+                </label>
+              </div>
+            </div>
+          @endif
         </div>
 
         <div class="modal-footer px-4 py-3" style="background: #f8fafc; border-top: 1px solid #f1f5f9;">
@@ -965,17 +1008,33 @@
                   <input type="file" name="foto_bukti" class="form-control-file" accept="image/jpeg,image/png,image/jpg" style="font-size: 12px;">
                 </div>
 
-                <div class="d-flex justify-content-between pt-2 border-top">
-                  <button type="button" class="btn btn-outline-danger btn-sm" style="border-radius: 8px;" onclick="submitDeleteSchedule()">
-                    <i class="fas fa-trash-alt"></i> Hapus
-                  </button>
-                  <div>
-                    <button type="button" class="btn btn-light btn-sm mr-1" style="border-radius: 8px;" data-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-primary btn-sm font-weight-bold" style="border-radius: 8px;">
-                      <i class="fas fa-save mr-1"></i> Simpan
-                    </button>
+                @if ($isLockedShiftForUser)
+                  <div class="alert alert-dark py-2 px-3 mb-0" style="font-size: 12px; border-radius: 8px;">
+                    <i class="fas fa-lock mr-1 text-warning"></i> <strong>Periode Terkunci (Payroll Final):</strong> Perubahan dan penghapusan data presensi dinonaktifkan.
                   </div>
-                </div>
+                @else
+                  @if (!empty($isPayrollFinalLocked) && $isSuperAdminShift)
+                    <div class="alert alert-warning py-2 px-3 mb-3" style="border-radius: 8px;">
+                      <div class="custom-control custom-checkbox">
+                        <input type="checkbox" class="custom-control-input" id="edit-confirm-override" name="confirm_payroll_override" value="1" required>
+                        <label class="custom-control-label font-weight-bold text-dark" for="edit-confirm-override" style="font-size: 11.5px;">
+                          Konfirmasi Override Periode Terkunci (Audit Log)
+                        </label>
+                      </div>
+                    </div>
+                  @endif
+                  <div class="d-flex justify-content-between pt-2 border-top">
+                    <button type="button" class="btn btn-outline-danger btn-sm" style="border-radius: 8px;" onclick="submitDeleteSchedule()">
+                      <i class="fas fa-trash-alt"></i> Hapus
+                    </button>
+                    <div>
+                      <button type="button" class="btn btn-light btn-sm mr-1" style="border-radius: 8px;" data-dismiss="modal">Batal</button>
+                      <button type="submit" class="btn btn-primary btn-sm font-weight-bold" style="border-radius: 8px;">
+                        <i class="fas fa-save mr-1"></i> Simpan
+                      </button>
+                    </div>
+                  </div>
+                @endif
               </form>
 
               <form id="formDeleteSchedule" method="POST" action="" style="display: none;">
@@ -1085,11 +1144,19 @@
           </div>
         </div>
 
-        <div class="modal-footer px-4 py-3" style="background: #f8fafc; border-top: 1px solid #f1f5f9;">
-          <button type="button" class="btn btn-light btn-sm" style="border-radius: 8px;" data-dismiss="modal">Batal</button>
-          <button type="submit" class="btn btn-success btn-sm font-weight-bold" style="border-radius: 8px; padding: 8px 20px;">
-            <i class="fas fa-bolt mr-1"></i> Jalankan Generator Bulk
-          </button>
+        <div class="modal-footer px-4 py-3 d-flex justify-content-between flex-wrap" style="background: #f8fafc; border-top: 1px solid #f1f5f9; gap: 8px;">
+          @if (!empty($isPayrollFinalLocked) && $isSuperAdminShift)
+            <label class="mb-0 d-flex align-items-center text-dark font-weight-bold" style="font-size: 11.5px; gap: 6px;">
+              <input type="checkbox" name="confirm_payroll_override" value="1" required>
+              Konfirmasi Override Periode Terkunci
+            </label>
+          @endif
+          <div class="ml-auto">
+            <button type="button" class="btn btn-light btn-sm" style="border-radius: 8px;" data-dismiss="modal">Batal</button>
+            <button type="submit" class="btn btn-success btn-sm font-weight-bold" style="border-radius: 8px; padding: 8px 20px;">
+              <i class="fas fa-bolt mr-1"></i> Jalankan Generator Bulk
+            </button>
+          </div>
         </div>
       </form>
     </div>
@@ -1310,7 +1377,11 @@ $('#edit-is-manual-admin').on('change', function() {
 });
 
 function submitDeleteSchedule() {
-  if (confirm('Hapus jadwal / presensi ini?')) {
+  var isLocked = @json(!empty($isPayrollFinalLocked));
+  var msg = isLocked
+    ? 'PERINGATAN OVERRIDE: Periode ini berstatus Payroll Final. Hapus jadwal / presensi ini dan catat ke Audit Log?'
+    : 'Hapus jadwal / presensi ini?';
+  if (confirm(msg)) {
     $('#formDeleteSchedule').submit();
   }
 }

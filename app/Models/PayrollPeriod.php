@@ -82,4 +82,46 @@ class PayrollPeriod extends Model
     {
         return $this->nama_bulan . ' ' . $this->tahun;
     }
+
+    /**
+     * Cek apakah suatu cabang & periode (bulan + tahun) sudah memiliki PayrollPeriod berstatus final.
+     */
+    public static function isPeriodFinalized(int $shopId, $dateOrYear, ?int $month = null): bool
+    {
+        if ($shopId <= 0 || !\Illuminate\Support\Facades\Schema::hasTable('payroll_periods')) {
+            return false;
+        }
+
+        if ($month === null) {
+            $dt = \Carbon\Carbon::parse($dateOrYear);
+            $year = (int) $dt->year;
+            $month = (int) $dt->month;
+        } else {
+            $year = (int) $dateOrYear;
+        }
+
+        return static::where('shop_id', $shopId)
+            ->where('bulan', $month)
+            ->where('tahun', $year)
+            ->where('status', 'final')
+            ->exists();
+    }
+
+    /**
+     * Daftar bulan (format YYYY-MM) yang penggajiannya sudah difinalisasi untuk 1 cabang.
+     */
+    public static function getFinalizedMonthsForShop(int $shopId): array
+    {
+        if ($shopId <= 0 || !\Illuminate\Support\Facades\Schema::hasTable('payroll_periods')) {
+            return [];
+        }
+
+        return static::where('shop_id', $shopId)
+            ->where('status', 'final')
+            ->get(['tahun', 'bulan'])
+            ->map(fn ($p) => sprintf('%04d-%02d', (int) $p->tahun, (int) $p->bulan))
+            ->unique()
+            ->values()
+            ->all();
+    }
 }
