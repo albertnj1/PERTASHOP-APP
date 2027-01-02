@@ -19,7 +19,16 @@ class RoleMiddleware
             return redirect('login');
         }
 
-        if (in_array(auth()->user()->role, $roles)) {
+        $userRole = auth()->user()->role;
+        $normalizedUserRole = in_array($userRole, ['super-admin', 'super_admin', 'superadmin'], true)
+            ? 'super-admin'
+            : $userRole;
+
+        $normalizedRoles = array_map(function ($r) {
+            return in_array($r, ['super-admin', 'super_admin', 'superadmin'], true) ? 'super-admin' : $r;
+        }, $roles);
+
+        if (in_array($userRole, $roles, true) || in_array($normalizedUserRole, $normalizedRoles, true)) {
             return $next($request);
         }
 
