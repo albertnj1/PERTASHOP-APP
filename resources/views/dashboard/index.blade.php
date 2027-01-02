@@ -308,6 +308,113 @@
   </div>
 </div>
 
+{{-- ─── 0. EARLY WARNING ANOMALI LOSSES & STOK KRITIS (SUPERADMIN & ADMIN) ─── --}}
+@if(!empty($earlyWarning))
+  @php
+    $ewStatus = $earlyWarning['overall_status'] ?? 'aman';
+    $ewHeaderBg = $ewStatus === 'kritis' ? '#fef2f2' : ($ewStatus === 'waspada' ? '#fffbeb' : '#ecfdf5');
+    $ewBorder = $ewStatus === 'kritis' ? '#fecaca' : ($ewStatus === 'waspada' ? '#fde68a' : '#a7f3d0');
+    $ewBadgeBg = $ewStatus === 'kritis' ? '#dc2626' : ($ewStatus === 'waspada' ? '#d97706' : '#15803d');
+    $ewBadgeLabel = $ewStatus === 'kritis' ? 'Kritis' : ($ewStatus === 'waspada' ? 'Waspada' : 'Semua Cabang Aman');
+    $lossesAlerts = $earlyWarning['losses_alerts'] ?? [];
+    $stockAlerts = $earlyWarning['stock_alerts'] ?? [];
+  @endphp
+  <div class="dash-panel mb-4" id="early-warning-panel" style="border: 1.5px solid {{ $ewBorder }};">
+    <div class="dash-panel-header flex-wrap" style="background: {{ $ewHeaderBg }}; border-bottom: 1px solid {{ $ewBorder }}; gap: 10px;">
+      <div class="dash-panel-title" style="color: #0f172a;">
+        <i class="fas {{ $ewStatus === 'aman' ? 'fa-shield-alt text-success' : 'fa-exclamation-triangle' }}" style="color: {{ $ewBadgeBg }};"></i>
+        <span>Peringatan Dini Operasional (Early Warning)</span>
+        <span class="badge text-white px-2 py-1 ml-1" style="background: {{ $ewBadgeBg }}; border-radius: 9999px; font-size: 11px; font-weight: 700;">
+          {{ $ewBadgeLabel }}
+        </span>
+      </div>
+      <div class="text-muted" style="font-size: 12px;">
+        Ambang Losses &lt; {{ formatNumber($earlyWarning['thresholds']['losses_liter'] ?? -5) }} L &bull; Stok Kritis &lt; {{ formatNumber($earlyWarning['thresholds']['stock_critical_days'] ?? 2) }} hari
+      </div>
+    </div>
+
+    @if(empty($lossesAlerts) && empty($stockAlerts))
+      <div class="px-4 py-3 d-flex align-items-center justify-content-between flex-wrap" style="gap: 8px; font-size: 13px; color: #065f46; background: #ffffff;">
+        <div>
+          <i class="fas fa-check-circle text-success mr-1"></i>
+          Tidak ada anomali losses maupun stok kritis pada {{ Auth::user()->role === 'admin' ? 'cabang kelolaan Anda' : 'seluruh cabang' }} dalam {{ $earlyWarning['thresholds']['lookback_days'] ?? 7 }} hari terakhir.
+        </div>
+      </div>
+    @else
+      <div class="p-3" style="background: #ffffff;">
+        <div class="row" style="row-gap: 12px;">
+          @if(!empty($lossesAlerts))
+            <div class="col-lg-6">
+              <div class="font-weight-bold text-uppercase mb-2" style="font-size: 11px; color: #64748b; letter-spacing: 0.04em;">
+                <i class="fas fa-tint-slash text-danger mr-1"></i> Anomali Losses (7 Hari Terakhir)
+              </div>
+              <div class="d-flex flex-column" style="gap: 8px;">
+                @foreach($lossesAlerts as $la)
+                  @php
+                    $isCrit = $la['severity'] === 'kritis';
+                  @endphp
+                  <div class="d-flex align-items-center justify-content-between p-2 rounded" style="background: {{ $isCrit ? '#fef2f2' : '#fffbeb' }}; border: 1px solid {{ $isCrit ? '#fecaca' : '#fde68a' }}; gap: 10px;">
+                    <div>
+                      <div class="d-flex align-items-center flex-wrap" style="gap: 6px;">
+                        <span class="badge text-white" style="background: {{ $isCrit ? '#dc2626' : '#d97706' }}; font-size: 10px;">{{ $isCrit ? 'KRITIS' : 'WASPADA' }}</span>
+                        <strong style="font-size: 13px; color: #0f172a;">{{ $la['shop_nama'] }}</strong>
+                        <small class="text-muted">({{ $la['report_date'] }})</small>
+                      </div>
+                      <div style="font-size: 12px; color: #b91c1c; font-weight: 700; margin-top: 2px;">
+                        Losses: {{ formatNumber($la['losses_gain']) }} L
+                        @if($la['anomaly_count'] > 1)
+                          <span class="text-muted font-weight-normal">&bull; {{ $la['anomaly_count'] }} laporan anomali</span>
+                        @endif
+                      </div>
+                    </div>
+                    <a href="{{ $la['url'] }}" class="btn btn-xs btn-outline-dark font-weight-bold text-nowrap" style="border-radius: 6px;">
+                      Cek Laporan <i class="fas fa-arrow-right ml-1"></i>
+                    </a>
+                  </div>
+                @endforeach
+              </div>
+            </div>
+          @endif
+
+          @if(!empty($stockAlerts))
+            <div class="col-lg-6">
+              <div class="font-weight-bold text-uppercase mb-2" style="font-size: 11px; color: #64748b; letter-spacing: 0.04em;">
+                <i class="fas fa-gas-pump text-warning mr-1"></i> Stok Kritis / Menipis
+              </div>
+              <div class="d-flex flex-column" style="gap: 8px;">
+                @foreach($stockAlerts as $sa)
+                  @php
+                    $isCrit = $sa['severity'] === 'kritis';
+                  @endphp
+                  <div class="d-flex align-items-center justify-content-between p-2 rounded" style="background: {{ $isCrit ? '#fef2f2' : '#fffbeb' }}; border: 1px solid {{ $isCrit ? '#fecaca' : '#fde68a' }}; gap: 10px;">
+                    <div>
+                      <div class="d-flex align-items-center flex-wrap" style="gap: 6px;">
+                        <span class="badge text-white" style="background: {{ $isCrit ? '#dc2626' : '#d97706' }}; font-size: 10px;">{{ $isCrit ? 'KRITIS' : 'WASPADA' }}</span>
+                        <strong style="font-size: 13px; color: #0f172a;">{{ $sa['shop_nama'] }}</strong>
+                      </div>
+                      <div style="font-size: 12px; color: #334155; margin-top: 2px;">
+                        Sisa Stok: <strong style="color: {{ $isCrit ? '#b91c1c' : '#b45309' }};">{{ formatNumber($sa['stok_akhir_aktual']) }} L</strong>
+                        @if($sa['estimasi_hari'] !== null)
+                          &bull; Estimasi: <strong>{{ formatNumber($sa['estimasi_hari']) }} hari</strong> (avg {{ formatNumber($sa['avg_daily_sales']) }} L/hr)
+                        @else
+                          &bull; <span class="text-danger font-weight-bold">Di bawah batas aman</span>
+                        @endif
+                      </div>
+                    </div>
+                    <a href="{{ $sa['url'] }}" class="btn btn-xs btn-outline-dark font-weight-bold text-nowrap" style="border-radius: 6px;">
+                      Cek Laporan <i class="fas fa-arrow-right ml-1"></i>
+                    </a>
+                  </div>
+                @endforeach
+              </div>
+            </div>
+          @endif
+        </div>
+      </div>
+    @endif
+  </div>
+@endif
+
 {{-- ─── 1. KPI METRIC CARDS ATAS (GRID 6 KOLOM SIMETRIS) ──────────────────── --}}
 <div class="kpi-grid-6">
   

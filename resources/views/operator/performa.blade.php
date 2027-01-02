@@ -28,9 +28,14 @@
             <span class="badge badge-light text-success font-weight-bold px-2 py-1" style="border-radius: 9999px; font-size: 10px;">
               <i class="fas fa-check-circle mr-1"></i> Final
             </span>
+            @if(!empty($finalPayrollDetail))
+              <a href="{{ route('operator.slip-gaji.pdf', $finalPayrollDetail->id) }}" class="btn btn-xs btn-warning text-dark font-weight-bold px-2 py-1" style="border-radius: 9999px; font-size: 11px;">
+                <i class="fas fa-file-pdf mr-1"></i> Unduh Slip Gaji PDF
+              </a>
+            @endif
           @else
             <span class="badge px-2 py-1 font-weight-bold" style="background: rgba(167, 243, 208, 0.2); color: #a7f3d0; border-radius: 9999px; font-size: 10px;">
-              <i class="fas fa-bolt mr-1"></i> Estimasi Berjalan (Live)
+              <i class="fas fa-bolt mr-1"></i> Berjalan (Simulasi)
             </span>
           @endif
         </div>
@@ -85,9 +90,21 @@
           <strong style="color: #fecaca;">- Rp {{ number_format($runningSalary['potongan_kasbon'], 0, ',', '.') }}</strong>
         </div>
         <div class="d-flex justify-content-between mt-1" style="font-size: 12.5px;">
-          <span style="color: #fecaca;">Potongan Kurang Setor Bulan Ini</span>
+          <span style="color: #fecaca;">Potongan Kurang Setor</span>
           <strong style="color: #fecaca;">- Rp {{ number_format($runningSalary['kurang_setoran'], 0, ',', '.') }}</strong>
         </div>
+        @if(($runningSalary['potongan_telat'] ?? 0) > 0 || ($runningSalary['total_menit_telat'] ?? 0) > 0)
+          <div class="d-flex justify-content-between mt-1" style="font-size: 12.5px;">
+            <span style="color: #fecaca;">Potongan Telat ({{ $runningSalary['total_menit_telat'] ?? 0 }} mnt)</span>
+            <strong style="color: #fecaca;">- Rp {{ number_format($runningSalary['potongan_telat'] ?? 0, 0, ',', '.') }}</strong>
+          </div>
+        @endif
+        @if(($runningSalary['potongan_alpha'] ?? 0) > 0)
+          <div class="d-flex justify-content-between mt-1" style="font-size: 12.5px;">
+            <span style="color: #fecaca;">Potongan Alpha</span>
+            <strong style="color: #fecaca;">- Rp {{ number_format($runningSalary['potongan_alpha'], 0, ',', '.') }}</strong>
+          </div>
+        @endif
       </div>
     </div>
 
@@ -108,6 +125,79 @@
         @endif
       </div>
     @endif
+  </div>
+</div>
+
+{{-- TABEL RINCIAN KETERLAMBATAN PER TANGGAL (SELF-SERVICE) --}}
+<div class="panel mb-4" id="late-recap-panel">
+  <div class="panel-head flex-wrap" style="gap: 8px;">
+    <div class="panel-title">
+      <i class="fas fa-clock text-warning mr-2"></i>Rincian Keterlambatan Saya ({{ \Carbon\Carbon::createFromFormat('Y-m', $selectedMonth)->translatedFormat('F Y') }})
+    </div>
+    <span class="badge badge-light border px-2 py-1" style="font-size: 12px;">
+      Total: <strong class="text-danger">{{ $runningSalary['total_menit_telat'] ?? 0 }} menit</strong>
+      @if(($runningSalary['potongan_telat'] ?? 0) > 0)
+        &bull; Potongan: <strong class="text-danger">Rp {{ number_format($runningSalary['potongan_telat'], 0, ',', '.') }}</strong>
+      @endif
+    </span>
+  </div>
+
+  {{-- Tampilan Mobile Card (< 768px) --}}
+  <div class="d-md-none p-3">
+    @forelse($lateRecords ?? [] as $lr)
+      <div class="p-3 mb-2 rounded border" style="background: #fffbeb; border-color: #fde68a !important;">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <strong style="font-size: 13px; color: #0f172a;">{{ $lr['tanggal'] }}</strong>
+          <span class="badge badge-warning text-dark font-weight-bold">{{ $lr['late_minutes'] }} menit telat</span>
+        </div>
+        <div class="text-muted" style="font-size: 12px;">
+          {{ $lr['shift_label'] }} &bull; Jadwal {{ $lr['jam_jadwal'] }} &bull; Masuk {{ $lr['jam_masuk'] }}
+        </div>
+        <div class="mt-1 font-weight-bold" style="font-size: 12.5px; color: #b91c1c;">
+          Potongan: {{ $lr['potongan_rp'] > 0 ? 'Rp ' . number_format($lr['potongan_rp'], 0, ',', '.') : 'Rp 0 (Tidak ada potongan)' }}
+        </div>
+      </div>
+    @empty
+      <div class="text-center text-muted py-3" style="font-size: 13px;">
+        <i class="fas fa-check-circle text-success mr-1"></i> Tidak ada catatan keterlambatan pada bulan ini.
+      </div>
+    @endforelse
+  </div>
+
+  {{-- Tampilan Desktop Tabel (>= 768px) --}}
+  <div class="table-responsive d-none d-md-block">
+    <table class="table table-hover mb-0" style="font-size: 13px;">
+      <thead style="background: var(--page-bg);">
+        <tr>
+          <th style="font-size: 11px; text-transform: uppercase; color: var(--muted);">Tanggal</th>
+          <th style="font-size: 11px; text-transform: uppercase; color: var(--muted);">Shift</th>
+          <th style="font-size: 11px; text-transform: uppercase; color: var(--muted);">Jam Jadwal</th>
+          <th style="font-size: 11px; text-transform: uppercase; color: var(--muted);">Jam Masuk</th>
+          <th style="font-size: 11px; text-transform: uppercase; color: var(--muted);">Menit Telat</th>
+          <th style="font-size: 11px; text-transform: uppercase; color: var(--muted);">Potongan Telat</th>
+        </tr>
+      </thead>
+      <tbody>
+        @forelse($lateRecords ?? [] as $lr)
+          <tr>
+            <td class="font-weight-bold">{{ $lr['tanggal'] }} <small class="text-muted">({{ $lr['hari'] }})</small></td>
+            <td>{{ $lr['shift_label'] }}</td>
+            <td>{{ $lr['jam_jadwal'] }}</td>
+            <td>{{ $lr['jam_masuk'] }}</td>
+            <td><span class="badge badge-warning text-dark font-weight-bold">{{ $lr['late_minutes'] }} menit</span></td>
+            <td class="font-weight-bold text-danger">
+              {{ $lr['potongan_rp'] > 0 ? 'Rp ' . number_format($lr['potongan_rp'], 0, ',', '.') : 'Rp 0' }}
+            </td>
+          </tr>
+        @empty
+          <tr>
+            <td colspan="6" class="text-center text-muted py-4">
+              <i class="fas fa-check-circle text-success mr-1"></i> Tidak ada catatan keterlambatan pada bulan ini.
+            </td>
+          </tr>
+        @endforelse
+      </tbody>
+    </table>
   </div>
 </div>
 

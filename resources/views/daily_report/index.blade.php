@@ -295,7 +295,7 @@
             }
 
             const finalizedMonths = @json($finalizedMonths ?? []);
-            const isSuperAdminUser = @json(in_array(Auth::user()->role, ['super-admin', 'super_admin', 'superadmin'], true));
+            const isSuperAdminUser = {{ in_array(Auth::user()->role, ['super-admin', 'super_admin', 'superadmin'], true) ? 'true' : 'false' }};
 
             function updatePayrollLockBanner() {
                 let start = $('#start_date').val();

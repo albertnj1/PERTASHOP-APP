@@ -24,7 +24,10 @@ class OperatorProfileController extends Controller
             return redirect()->route('dashboard')->with('error', 'Hanya akun operator yang dapat mengakses halaman ini.');
         }
 
-        $selectedMonth = $request->input('bulan', Carbon::now()->format('Y-m'));
+        $selectedMonth = (string) $request->input('bulan', Carbon::now()->format('Y-m'));
+        if (!preg_match('/^\d{4}-\d{2}$/', $selectedMonth)) {
+            $selectedMonth = Carbon::now()->format('Y-m');
+        }
         [$year, $month] = explode('-', $selectedMonth);
 
         // Rekap Kehadiran
@@ -106,14 +109,51 @@ class OperatorProfileController extends Controller
 
         $nextHkIncrement = ($isProrataHk ? $rateHarian : 0.0) + $rateTransport;
         $displayRate1Hk = $rateHarian + $rateTransport;
+        $rateJam = $rateHarian > 0 ? ($rateHarian / 8.0) : 0.0;
+        $potonganTelatAktif = (bool) ($payrollSystem->potongan_telat_aktif ?? false);
+
+        // Rincian Keterlambatan per Tanggal (hanya milik operator yang sedang login)
+        $lateSchedules = ShiftSchedule::with('shiftTemplate')
+            ->where('operator_id', $operator->id)
+            ->whereYear('tanggal', (int) $year)
+            ->whereMonth('tanggal', (int) $month)
+            ->where('late_minutes', '>', 0)
+            ->orderBy('tanggal', 'desc')
+            ->get();
+
+        $lateRecords = $lateSchedules->map(function (ShiftSchedule $s) use ($potonganTelatAktif, $rateJam) {
+            $menit = (int) $s->late_minutes;
+            $potongan = ($potonganTelatAktif && $menit > 0 && $rateJam > 0)
+                ? round(($menit / 60.0) * $rateJam, 0)
+                : 0.0;
+            $kode = method_exists($s, 'resolvedCode') ? $s->resolvedCode() : ('S' . ($s->shift_ke ?? 1));
+            $jamJadwal = $s->jam_mulai ? substr((string) $s->jam_mulai, 0, 5) : '-';
+            $jamMasuk = $s->presensi_at ? Carbon::parse($s->presensi_at)->timezone('Asia/Jakarta')->format('H:i') . ' WIB' : '-';
+
+            return [
+                'tanggal' => $s->tanggal ? Carbon::parse($s->tanggal)->translatedFormat('d M Y') : '-',
+                'hari' => $s->tanggal ? Carbon::parse($s->tanggal)->translatedFormat('l') : '-',
+                'shift_label' => 'Shift ' . ($s->shift_ke ?? 1) . ($kode ? " ({$kode})" : ''),
+                'jam_jadwal' => $jamJadwal,
+                'jam_masuk' => $jamMasuk,
+                'late_minutes' => $menit,
+                'potongan_rp' => $potongan,
+            ];
+        });
+
         $gajiKotorBerjalan = floatval($opSalary['gaji_kotor'] ?? 0);
         $kurangSetoranPotongan = floatval($opSalary['kurang_setoran'] ?? 0);
         $kurangSetoranTotal = floatval($opSalary['kurang_setoran_total'] ?? $kurangSetoranPotongan);
         $potonganKasbon = floatval($opSalary['potongan_kasbon'] ?? 0);
-        $estimasiBersih = $gajiKotorBerjalan - ($potonganKasbon + $kurangSetoranPotongan);
+        $potonganTelat = floatval($opSalary['potongan_telat'] ?? 0);
+        $potonganAlpha = floatval($opSalary['potongan_alpha'] ?? 0);
+        $totalMenitTelat = (int) ($opSalary['total_menit_telat'] ?? $lateSchedules->sum('late_minutes'));
+        $estimasiBersih = floatval($opSalary['thp'] ?? ($gajiKotorBerjalan - ($potonganKasbon + $kurangSetoranPotongan + $potonganTelat + $potonganAlpha)));
+
+        $finalPayrollDetail = $payrollDetails->first(fn ($d) => $d->period && $d->period->status === 'final');
 
         $runningSalary = [
-            'is_final'                      => (bool) ($runningPayrollAll['is_final'] ?? false),
+            'is_final'                      => (bool) ($runningPayrollAll['is_final'] ?? false) || ($finalPayrollDetail !== null),
             'hari_kerja'                    => (int) ($opSalary['hari'] ?? 0),
             'liter'                         => floatval($opSalary['liter'] ?? 0),
             'gaji_pokok'                    => floatval($opSalary['gaji_pokok'] ?? 0),
@@ -129,6 +169,10 @@ class OperatorProfileController extends Controller
             'kurang_setoran_estimasi_bulan' => (int) ($opSalary['kurang_setoran_estimasi_bulan'] ?? 0),
             'kurang_setoran_catatan'        => $opSalary['kurang_setoran_catatan'] ?? null,
             'potongan_kasbon'               => $potonganKasbon,
+            'potongan_telat'                => $potonganTelat,
+            'potongan_telat_aktif'          => $potonganTelatAktif,
+            'total_menit_telat'             => $totalMenitTelat,
+            'potongan_alpha'                => $potonganAlpha,
             'estimasi_bersih'               => $estimasiBersih,
             'rate_1_hk'         => $displayRate1Hk,
             'next_hk_increment' => $nextHkIncrement,
@@ -147,6 +191,8 @@ class OperatorProfileController extends Controller
             'setoranAccuracyPct',
             'upcomingShifts',
             'payrollDetails',
+            'finalPayrollDetail',
+            'lateRecords',
             'runningSalary',
             'selectedMonth',
             'year',
@@ -158,7 +204,7 @@ class OperatorProfileController extends Controller
     {
         $operator = Auth::user()->operator;
 
-        if (!$operator || $payrollDetail->operator_id !== $operator->id) {
+        if (!$operator || (int) $payrollDetail->operator_id !== (int) $operator->id) {
             abort(403, 'Anda tidak memiliki akses ke slip gaji ini.');
         }
 

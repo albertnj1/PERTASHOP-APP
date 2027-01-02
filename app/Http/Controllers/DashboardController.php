@@ -49,12 +49,21 @@ class DashboardController extends Controller
             ->limit(5)
             ->get();
         $suppliers = \App\Models\Supplier::all();
+        $earlyWarning = null;
+        if (in_array(Auth::user()->role, ['super-admin', 'super_admin', 'superadmin', 'admin'], true)) {
+            $earlyWarning = app(\App\Services\EarlyWarningService::class)->getWarningsForShops(
+                $shops,
+                $shop_id ? (int) $shop_id : null
+            );
+        }
+
         $data = [
             'reports' => $reports,
             'shops' => $shops,
             'recent_reports' => $recent_reports,
             'suppliers' => $suppliers,
             'initial_dashboard' => $dashboardData,
+            'earlyWarning' => $earlyWarning,
         ];
 
         if (Auth::user()->role === 'operator') {
