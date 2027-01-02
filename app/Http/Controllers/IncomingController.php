@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Shop;
 use App\Models\Incoming;
 use App\Models\Operator;
@@ -52,9 +53,13 @@ class IncomingController extends Controller
                         $lastRow = $data->first(); // Mendapatkan data terakhir dari koleksi
                         $button = '';
 
-                        if ($row->id === $lastRow->id && $row->operator_id === Auth::user()->operator?->id) {
-                            $button = '<a href="' . route('incomings.edit', $row->id) . '" class="btn btn-sm btn-info" title="Edit"><i class="fa fa-edit"></i></a>';
-                            $button .= ' <button class="btn btn-sm btn-danger btn-delete" title="hapus" data-id="' . $row->id . '"><i class="fa fa-trash"></i></button>';
+                        if ($row->operator_id === Auth::user()->operator?->id) {
+                            if ($this->isLockedPastMidnightForOperator($row)) {
+                                $button = '<span class="badge badge-secondary" title="Terkunci setelah pukul 23:59 WIB"><i class="fa fa-lock mr-1"></i>Terkunci (&gt;23:59)</span>';
+                            } elseif ($lastRow && $row->id === $lastRow->id) {
+                                $button = '<a href="' . route('incomings.edit', $row->id) . '" class="btn btn-sm btn-info" title="Edit"><i class="fa fa-edit"></i></a>';
+                                $button .= ' <button class="btn btn-sm btn-danger btn-delete" title="hapus" data-id="' . $row->id . '"><i class="fa fa-trash"></i></button>';
+                            }
                         }
                     } else {
                         $button = '<a href="' . route('incomings.edit', $row->id) . '" class="btn btn-sm btn-info" title="Edit"><i class="fa fa-edit"></i></a>';
@@ -217,8 +222,12 @@ class IncomingController extends Controller
      */
     public function edit(Request $request, Incoming $incoming)
     {
-        $operator = $incoming->operator;
-        $shop = $operator->shop;
+        $this->authorizeIncomingAccess($incoming);
+        if ($this->isLockedPastMidnightForOperator($incoming)) {
+            abort(403, 'Data penerimaan yang sudah melewati pukul 23:59 WIB pada hari tersebut terkunci bagi Operator.');
+        }
+
+        $shop = $incoming->shop ?? $incoming->operator?->shop;
         $purchases = Purchase::with('supplier')->where('shop_id', $shop->id)->get()->filter(function ($value, int $key) use ($incoming) {
             return $value->sisa > 0 || $value->id == $incoming->purchase_id;
         });
@@ -231,6 +240,10 @@ class IncomingController extends Controller
      */
     public function update(Request $request, Incoming $incoming)
     {
+        $this->authorizeIncomingAccess($incoming);
+        if ($this->isLockedPastMidnightForOperator($incoming)) {
+            abort(403, 'Data penerimaan yang sudah melewati pukul 23:59 WIB pada hari tersebut terkunci bagi Operator.');
+        }
         $customMessages = [
             'required' => ':attribute wajib diisi.',
         ];
@@ -275,6 +288,16 @@ class IncomingController extends Controller
 
         $incoming->update($validated);
 
+        AuditLog::log(
+            'INCOMING_UPDATE',
+            Incoming::class,
+            $incoming->id,
+            "Memperbarui data penerimaan #{$incoming->id}.",
+            null,
+            null,
+            (int) $incoming->shop_id
+        );
+
         // Invalidate dashboard cache agar data stok langsung ter-update
         $this->invalidateDashboardCache($incoming->shop_id);
 
@@ -286,13 +309,58 @@ class IncomingController extends Controller
      */
     public function destroy(Incoming $incoming)
     {
+        $this->authorizeIncomingAccess($incoming);
+        if ($this->isLockedPastMidnightForOperator($incoming)) {
+            abort(403, 'Data penerimaan yang sudah melewati pukul 23:59 WIB pada hari tersebut terkunci bagi Operator.');
+        }
+
         $shopId = $incoming->shop_id;
+        $incomingId = $incoming->id;
         $incoming->delete();
         $this->invalidateDashboardCache($shopId);
+
+        AuditLog::log(
+            'INCOMING_DELETE',
+            Incoming::class,
+            $incomingId,
+            "Menghapus data penerimaan #{$incomingId}.",
+            null,
+            null,
+            (int) $shopId
+        );
 
         return response()->json([
             'message' => 'Data penerimaan telah dihapus.'
         ]);
+    }
+
+    private function authorizeIncomingAccess(Incoming $incoming): void
+    {
+        $this->abortIfInvestor('Investor hanya memiliki akses lihat (read-only) pada penerimaan.');
+        $user = Auth::user();
+        if ($user?->role === 'admin') {
+            $this->ensureAdminOwnsShop((int) $incoming->shop_id);
+        } elseif ($user?->role === 'operator') {
+            $myOpId = (int) ($user->operator?->id ?? 0);
+            if ($myOpId <= 0 || (int) $incoming->operator_id !== $myOpId) {
+                abort(403, 'Operator hanya dapat mengakses data penerimaan miliknya sendiri.');
+            }
+        }
+    }
+
+    private function isLockedPastMidnightForOperator(Incoming $incoming): bool
+    {
+        if (Auth::user()?->role !== 'operator') {
+            return false;
+        }
+
+        $dateValue = $incoming->incoming_date ?: $incoming->created_at;
+        if (!$dateValue) {
+            return false;
+        }
+
+        $deadline = Carbon::parse($dateValue, 'Asia/Jakarta')->endOfDay();
+        return Carbon::now('Asia/Jakarta')->greaterThan($deadline);
     }
 
     /**
